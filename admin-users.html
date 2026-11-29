@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Users Management | Multi Therapy Admin</title>
-  <meta name="description" content="Multi Therapy Admin Users Management: View, search, filter, and audit all registered Patient, Doctor, and Admin accounts.">
+  <meta name="description" content="Multi Therapy Admin Users Management: View, search, filter, add, edit, and delete registered Patient, Doctor, Therapist, and Admin accounts.">
   <link rel="icon" href="./images/multi_therapy_logo_100x100.png" type="image/png">
 
   <!-- Google Fonts: Plus Jakarta Sans -->
@@ -31,8 +31,8 @@
       background: linear-gradient(135deg, #0B2B50 0%, #1266D5 100%);
       color: #ffffff;
       border-radius: 18px;
-      padding: 26px 28px;
-      margin-bottom: 24px;
+      padding: 24px 28px;
+      margin-bottom: 22px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -41,34 +41,50 @@
       box-shadow: 0 10px 28px rgba(11, 43, 80, 0.14);
     }
 
-    .admin-users-card {
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      border-radius: 16px;
-      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+    .summary-5-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+
+    @media (max-width: 1199px) {
+      .summary-5-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 767px) {
+      .summary-5-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
     }
 
     .users-kpi-card {
       background: #ffffff;
       border: 1px solid #e2e8f0;
       border-radius: 14px;
-      padding: 18px 20px;
-      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.03);
+      padding: 16px 18px;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
       transition: transform 0.2s ease, box-shadow 0.2s ease;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
     }
 
     .users-kpi-card:hover {
       transform: translateY(-2px);
-      box-shadow: 0 8px 20px rgba(18, 102, 213, 0.08);
+      box-shadow: 0 8px 20px rgba(18, 102, 213, 0.09);
     }
 
     .users-kpi-label {
-      font-size: 12px;
+      font-size: 11.5px;
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.4px;
       color: #64748b;
-      margin-bottom: 6px;
+      margin-bottom: 4px;
     }
 
     .users-kpi-value {
@@ -78,28 +94,22 @@
       line-height: 1.1;
     }
 
-    .role-filter-btn {
-      border-radius: 9999px;
-      font-weight: 600;
-      font-size: 13px;
-      padding: 7px 16px;
-      border: 1.5px solid #cbd5e1;
+    .users-kpi-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 19px;
+      flex-shrink: 0;
+    }
+
+    .admin-users-card {
       background: #ffffff;
-      color: #334155;
-      transition: all 0.2s ease;
-    }
-
-    .role-filter-btn:hover {
-      border-color: #1266D5;
-      color: #1266D5;
-      background: #eff6ff;
-    }
-
-    .role-filter-btn.active {
-      background: #0B2B50;
-      border-color: #0B2B50;
-      color: #ffffff;
-      box-shadow: 0 4px 10px rgba(11, 43, 80, 0.2);
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
     }
 
     .badge-role {
@@ -110,6 +120,7 @@
       display: inline-flex;
       align-items: center;
       gap: 5px;
+      white-space: nowrap;
     }
 
     .badge-role-admin {
@@ -122,6 +133,12 @@
       background: #ecfeff;
       color: #0e7490;
       border: 1px solid #a5f3fc;
+    }
+
+    .badge-role-therapist {
+      background: #f0fdf4;
+      color: #15803d;
+      border: 1px solid #bbf7d0;
     }
 
     .badge-role-patient {
@@ -138,6 +155,7 @@
       font-weight: 700;
       padding: 5px 10px;
       border-radius: 9999px;
+      white-space: nowrap;
     }
 
     .badge-status-pending {
@@ -148,6 +166,7 @@
       font-weight: 700;
       padding: 5px 10px;
       border-radius: 9999px;
+      white-space: nowrap;
     }
 
     .users-table thead th {
@@ -158,12 +177,12 @@
       text-transform: uppercase;
       letter-spacing: 0.4px;
       border-bottom: 2px solid #e2e8f0;
-      padding: 14px 16px;
+      padding: 13px 14px;
       white-space: nowrap;
     }
 
     .users-table tbody td {
-      padding: 14px 16px;
+      padding: 13px 14px;
       vertical-align: middle;
       font-size: 13.5px;
       color: #1e293b;
@@ -172,6 +191,13 @@
 
     .users-table tbody tr:hover {
       background-color: #f8fbff;
+    }
+
+    .action-btn-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      justify-content: flex-end;
     }
 
     .pagination .page-link {
@@ -197,7 +223,6 @@
   <header class="shared-header mt-navbar" role="banner">
     <div class="shared-header-inner mt-navbar-inner">
 
-      <!-- Multi Therapy Brand Identity -->
       <a href="./index.html" class="shared-brand mt-brand" title="Multi Therapy Home">
         <img src="./images/multi_therapy_logo_100x100.png" alt="Multi Therapy Logo" class="shared-logo mt-logo" width="58" height="58">
         <div class="shared-brand-text">
@@ -206,7 +231,6 @@
         </div>
       </a>
 
-      <!-- Center Navigation Links -->
       <nav class="shared-nav-center mt-nav-center" aria-label="Main Navigation">
         <ul class="shared-nav-list mt-nav-list" id="navMenu">
           <li><a href="./admin-dashboard.html" class="shared-nav-link mt-nav-link" id="navAdminDash">Admin Dashboard</a></li>
@@ -214,7 +238,6 @@
         </ul>
       </nav>
 
-      <!-- Right-Side Controls -->
       <div class="shared-nav-right mt-nav-right">
         <div id="liveDbBadge" class="badge-live-db" title="Real-time Database Connection Status" style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 9999px; background: rgba(5, 150, 105, 0.15); border: 1px solid rgba(5, 150, 105, 0.35); color: #34d399; font-size: 11.5px; font-weight: 700; margin-right: 6px;">
           <span class="pulse-dot" style="width: 7px; height: 7px; border-radius: 50%; background: #10b981; display: inline-block;"></span>
@@ -285,7 +308,7 @@
   </nav>
 
   <!-- ======================================================================
-       3. MAIN USERS MANAGEMENT CONTAINER
+       3. MAIN WRAPPER WITH NAVY SIDEBAR + CONTENT
        ====================================================================== -->
   <div class="mt-app-wrapper">
     <aside id="mtSidebar" class="mt-sidebar"></aside>
@@ -295,54 +318,74 @@
       <section class="admin-users-banner">
         <div>
           <span class="badge bg-light text-primary mb-2 px-3 py-1 rounded-pill fw-bold" style="font-size: 11px;">
-            Admin Security &amp; Directory
+            Admin Control Center
           </span>
           <h1 class="h3 fw-bold mb-1">Users Management</h1>
           <p class="mb-0 opacity-75" style="font-size: 14px;">
-            View and audit all registered Patient, Doctor, and Admin accounts from <code>cerebral_palsy_db.users</code>.
+            Manage all registered Patient, Doctor, Therapist, and Admin accounts in <code>cerebral_palsy_db</code>.
           </p>
         </div>
-        <div class="d-flex align-items-center gap-2">
-          <button type="button" id="btnRefreshUsers" class="btn btn-light fw-semibold d-inline-flex align-items-center gap-2 px-3 py-2 rounded-3 shadow-sm">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <button type="button" id="btnAddUser" class="btn btn-light text-primary fw-bold d-inline-flex align-items-center gap-2 px-3 py-2 rounded-3 shadow-sm">
+            <span>➕</span>
+            <span>Add User</span>
+          </button>
+          <button type="button" id="btnRefreshUsers" class="btn btn-outline-light fw-semibold d-inline-flex align-items-center gap-2 px-3 py-2 rounded-3">
             <svg id="refreshUsersIcon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <polyline points="23 4 23 10 17 10"></polyline>
               <polyline points="1 20 1 14 7 14"></polyline>
               <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
             </svg>
-            <span>Refresh Users</span>
+            <span>Refresh</span>
           </button>
         </div>
       </section>
 
-      <!-- Summary KPI Strip -->
-      <section class="row g-3 mb-4" aria-label="Users Summary">
-        <div class="col-6 col-lg-3">
-          <div class="users-kpi-card">
-            <div class="users-kpi-label">Total Registered Users</div>
+      <!-- 5 Dashboard Summary Cards -->
+      <section class="summary-5-grid" aria-label="Users Summary">
+        <div class="users-kpi-card">
+          <div>
+            <div class="users-kpi-label">Total Users</div>
             <div class="users-kpi-value" id="kpiTotalUsers">--</div>
           </div>
+          <div class="users-kpi-icon" style="background: #eff6ff; color: #1266D5;">👥</div>
         </div>
-        <div class="col-6 col-lg-3">
-          <div class="users-kpi-card">
+        <div class="users-kpi-card">
+          <div>
             <div class="users-kpi-label">Patients</div>
             <div class="users-kpi-value text-primary" id="kpiPatientUsers">--</div>
           </div>
+          <div class="users-kpi-icon" style="background: #dbeafe; color: #1d4ed8;">🧑‍🤝‍🧑</div>
         </div>
-        <div class="col-6 col-lg-3">
-          <div class="users-kpi-card">
+        <div class="users-kpi-card">
+          <div>
             <div class="users-kpi-label">Doctors</div>
             <div class="users-kpi-value text-info" id="kpiDoctorUsers">--</div>
           </div>
+          <div class="users-kpi-icon" style="background: #ecfeff; color: #0e7490;">🩺</div>
         </div>
-        <div class="col-6 col-lg-3">
-          <div class="users-kpi-card">
+        <div class="users-kpi-card">
+          <div>
+            <div class="users-kpi-label">Therapists</div>
+            <div class="users-kpi-value text-success" id="kpiTherapistUsers">--</div>
+          </div>
+          <div class="users-kpi-icon" style="background: #f0fdf4; color: #15803d;">🧑‍⚕️</div>
+        </div>
+        <div class="users-kpi-card">
+          <div>
             <div class="users-kpi-label">Admins</div>
             <div class="users-kpi-value text-dark" id="kpiAdminUsers">--</div>
           </div>
+          <div class="users-kpi-icon" style="background: #eef2ff; color: #3730a3;">🛡️</div>
         </div>
       </section>
 
-      <!-- Error State Alert -->
+      <!-- Success / Error Feedback Alerts -->
+      <div id="usersSuccessAlert" class="alert alert-success d-none align-items-center justify-content-between rounded-3 mb-3" role="alert">
+        <span id="usersSuccessMessage">Action completed successfully.</span>
+        <button type="button" class="btn-close" aria-label="Close" onclick="document.getElementById('usersSuccessAlert').classList.add('d-none')"></button>
+      </div>
+
       <div id="usersErrorAlert" class="alert alert-danger d-none align-items-center justify-content-between rounded-3 mb-4" role="alert">
         <div class="d-flex align-items-center gap-2">
           <span>⚠️</span>
@@ -351,36 +394,48 @@
         <button type="button" id="btnRetryUsers" class="btn btn-sm btn-outline-danger fw-semibold">Retry</button>
       </div>
 
-      <!-- Search, Filter & Users Table Card -->
+      <!-- Search, Filters & Users Table Card -->
       <section class="admin-users-card p-3 p-md-4">
 
         <!-- Filter & Search Controls -->
-        <div class="row g-3 align-items-center mb-4">
-          <div class="col-12 col-lg-5">
+        <div class="row g-3 align-items-end mb-4">
+          <div class="col-12 col-lg-4">
+            <label for="usersSearchInput" class="form-label small fw-bold text-muted mb-1">Search Users</label>
             <div class="input-group">
               <span class="input-group-text bg-white border-end-0 text-muted">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <circle cx="11" cy="11" r="8"></circle>
                   <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                 </svg>
               </span>
-              <input type="text" id="usersSearchInput" class="form-control border-start-0" placeholder="Search by User ID, Username, or Email..." aria-label="Search users by User ID, username, or email">
-              <button type="button" id="btnClearSearch" class="btn btn-outline-secondary d-none" title="Clear search">✕</button>
-              <button type="button" id="btnSearchUsers" class="btn btn-primary fw-semibold px-3">Search</button>
+              <input type="text" id="usersSearchInput" class="form-control border-start-0" placeholder="User ID, Username, or Email..." aria-label="Search by User ID, Username, or Email">
             </div>
           </div>
 
-          <div class="col-12 col-lg-5">
-            <div class="d-flex flex-wrap gap-2" role="group" aria-label="Filter users by role">
-              <button type="button" class="role-filter-btn active" data-role="all">All</button>
-              <button type="button" class="role-filter-btn" data-role="patient">Patient</button>
-              <button type="button" class="role-filter-btn" data-role="doctor">Doctor</button>
-              <button type="button" class="role-filter-btn" data-role="admin">Admin</button>
-            </div>
+          <div class="col-6 col-md-4 col-lg-2">
+            <label for="roleFilterSelect" class="form-label small fw-bold text-muted mb-1">Role</label>
+            <select id="roleFilterSelect" class="form-select" aria-label="Filter by Role">
+              <option value="all" selected>All Roles</option>
+              <option value="patient">Patient</option>
+              <option value="doctor">Doctor</option>
+              <option value="therapist">Therapist</option>
+              <option value="admin">Admin</option>
+            </select>
           </div>
 
-          <div class="col-12 col-lg-2 text-lg-end">
-            <select id="usersPageSize" class="form-select form-select-sm d-inline-block w-auto" aria-label="Rows per page">
+          <div class="col-6 col-md-4 col-lg-2">
+            <label for="statusFilterSelect" class="form-label small fw-bold text-muted mb-1">Account Status</label>
+            <select id="statusFilterSelect" class="form-select" aria-label="Filter by Account Status">
+              <option value="all" selected>All Statuses</option>
+              <option value="active">Active</option>
+              <option value="pending">Pending Verification</option>
+            </select>
+          </div>
+
+          <div class="col-12 col-md-4 col-lg-4 d-flex flex-wrap align-items-center justify-content-lg-end gap-2">
+            <button type="button" id="btnSearchUsers" class="btn btn-primary fw-semibold px-3">Search</button>
+            <button type="button" id="btnResetFilters" class="btn btn-outline-secondary fw-semibold px-3">Reset</button>
+            <select id="usersPageSize" class="form-select w-auto" aria-label="Rows per page">
               <option value="10" selected>10 / page</option>
               <option value="25">25 / page</option>
               <option value="50">50 / page</option>
@@ -391,20 +446,20 @@
         <!-- Loading State -->
         <div id="usersLoadingState" class="text-center py-5">
           <div class="spinner-border text-primary mb-3" role="status" aria-hidden="true"></div>
-          <div class="fw-semibold text-secondary">Loading registered users from database...</div>
+          <div class="fw-semibold text-secondary">Loading registered users from cerebral_palsy_db...</div>
         </div>
 
         <!-- Empty State -->
         <div id="usersEmptyState" class="text-center py-5 d-none">
           <div class="fs-1 mb-2">🔍</div>
           <h2 class="h5 fw-bold text-dark mb-1">No Users Found</h2>
-          <p class="text-muted mb-3" style="font-size: 14px;">No registered accounts matched your search or selected role filter.</p>
-          <button type="button" id="btnResetFilters" class="btn btn-outline-primary btn-sm fw-semibold px-3">
+          <p class="text-muted mb-3" style="font-size: 14px;">No registered accounts matched your search or selected filters.</p>
+          <button type="button" id="btnEmptyReset" class="btn btn-outline-primary btn-sm fw-semibold px-3">
             Reset Search &amp; Filters
           </button>
         </div>
 
-        <!-- Responsive Table -->
+        <!-- Responsive Users Table -->
         <div id="usersTableWrapper" class="table-responsive d-none">
           <table class="table users-table align-middle mb-0">
             <thead>
@@ -436,7 +491,7 @@
   </div>
 
   <!-- ======================================================================
-       4. USER DETAILS MODAL (NEVER DISPLAYS PASSWORD OR HASH)
+       4. VIEW USER MODAL (NEVER DISPLAYS PASSWORD OR HASH)
        ====================================================================== -->
   <div class="modal fade" id="userDetailsModal" tabindex="-1" aria-labelledby="userDetailsModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
@@ -445,11 +500,90 @@
           <h5 class="modal-title fw-bold text-dark" id="userDetailsModalLabel">User Account Details</h5>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
-        <div class="modal-body p-4" id="userDetailsModalBody">
-          <!-- Populated dynamically by js/admin-users.js -->
-        </div>
+        <div class="modal-body p-4" id="userDetailsModalBody"></div>
         <div class="modal-footer border-top px-4 py-3">
           <button type="button" class="btn btn-secondary fw-semibold px-4 rounded-3" data-bs-dismiss="modal">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       5. ADD / EDIT USER MODAL
+       ====================================================================== -->
+  <div class="modal fade" id="userFormModal" tabindex="-1" aria-labelledby="userFormModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow-lg rounded-4">
+        <div class="modal-header border-bottom px-4 py-3" style="background: #0B2B50; color: #fff; border-radius: 16px 16px 0 0;">
+          <h5 class="modal-title fw-bold" id="userFormModalLabel">Add New User</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <form id="userForm" novalidate>
+          <div class="modal-body p-4">
+            <div id="userFormAlert" class="alert alert-danger d-none py-2 small" role="alert"></div>
+            <input type="hidden" id="formUserId">
+
+            <div class="mb-3">
+              <label for="formUsername" class="form-label small fw-bold">Username <span class="text-danger">*</span></label>
+              <input type="text" class="form-control" id="formUsername" required placeholder="e.g. aarav_sharma">
+            </div>
+
+            <div class="mb-3">
+              <label for="formFullName" class="form-label small fw-bold">Full Name <span class="text-danger">*</span></label>
+              <input type="text" class="form-control" id="formFullName" required placeholder="e.g. Aarav Sharma">
+            </div>
+
+            <div class="mb-3">
+              <label for="formEmail" class="form-label small fw-bold">Email Address <span class="text-danger">*</span></label>
+              <input type="email" class="form-control" id="formEmail" required placeholder="e.g. aarav@example.com">
+            </div>
+
+            <div class="row g-3 mb-3">
+              <div class="col-6">
+                <label for="formRole" class="form-label small fw-bold">Role <span class="text-danger">*</span></label>
+                <select class="form-select" id="formRole" required>
+                  <option value="Patient">Patient</option>
+                  <option value="Doctor">Doctor</option>
+                  <option value="Therapist">Therapist</option>
+                  <option value="Admin">Admin</option>
+                </select>
+              </div>
+              <div class="col-6">
+                <label for="formPhone" class="form-label small fw-bold">Phone</label>
+                <input type="tel" class="form-control" id="formPhone" placeholder="10-digit mobile">
+              </div>
+            </div>
+
+            <div class="mb-2" id="formPasswordGroup">
+              <label for="formPassword" class="form-label small fw-bold">Password <span class="text-danger">*</span></label>
+              <input type="password" class="form-control" id="formPassword" minlength="6" placeholder="Minimum 6 characters">
+            </div>
+          </div>
+          <div class="modal-footer border-top px-4 py-3">
+            <button type="button" class="btn btn-light fw-semibold" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" id="btnSaveUser" class="btn btn-primary fw-semibold px-4">Save User</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       6. DELETE USER CONFIRMATION MODAL
+       ====================================================================== -->
+  <div class="modal fade" id="deleteUserModal" tabindex="-1" aria-labelledby="deleteUserModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+      <div class="modal-content border-0 shadow-lg rounded-4">
+        <div class="modal-header border-bottom px-4 py-3">
+          <h5 class="modal-title fw-bold text-danger" id="deleteUserModalLabel">Delete User</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body p-4">
+          <p class="mb-0 small text-dark" id="deleteUserConfirmText">Are you sure you want to delete this user?</p>
+        </div>
+        <div class="modal-footer border-top px-4 py-3">
+          <button type="button" class="btn btn-light btn-sm fw-semibold" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" id="btnConfirmDeleteUser" class="btn btn-danger btn-sm fw-semibold px-3">Delete</button>
         </div>
       </div>
     </div>
@@ -459,6 +593,7 @@
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script src="./js/api.js"></script>
   <script src="./js/clinical-dropdown.js"></script>
+  <script src="./js/sidebar.js"></script>
   <script src="./js/header.js"></script>
   <script src="./js/admin-users.js"></script>
 </body>

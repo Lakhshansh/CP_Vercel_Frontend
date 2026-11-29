@@ -59,6 +59,7 @@
     const cleanFile = activeFile.replace(/\.html$/, '');
     const items = [
       { id: 'sb-admin-dash', label: 'Overview & Analytics', icon: '📊', href: `${base}admin-dashboard.html`, match: ['admin-dashboard.html', 'admin-dashboard'] },
+      { id: 'sb-admin-users', label: 'Users Management', icon: '🛡️', href: `${base}admin-users.html`, match: ['admin-users.html', 'admin-users'] },
       { id: 'sb-admin-doc', label: 'Manage Doctors', icon: '🩺', href: `${base}doctors.html`, match: ['doctors.html', 'doctors'] },
       { id: 'sb-admin-pt', label: 'Manage Patients', icon: '👥', href: `${base}patients.html`, match: ['patients.html', 'patients'] },
       { id: 'sb-admin-tp', label: 'Manage Therapists', icon: '🧑‍⚕️', href: `${base}therapists.html`, match: ['therapists.html', 'therapists'] },

@@ -1,5 +1,6 @@
 // Serverless function for Vercel: /api/admin-stats
 // Dedicated analytics API querying live TiDB Cloud MySQL database
+const crypto = require("crypto");
 let mysql = null;
 try {
   mysql = require("mysql2/promise");
@@ -107,7 +108,7 @@ module.exports = async function handler(req, res) {
   } else {
     res.setHeader("Access-Control-Allow-Origin", "*");
   }
-  res.setHeader("Access-Control-Allow-Methods", "GET,OPTIONS,POST");
+  res.setHeader("Access-Control-Allow-Methods", "GET,OPTIONS,POST,PUT,DELETE");
   res.setHeader(
     "Access-Control-Allow-Headers",
     "X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version, Authorization, X-Admin-Role, X-Admin-Token, X-Admin-User"
@@ -397,12 +398,27 @@ module.exports = async function handler(req, res) {
 // Admin Users Management Handler (/api/admin/users)
 // Strictly excludes password / password hash fields from all queries & output
 // ---------------------------------------------------------------------------
+function hashPasswordScrypt(password) {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const N = 32768, r = 8, p = 1, keylen = 64;
+  const derived = crypto.scryptSync(password, salt, keylen, { N, r, p, maxmem: 64 * 1024 * 1024 });
+  return `scrypt:${N}:${r}:${p}$${salt}$${derived.toString("hex")}`;
+}
+
+function parseJsonBody(req) {
+  let body = req.body;
+  if (typeof body === "string") {
+    try { body = JSON.parse(body); } catch (_) { body = {}; }
+  }
+  return body && typeof body === "object" ? body : {};
+}
+
 async function handleAdminUsers(req, res) {
-  if (req.method !== "GET") {
+  if (!["GET", "POST", "PUT", "DELETE"].includes(req.method)) {
     return res.status(405).json({
       success: false,
       error: "method_not_allowed",
-      message: "Method not allowed. Use GET."
+      message: "Method not allowed. Use GET, POST, PUT, or DELETE."
     });
   }
 
@@ -416,12 +432,210 @@ async function handleAdminUsers(req, res) {
   }
 
   try {
+    // -----------------------------------------------------------------------
+    // POST: Create New User
+    // -----------------------------------------------------------------------
+    if (req.method === "POST") {
+      const body = parseJsonBody(req);
+      const username = (body.username || "").toString().trim();
+      const fullName = (body.full_name || body.name || username).toString().trim();
+      const email = (body.email || "").toString().trim().toLowerCase();
+      const password = (body.password || "").toString();
+      const rawRole = (body.role || "Patient").toString().trim();
+      const phone = (body.phone || "").toString().trim();
+      const specialization = (body.specialization || "").toString().trim();
+
+      if (!username || username.length < 2) {
+        await conn.end();
+        return res.status(400).json({ success: false, message: "Username must be at least 2 characters." });
+      }
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        await conn.end();
+        return res.status(400).json({ success: false, message: "A valid email address is required." });
+      }
+      if (!password || password.length < 6) {
+        await conn.end();
+        return res.status(400).json({ success: false, message: "Password must be at least 6 characters." });
+      }
+
+      const roleMap = { patient: "Patient", doctor: "Doctor", therapist: "Therapist", admin: "Admin" };
+      const normalizedRole = roleMap[rawRole.toLowerCase()] || "Patient";
+
+      const [dups] = await conn.execute(
+        "SELECT user_id, username, email FROM users WHERE LOWER(username) = LOWER(?) OR LOWER(email) = LOWER(?) LIMIT 1",
+        [username, email]
+      );
+      if (dups && dups.length > 0) {
+        await conn.end();
+        const dupField = dups[0].email && dups[0].email.toLowerCase() === email ? "Email" : "Username";
+        return res.status(409).json({ success: false, message: `${dupField} already exists.` });
+      }
+
+      const pwdHash = hashPasswordScrypt(password);
+      const [ins] = await conn.execute(
+        `INSERT INTO users (username, email, phone, password, role, hospital_name, doctor_name, doctor_specialization)
+         VALUES (?, ?, ?, ?, ?, 'Multi Therapy Rehabilitation', ?, ?)`,
+        [username, email, phone || null, pwdHash, normalizedRole, fullName, specialization || null]
+      );
+      const newUserId = ins.insertId;
+
+      try {
+        if (normalizedRole === "Patient") {
+          await conn.execute(
+            `INSERT INTO patients (name, contact, email, user_id, registration_date, otp_verified)
+             VALUES (?, ?, ?, ?, CURDATE(), 1)`,
+            [fullName, phone || "", email, newUserId]
+          );
+        } else if (normalizedRole === "Doctor") {
+          await conn.execute(
+            `INSERT INTO doctors (name, specialization, contact, email, user_id, otp_verified)
+             VALUES (?, ?, ?, ?, ?, 1)`,
+            [fullName, specialization || "General Rehabilitation", phone || "", email, newUserId]
+          );
+        } else if (normalizedRole === "Therapist") {
+          await conn.execute(
+            `INSERT INTO therapists (name, specialization, contact, email, user_id, otp_verified)
+             VALUES (?, ?, ?, ?, ?, 1)`,
+            [fullName, specialization || "Physical Therapy", phone || "", email, newUserId]
+          );
+        }
+      } catch (syncErr) {
+        console.warn("[admin-users] profile sync notice:", syncErr.message);
+      }
+
+      await conn.end();
+      return res.status(201).json({
+        success: true,
+        message: `${normalizedRole} user created successfully.`,
+        user: {
+          user_id: Number(newUserId),
+          username,
+          full_name: fullName,
+          email,
+          role: normalizedRole,
+          account_status: "Active"
+        }
+      });
+    }
+
+    // -----------------------------------------------------------------------
+    // PUT: Update User
+    // -----------------------------------------------------------------------
+    if (req.method === "PUT") {
+      const body = parseJsonBody(req);
+      const userId = parseInt(body.user_id, 10);
+      if (!userId) {
+        await conn.end();
+        return res.status(400).json({ success: false, message: "Valid user_id is required." });
+      }
+
+      const [existing] = await conn.execute(
+        "SELECT user_id, username, email, role FROM users WHERE user_id = ? LIMIT 1",
+        [userId]
+      );
+      if (!existing || existing.length === 0) {
+        await conn.end();
+        return res.status(404).json({ success: false, message: "User not found." });
+      }
+
+      const username = (body.username || existing[0].username || "").toString().trim();
+      const email = (body.email || existing[0].email || "").toString().trim().toLowerCase();
+      const fullName = (body.full_name || body.name || username).toString().trim();
+      const phone = (body.phone || "").toString().trim();
+      const rawRole = (body.role || existing[0].role || "Patient").toString().trim();
+      const roleMap = { patient: "Patient", doctor: "Doctor", therapist: "Therapist", admin: "Admin" };
+      const normalizedRole = roleMap[rawRole.toLowerCase()] || rawRole;
+
+      const [dups] = await conn.execute(
+        "SELECT user_id FROM users WHERE (LOWER(username) = LOWER(?) OR LOWER(email) = LOWER(?)) AND user_id != ? LIMIT 1",
+        [username, email, userId]
+      );
+      if (dups && dups.length > 0) {
+        await conn.end();
+        return res.status(409).json({ success: false, message: "Username or email is already used by another account." });
+      }
+
+      await conn.execute(
+        "UPDATE users SET username = ?, email = ?, role = ?, phone = ?, doctor_name = ? WHERE user_id = ?",
+        [username, email, normalizedRole, phone || null, fullName, userId]
+      );
+
+      try {
+        await conn.execute("UPDATE patients SET name = ?, email = ?, contact = ? WHERE user_id = ?", [fullName, email, phone || "", userId]);
+        await conn.execute("UPDATE doctors SET name = ?, email = ?, contact = ? WHERE user_id = ?", [fullName, email, phone || "", userId]);
+        await conn.execute("UPDATE therapists SET name = ?, email = ?, contact = ? WHERE user_id = ?", [fullName, email, phone || "", userId]);
+      } catch (_) {}
+
+      await conn.end();
+      return res.status(200).json({
+        success: true,
+        message: "User updated successfully.",
+        user: { user_id: userId, username, full_name: fullName, email, role: normalizedRole }
+      });
+    }
+
+    // -----------------------------------------------------------------------
+    // DELETE: Delete User (Protects Primary Admin)
+    // -----------------------------------------------------------------------
+    if (req.method === "DELETE") {
+      const body = parseJsonBody(req);
+      const userId = parseInt((req.query && req.query.user_id) || body.user_id, 10);
+      if (!userId) {
+        await conn.end();
+        return res.status(400).json({ success: false, message: "Valid user_id is required." });
+      }
+
+      const [targetRows] = await conn.execute(
+        "SELECT user_id, username, role FROM users WHERE user_id = ? LIMIT 1",
+        [userId]
+      );
+      if (!targetRows || targetRows.length === 0) {
+        await conn.end();
+        return res.status(404).json({ success: false, message: "User not found." });
+      }
+
+      if (userId === 1 || (targetRows[0].username || "").toLowerCase() === "admin") {
+        await conn.end();
+        return res.status(400).json({
+          success: false,
+          message: "Primary administrator account cannot be deleted."
+        });
+      }
+
+      try {
+        await conn.execute("DELETE FROM patients WHERE user_id = ?", [userId]);
+        await conn.execute("DELETE FROM doctors WHERE user_id = ?", [userId]);
+        await conn.execute("DELETE FROM therapists WHERE user_id = ?", [userId]);
+      } catch (_) {}
+
+      await conn.execute("DELETE FROM users WHERE user_id = ?", [userId]);
+      await conn.end();
+
+      return res.status(200).json({
+        success: true,
+        message: `User #${userId} deleted successfully.`
+      });
+    }
+
+    // -----------------------------------------------------------------------
+    // GET: List Paginated / Filtered Users
+    // -----------------------------------------------------------------------
     const query = req.query || {};
     const search = (query.search || "").toString().trim();
     const roleFilter = (query.role || "all").toString().trim().toLowerCase();
+    const statusFilter = (query.status || "all").toString().trim().toLowerCase();
     const page = Math.max(1, parseInt(query.page || "1", 10) || 1);
     const limit = Math.min(100, Math.max(1, parseInt(query.limit || "10", 10) || 10));
     const offset = (page - 1) * limit;
+
+    const statusExpr = `
+      CASE
+        WHEN LOWER(COALESCE(u.role, '')) IN ('admin', 'superadmin', 'administrator') THEN 'Active'
+        WHEN LOWER(COALESCE(u.role, '')) IN ('doctor', 'practitioner') THEN IF(COALESCE(d.otp_verified, 0) = 1, 'Active', 'Pending Verification')
+        WHEN LOWER(COALESCE(u.role, '')) IN ('therapist', 'physiotherapist') THEN IF(t.user_id IS NOT NULL AND COALESCE(t.otp_verified, 0) = 0, 'Pending Verification', 'Active')
+        ELSE IF(p.user_id IS NOT NULL AND COALESCE(p.otp_verified, 1) = 0, 'Pending Verification', 'Active')
+      END
+    `;
 
     // Build WHERE clauses safely with parameterized queries
     const conditions = [];
@@ -432,11 +646,21 @@ async function handleAdminUsers(req, res) {
         conditions.push("LOWER(COALESCE(u.role, '')) IN ('admin', 'superadmin', 'administrator')");
       } else if (roleFilter === "doctor") {
         conditions.push("LOWER(COALESCE(u.role, '')) IN ('doctor', 'practitioner')");
+      } else if (roleFilter === "therapist") {
+        conditions.push("LOWER(COALESCE(u.role, '')) IN ('therapist', 'physiotherapist')");
       } else if (roleFilter === "patient") {
         conditions.push("LOWER(COALESCE(u.role, '')) = 'patient'");
       } else {
         conditions.push("LOWER(COALESCE(u.role, '')) = ?");
         params.push(roleFilter);
+      }
+    }
+
+    if (statusFilter && statusFilter !== "all") {
+      if (statusFilter === "active") {
+        conditions.push(`(${statusExpr}) = 'Active'`);
+      } else if (statusFilter === "pending" || statusFilter === "pending verification") {
+        conditions.push(`(${statusExpr}) = 'Pending Verification'`);
       }
     }
 
@@ -448,14 +672,15 @@ async function handleAdminUsers(req, res) {
 
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
 
-    // 1. Role summary counts across entire users table
-    let roleSummary = { all: 0, patient: 0, doctor: 0, admin: 0 };
+    // 1. Role summary counts across entire users table (5 cards)
+    let roleSummary = { all: 0, patient: 0, doctor: 0, therapist: 0, admin: 0 };
     try {
       const [sumRows] = await conn.query(
         `SELECT
            COUNT(*) AS total_all,
            SUM(CASE WHEN LOWER(COALESCE(role, '')) = 'patient' THEN 1 ELSE 0 END) AS total_patient,
            SUM(CASE WHEN LOWER(COALESCE(role, '')) IN ('doctor', 'practitioner') THEN 1 ELSE 0 END) AS total_doctor,
+           SUM(CASE WHEN LOWER(COALESCE(role, '')) IN ('therapist', 'physiotherapist') THEN 1 ELSE 0 END) AS total_therapist,
            SUM(CASE WHEN LOWER(COALESCE(role, '')) IN ('admin', 'superadmin', 'administrator') THEN 1 ELSE 0 END) AS total_admin
          FROM users`
       );
@@ -464,6 +689,7 @@ async function handleAdminUsers(req, res) {
           all: Number(sumRows[0].total_all || 0),
           patient: Number(sumRows[0].total_patient || 0),
           doctor: Number(sumRows[0].total_doctor || 0),
+          therapist: Number(sumRows[0].total_therapist || 0),
           admin: Number(sumRows[0].total_admin || 0)
         };
       }
@@ -472,8 +698,13 @@ async function handleAdminUsers(req, res) {
     }
 
     // 2. Filtered total count for pagination
-    const [countRows] = await conn.execute(
-      `SELECT COUNT(*) AS total FROM users u ${whereClause}`,
+    const [countRows] = await conn.query(
+      `SELECT COUNT(*) AS total
+       FROM users u
+       LEFT JOIN patients p ON p.user_id = u.user_id
+       LEFT JOIN doctors d ON d.user_id = u.user_id
+       LEFT JOIN therapists t ON t.user_id = u.user_id
+       ${whereClause}`,
       params
     );
     const total = countRows && countRows[0] ? Number(countRows[0].total || 0) : 0;
@@ -487,22 +718,20 @@ async function handleAdminUsers(req, res) {
       `SELECT
          u.user_id,
          u.username,
-         COALESCE(NULLIF(p.name, ''), NULLIF(d.name, ''), NULLIF(u.doctor_name, ''), u.username) AS full_name,
+         COALESCE(NULLIF(p.name, ''), NULLIF(d.name, ''), NULLIF(t.name, ''), NULLIF(u.doctor_name, ''), u.username) AS full_name,
          u.email,
          u.role,
+         (${statusExpr}) AS computed_status,
          u.phone,
          u.hospital_name,
          u.doctor_specialization,
          u.city,
          u.state,
-         u.created_at,
-         p.patient_id,
-         p.otp_verified AS patient_otp_verified,
-         d.doctor_id,
-         d.otp_verified AS doctor_otp_verified
+         u.created_at
        FROM users u
        LEFT JOIN patients p ON p.user_id = u.user_id
        LEFT JOIN doctors d ON d.user_id = u.user_id
+       LEFT JOIN therapists t ON t.user_id = u.user_id
        ${whereClause}
        ORDER BY u.user_id DESC
        LIMIT ${safeLimit} OFFSET ${safeOffset}`,
@@ -520,17 +749,12 @@ async function handleAdminUsers(req, res) {
         displayRole = "Admin";
       } else if (["doctor", "practitioner"].includes(lowerRole)) {
         displayRole = "Doctor";
+      } else if (["therapist", "physiotherapist"].includes(lowerRole)) {
+        displayRole = "Therapist";
       } else if (lowerRole === "patient") {
         displayRole = "Patient";
       } else if (rawRole) {
         displayRole = rawRole.charAt(0).toUpperCase() + rawRole.slice(1);
-      }
-
-      let accountStatus = "Active";
-      if (displayRole === "Doctor") {
-        accountStatus = Number(row.doctor_otp_verified) === 1 ? "Active" : "Pending Verification";
-      } else if (displayRole === "Patient") {
-        accountStatus = row.patient_otp_verified === 0 ? "Pending Verification" : "Active";
       }
 
       return {
@@ -539,7 +763,7 @@ async function handleAdminUsers(req, res) {
         full_name: row.full_name || row.username || "User",
         email: row.email || "",
         role: displayRole,
-        account_status: accountStatus,
+        account_status: row.computed_status || "Active",
         phone: row.phone || "",
         hospital_name: row.hospital_name || "",
         specialization: row.doctor_specialization || "",
@@ -567,7 +791,7 @@ async function handleAdminUsers(req, res) {
     return res.status(500).json({
       success: false,
       error: "query_failed",
-      message: "Failed to fetch registered users from database."
+      message: "Failed to process registered users request."
     });
   }
 }
