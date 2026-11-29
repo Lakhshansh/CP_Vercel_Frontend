@@ -6,6 +6,7 @@
   <title>Home | Every Individual Deserves Better Care.</title>
   <meta name="description" content="Multi Therapy - A complete platform to manage patient records, appointments, therapy sessions, and progress tracking with dedicated care and support.">
   <link rel="icon" href="./images/multi_therapy_logo_100x100.png" type="image/png">
+  <link rel="preload" as="image" href="./images/hero-physiotherapy.jpg" fetchpriority="high">
 
   <!-- Google Fonts: Plus Jakarta Sans & Caveat for Script Slogan -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -159,6 +160,83 @@
       }
       .cp-hero-btn {
         width: 100%;
+      }
+    }
+
+    /* Real Physiotherapy Hero Background (Desktop & Tablet) + Mobile Photo Frame */
+    .cp-hero-section {
+      background-image:
+        linear-gradient(
+          90deg,
+          rgba(244, 248, 252, 0.97) 0%,
+          rgba(240, 247, 255, 0.90) 36%,
+          rgba(240, 247, 255, 0.42) 56%,
+          rgba(255, 255, 255, 0.04) 78%
+        ),
+        url('./images/hero-physiotherapy.jpg') !important;
+      background-size: cover !important;
+      background-position: 72% center !important;
+      background-repeat: no-repeat !important;
+      min-height: 600px;
+      display: flex;
+      align-items: center;
+    }
+
+    .cp-hero-glow-bg {
+      display: none !important;
+    }
+
+    .cp-hero-right {
+      display: flex;
+      align-items: flex-end;
+      justify-content: flex-end;
+      min-height: 420px;
+      pointer-events: none;
+    }
+
+    .cp-hero-mobile-photo {
+      display: none;
+    }
+
+    @media (max-width: 1024px) {
+      .cp-hero-section {
+        background-image:
+          linear-gradient(
+            90deg,
+            rgba(244, 248, 252, 0.96) 0%,
+            rgba(240, 247, 255, 0.86) 46%,
+            rgba(255, 255, 255, 0.10) 88%
+          ),
+          url('./images/hero-physiotherapy.jpg') !important;
+        background-position: 68% center !important;
+        min-height: 520px;
+      }
+    }
+
+    @media (max-width: 767px) {
+      .cp-hero-section {
+        background-image: linear-gradient(180deg, #F4F8FC 0%, #EAF2FB 100%) !important;
+        min-height: auto !important;
+        padding-bottom: 24px !important;
+      }
+      .cp-hero-right {
+        min-height: auto !important;
+        pointer-events: auto;
+        margin-top: 12px;
+      }
+      .cp-hero-mobile-photo {
+        display: block;
+        width: 100%;
+        border-radius: 18px;
+        overflow: hidden;
+        box-shadow: 0 12px 30px rgba(11, 43, 80, 0.14);
+        border: 3px solid #ffffff;
+      }
+      .cp-hero-mobile-photo img {
+        width: 100%;
+        height: auto;
+        display: block;
+        object-fit: cover;
       }
     }
   </style>
@@ -331,130 +409,9 @@
       <!-- ==================================================================
            HERO RIGHT COLUMN: HEALTHCARE CAREGIVER & WHEELCHAIR CHILD ART
            ================================================================== -->
-      <section class="cp-hero-right" aria-label="Healthcare illustration showing therapist and child">
-        <div class="cp-hero-art-card">
-          
-          <!-- Floating Healthcare Trust Badge Top -->
-          <div class="cp-hero-pill-badge badge-top">
-            <span class="pill-icon">🌟</span>
-            <div>
-              <div class="pill-title">Compassionate Care</div>
-              <div class="pill-sub">Certified Rehabilitation</div>
-            </div>
-          </div>
-
-          <!-- Floating Milestone Badge Bottom -->
-          <div class="cp-hero-pill-badge badge-bottom">
-            <span class="pill-icon">💚</span>
-            <div>
-              <div class="pill-title">Mobility &amp; Progress</div>
-              <div class="pill-sub">Dedicated Patient Support</div>
-            </div>
-          </div>
-
-          <!-- Warm Healthcare Illustration -->
-          <div class="cp-hero-art-inner">
-            <svg class="cp-hero-svg" viewBox="0 0 460 380" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Caregiver supporting child in wheelchair">
-              <defs>
-                <linearGradient id="heroArtGlow" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stop-color="#e0f2fe" stop-opacity="0.9" />
-                  <stop offset="50%" stop-color="#ecfdf5" stop-opacity="0.8" />
-                  <stop offset="100%" stop-color="#ffffff" stop-opacity="0.7" />
-                </linearGradient>
-                <filter id="heroArtShadow" x="-10%" y="-10%" width="120%" height="120%">
-                  <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#0c233c" flood-opacity="0.08" />
-                </filter>
-              </defs>
-
-              <!-- Backdrop Glow Oval -->
-              <ellipse cx="230" cy="195" rx="190" ry="160" fill="url(#heroArtGlow)" />
-
-              <!-- Background Decorative Crosses -->
-              <g opacity="0.22">
-                <rect x="65" y="80" width="10" height="30" rx="5" fill="#078B69" />
-                <rect x="55" y="90" width="30" height="10" rx="5" fill="#078B69" />
-                <rect x="385" y="100" width="10" height="30" rx="5" fill="#0875F9" />
-                <rect x="375" y="110" width="30" height="10" rx="5" fill="#0875F9" />
-              </g>
-
-              <!-- Caregiver / Therapist standing behind wheelchair -->
-              <g id="caregiverHeroGroup" filter="url(#heroArtShadow)">
-                <!-- Caregiver Body / Clinical Coat -->
-                <path d="M145 305 C145 215 175 190 218 190 C261 190 291 215 291 305 Z" fill="#ffffff" stroke="#cbd5e1" stroke-width="3" />
-                <!-- Green Scrub Collar -->
-                <path d="M198 190 L218 222 L238 190 Z" fill="#078B69" />
-                <!-- Caregiver Stethoscope -->
-                <path d="M192 194 C192 218 202 230 218 230 C234 230 244 218 244 194" stroke="#1e293b" stroke-width="3.5" stroke-linecap="round" fill="none" />
-                <circle cx="218" cy="236" r="5.5" fill="#94a3b8" stroke="#1e293b" stroke-width="2" />
-                <!-- Caregiver Arms resting supportively on wheelchair push handles -->
-                <path d="M170 235 Q152 260 140 278" stroke="#cbd5e1" stroke-width="12" stroke-linecap="round" />
-                <circle cx="138" cy="280" r="9" fill="#fed7aa" />
-                <path d="M266 235 Q284 260 294 278" stroke="#cbd5e1" stroke-width="12" stroke-linecap="round" />
-                <circle cx="296" cy="280" r="9" fill="#fed7aa" />
-                <!-- Caregiver Head -->
-                <circle cx="218" cy="146" r="28" fill="#fed7aa" />
-                <!-- Caregiver Hair -->
-                <path d="M190 140 C190 112 205 105 218 105 C231 105 246 112 246 140 C238 128 228 122 218 122 C208 122 198 128 190 140 Z" fill="#334155" />
-                <!-- Facial Features -->
-                <circle cx="208" cy="146" r="2.8" fill="#1e293b" />
-                <circle cx="228" cy="146" r="2.8" fill="#1e293b" />
-                <path d="M210 158 Q218 165 226 158" stroke="#b45309" stroke-width="2.6" stroke-linecap="round" fill="none" />
-              </g>
-
-              <!-- Child in Wheelchair -->
-              <g id="childHeroGroup" filter="url(#heroArtShadow)">
-                <!-- Wheelchair Handles & Back Frame -->
-                <path d="M128 280 L144 280 L144 312" stroke="#64748b" stroke-width="5.5" stroke-linecap="round" />
-                <path d="M292 280 L308 280 L292 312" stroke="#64748b" stroke-width="5.5" stroke-linecap="round" />
-                <rect x="152" y="272" width="108" height="52" rx="10" fill="#103463" />
-                <rect x="146" y="315" width="122" height="18" rx="6" fill="#0875F9" />
-                <!-- Child Legs & Shoes -->
-                <rect x="178" y="328" width="20" height="38" rx="7" fill="#0c4a6e" />
-                <rect x="210" y="328" width="20" height="38" rx="7" fill="#0c4a6e" />
-                <ellipse cx="188" cy="368" rx="13" ry="8" fill="#103463" />
-                <ellipse cx="220" cy="368" rx="13" ry="8" fill="#103463" />
-                <!-- Wheelchair Footrest -->
-                <path d="M172 366 L236 366" stroke="#64748b" stroke-width="5" stroke-linecap="round" />
-                <!-- Child Torso (Bright Blue shirt) -->
-                <path d="M165 268 C165 238 184 230 204 230 C224 230 243 238 243 268 Z" fill="#0875F9" />
-                <!-- Child Head -->
-                <circle cx="204" cy="206" r="22" fill="#fed7aa" />
-                <!-- Child Hair -->
-                <path d="M182 203 C182 183 194 178 204 178 C216 178 226 184 226 203 C220 193 212 190 204 190 C196 190 188 194 182 203 Z" fill="#78350f" />
-                <!-- Child Smile & Eyes -->
-                <circle cx="197" cy="206" r="2.5" fill="#451a03" />
-                <circle cx="213" cy="206" r="2.5" fill="#451a03" />
-                <path d="M196 216 Q204 224 213 216" stroke="#b45309" stroke-width="2.6" stroke-linecap="round" fill="none" />
-                <!-- Child Arm reaching forward happily / waving -->
-                <path d="M232 250 Q254 238 266 218" stroke="#fed7aa" stroke-width="8" stroke-linecap="round" />
-                <circle cx="268" cy="214" r="5.5" fill="#fed7aa" />
-                <path d="M174 250 Q160 262 152 275" stroke="#fed7aa" stroke-width="7.5" stroke-linecap="round" />
-
-                <!-- Left Wheel (Large Main Wheelchair Wheel) -->
-                <g>
-                  <ellipse cx="156" cy="360" rx="46" ry="9" fill="#cbd5e1" opacity="0.5" />
-                  <circle cx="156" cy="322" r="44" stroke="#0875F9" stroke-width="6" fill="#ffffff" fill-opacity="0.92" />
-                  <circle cx="156" cy="322" r="35" stroke="#38bdf8" stroke-width="3" fill="none" />
-                  <circle cx="156" cy="322" r="10" fill="#103463" />
-                  <line x1="156" y1="278" x2="156" y2="366" stroke="#93c5fd" stroke-width="2.2" />
-                  <line x1="112" y1="322" x2="200" y2="322" stroke="#93c5fd" stroke-width="2.2" />
-                  <line x1="125" y1="291" x2="187" y2="353" stroke="#93c5fd" stroke-width="2.2" />
-                  <line x1="125" y1="353" x2="187" y2="291" stroke="#93c5fd" stroke-width="2.2" />
-                </g>
-
-                <!-- Front Caster Wheel -->
-                <circle cx="260" cy="358" r="11" stroke="#103463" stroke-width="4" fill="#ffffff" />
-                <circle cx="260" cy="358" r="4" fill="#0875F9" />
-              </g>
-
-              <!-- Heart & Care Accent Floating near child -->
-              <g filter="url(#heroArtShadow)">
-                <circle cx="295" cy="180" r="16" fill="#fef2f2" stroke="#fecaca" stroke-width="1.5" />
-                <path d="M295 186 L293.5 184.6 C288.5 180 285 177 285 173 C285 170 287.5 167.5 290.5 167.5 C292.2 167.5 293.8 168.3 295 169.5 C296.2 168.3 297.8 167.5 299.5 167.5 C302.5 167.5 305 170 305 173 C305 177 301.5 180 296.5 184.6 L295 186 Z" fill="#ef4444" />
-              </g>
-            </svg>
-          </div>
-
+      <section class="cp-hero-right" aria-label="Patient and physiotherapist performing rehabilitation exercise">
+        <div class="cp-hero-mobile-photo">
+          <img src="./images/hero-physiotherapy.jpg" alt="Patient and physiotherapist performing resistance band rehabilitation therapy" loading="eager">
         </div>
       </section>
 
