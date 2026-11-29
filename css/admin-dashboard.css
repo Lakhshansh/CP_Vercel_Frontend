@@ -225,9 +225,6 @@ body.admin-dashboard-body {
 }
 
 @media (max-width: 991px) {
-  .mt-app-wrapper {
-    flex-direction: column !important;
-  }
   .admin-dash-container,
   .admin-dash-container.mt-main-content {
     width: 100% !important;

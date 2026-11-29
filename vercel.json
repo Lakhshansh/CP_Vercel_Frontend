@@ -122,6 +122,14 @@
       "destination": "/api/admin-stats?action=users"
     },
     {
+      "source": "/api/super-admin/:subpath*",
+      "destination": "/api/admin-stats?action=super-admin&subpath=:subpath*"
+    },
+    {
+      "source": "/api/admin/subscriptions/:subpath*",
+      "destination": "/api/admin-stats?action=super-admin&subpath=subscriptions/:subpath*"
+    },
+    {
       "source": "/api/appointments/create-order",
       "destination": "/api/appointments?action=create-order"
     },
@@ -168,6 +176,14 @@
     {
       "source": "/admin-users",
       "destination": "/admin-users.html"
+    },
+    {
+      "source": "/admin-coupons",
+      "destination": "/admin-coupons.html"
+    },
+    {
+      "source": "/admin-coupon-management",
+      "destination": "/admin-coupon-management.html"
     },
     {
       "source": "/book-appointment",

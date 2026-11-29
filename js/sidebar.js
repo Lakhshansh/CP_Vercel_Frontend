@@ -67,10 +67,10 @@
       { id: 'sb-admin-apt', label: 'Appointments', icon: '📅', href: `${base}appointments.html`, match: ['appointments.html', 'appointments'] },
       { id: 'sb-admin-ts', label: 'Therapy Sessions', icon: '⏱️', href: `${base}therapy-sessions.html`, match: ['therapy-sessions.html', 'therapy-sessions'] },
       { id: 'sb-admin-pr', label: 'Progress Reports', icon: '📈', href: `${base}progress-reports.html`, match: ['progress-reports.html', 'progress-reports', 'exercises.html', 'exercises'] },
-      { id: 'sb-admin-sub', label: 'Subscription Management', icon: '💎', href: `${base}admin-subscriptions.html`, match: ['admin-subscriptions.html', 'admin-subscriptions'] },
-      { id: 'sb-admin-plan', label: 'Membership Plans', icon: '📋', href: `${base}admin-plans.html`, match: ['admin-plans.html', 'admin-plans'] },
-      { id: 'sb-admin-pay', label: 'Payment Transactions', icon: '💳', href: `${base}admin-payments.html`, match: ['admin-payments.html', 'admin-payments'] },
-      { id: 'sb-admin-coup', label: 'Promotional Coupons', icon: '🏷️', href: `${base}admin-coupons.html`, match: ['admin-coupons.html', 'admin-coupons'] },
+      { id: 'sb-admin-sub', label: 'Subscription Management', icon: '💎', href: `${base}admin-subscriptions.html`, match: ['admin-subscriptions.html', 'admin-subscriptions', 'admin-subscription-dashboard.html', 'admin-subscription-dashboard', 'admin-subscription-list.html', 'admin-subscription-list'] },
+      { id: 'sb-admin-plan', label: 'Membership Plans', icon: '📋', href: `${base}admin-plans.html`, match: ['admin-plans.html', 'admin-plans', 'admin-plan-management.html', 'admin-plan-management'] },
+      { id: 'sb-admin-pay', label: 'Payment Transactions', icon: '💳', href: `${base}admin-payments.html`, match: ['admin-payments.html', 'admin-payments', 'admin-payment-management.html', 'admin-payment-management', 'admin-refund-management.html', 'admin-refund-management', 'admin-invoice-management.html', 'admin-invoice-management'] },
+      { id: 'sb-admin-coup', label: 'Promotional Coupons', icon: '🏷️', href: `${base}admin-coupons.html`, match: ['admin-coupons.html', 'admin-coupons', 'admin-coupon-management.html', 'admin-coupon-management'] },
       { id: 'sb-admin-rev', label: 'Revenue Analytics', icon: '📉', href: `${base}admin-revenue-analytics.html`, match: ['admin-revenue-analytics.html', 'admin-revenue-analytics'] },
       { id: 'sb-admin-set', label: 'System Settings', icon: '⚙️', href: `${base}admin-dashboard.html#adminSettingsSection`, match: [] }
     ];
@@ -284,22 +284,50 @@
       sidebar.id = 'mtSidebar';
       sidebar.className = 'mt-sidebar';
 
-      // Insert into .mt-app-wrapper if available, else look for main/body
       const appWrapper = document.querySelector('.mt-app-wrapper');
       if (appWrapper) {
         appWrapper.insertBefore(sidebar, appWrapper.firstChild);
       } else {
-        const main = document.querySelector('main') || document.body;
-        // If main exists and body is not wrapper, wrap main or insert
-        if (main && main.parentElement && main !== document.body) {
+        // Gather all flow sections after </header> (subnav, hero banner, <main>) so sidebar sits flush at the top-left
+        const headerEl = document.querySelector('header.shared-header, header.mt-navbar, header');
+        const flowNodes = [];
+        let cursor = headerEl ? headerEl.nextElementSibling : document.body.firstElementChild;
+        while (cursor) {
+          const tag = cursor.tagName ? cursor.tagName.toLowerCase() : '';
+          const skip =
+            tag === 'footer' ||
+            tag === 'script' ||
+            tag === 'style' ||
+            cursor.classList.contains('modal') ||
+            cursor.classList.contains('floating-whatsapp-btn') ||
+            cursor.id === 'mtSidebarOverlay';
+          if (!skip) {
+            flowNodes.push(cursor);
+          }
+          cursor = cursor.nextElementSibling;
+        }
+
+        if (flowNodes.length > 0 && headerEl && headerEl.parentElement) {
           const wrapper = document.createElement('div');
           wrapper.className = 'mt-app-wrapper';
-          main.parentElement.insertBefore(wrapper, main);
+          const contentPane = document.createElement('div');
+          contentPane.className = 'mt-main-content admin-main-content';
+
+          headerEl.parentElement.insertBefore(wrapper, flowNodes[0]);
           wrapper.appendChild(sidebar);
-          wrapper.appendChild(main);
-          main.classList.add('mt-main-content');
+          wrapper.appendChild(contentPane);
+          flowNodes.forEach((node) => contentPane.appendChild(node));
         }
       }
+    }
+
+    // Ensure mobile/tablet overlay exists
+    let overlay = document.getElementById('mtSidebarOverlay');
+    if (!overlay) {
+      overlay = document.createElement('div');
+      overlay.id = 'mtSidebarOverlay';
+      overlay.className = 'mt-sidebar-overlay';
+      document.body.appendChild(overlay);
     }
 
     if (sidebar) {
@@ -311,14 +339,24 @@
         sidebar.innerHTML = getPatientSidebarHTML(base, activeFile);
       }
 
-      // Add close button listener
+      const closeSidebar = () => {
+        sidebar.classList.remove('open');
+        overlay.classList.remove('active');
+      };
+
       const closeBtn = sidebar.querySelector('#mtSidebarCloseBtn');
-      if (closeBtn) {
-        closeBtn.onclick = function () {
-          sidebar.classList.remove('open');
-          const overlay = document.getElementById('mtSidebarOverlay');
-          if (overlay) overlay.classList.remove('active');
-        };
+      if (closeBtn) closeBtn.onclick = closeSidebar;
+      overlay.onclick = closeSidebar;
+
+      const navToggle = document.getElementById('navToggle');
+      if (navToggle && !navToggle.dataset.sidebarWired) {
+        navToggle.dataset.sidebarWired = 'true';
+        navToggle.addEventListener('click', () => {
+          if (window.innerWidth <= 991) {
+            sidebar.classList.toggle('open');
+            overlay.classList.toggle('active');
+          }
+        });
       }
     }
   }

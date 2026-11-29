@@ -466,8 +466,13 @@
 
     async function loadAndRenderAnalytics() {
       try {
+        if (typeof Chart === 'undefined') {
+          throw new Error('Chart.js library failed to load.');
+        }
         const res = await MultiTherapyAdmin.adminFetch('/api/super-admin/analytics/revenue');
-        if (!res || !res.success) return;
+        if (!res || !res.success) {
+          throw new Error((res && res.message) || 'Failed to load revenue analytics.');
+        }
 
         renderMonthlyRevenueChart(res.monthly_revenue_chart || []);
         renderRoleRevenueChart(res.revenue_by_user_type || []);
@@ -480,18 +485,20 @@
 
     function renderMonthlyRevenueChart(data) {
       if (charts.monthly) charts.monthly.destroy();
-      const ctx = document.getElementById('monthlyRevChart').getContext('2d');
+      const canvas = document.getElementById('monthlyRevChart');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
       const labels = data.map(d => d.month_label);
-      const values = data.map(d => d.revenue);
+      const values = data.map(d => Number(d.revenue || 0));
 
       charts.monthly = new Chart(ctx, {
         type: 'bar',
         data: {
-          labels: labels.length ? labels : ['Nov 2026'],
+          labels: labels.length ? labels : ['No Data'],
           datasets: [{
             label: 'Monthly Gross (₹)',
-            data: values.length ? values : [43386.24],
-            backgroundColor: '#0866F5',
+            data: values.length ? values : [0],
+            backgroundColor: '#1266D5',
             borderRadius: 8,
             barThickness: 36
           }]
@@ -503,7 +510,7 @@
           scales: {
             y: {
               beginAtZero: true,
-              ticks: { callback: v => '₹' + v.toLocaleString('en-IN') }
+              ticks: { callback: v => '₹' + Number(v).toLocaleString('en-IN') }
             }
           }
         }
@@ -512,17 +519,19 @@
 
     function renderRoleRevenueChart(data) {
       if (charts.role) charts.role.destroy();
-      const ctx = document.getElementById('userTypeRevChart').getContext('2d');
+      const canvas = document.getElementById('userTypeRevChart');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
       const labels = data.map(d => d.user_type ? d.user_type.toUpperCase() : 'OTHER');
-      const values = data.map(d => d.total_revenue);
+      const values = data.map(d => Number(d.total_revenue || 0));
 
       charts.role = new Chart(ctx, {
         type: 'doughnut',
         data: {
-          labels: labels.length ? labels : ['HOSPITAL', 'DOCTOR', 'PATIENT'],
+          labels: labels.length ? labels : ['NO DATA'],
           datasets: [{
-            data: values.length ? values : [41276.4, 941.64, 1168.2],
-            backgroundColor: ['#0866F5', '#059669', '#9333ea'],
+            data: values.length ? values : [0],
+            backgroundColor: ['#1266D5', '#059669', '#9333ea', '#0B2B50'],
             borderWidth: 2
           }]
         },
@@ -536,27 +545,33 @@
       });
 
       const legendBox = document.getElementById('roleLegendContainer');
-      legendBox.innerHTML = data.map(d => `
-        <div class="d-flex justify-content-between align-items-center mb-1">
-          <span class="text-uppercase fw-bold text-muted">${d.user_type}:</span>
-          <span class="fw-bold text-dark">${MultiTherapyAdmin.formatINR(d.total_revenue)}</span>
-        </div>
-      `).join('');
+      if (legendBox) {
+        legendBox.innerHTML = data.length
+          ? data.map(d => `
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <span class="text-uppercase fw-bold text-muted">${MultiTherapyAdmin.escapeHtml(d.user_type)}:</span>
+              <span class="fw-bold text-dark">${MultiTherapyAdmin.formatINR(d.total_revenue)}</span>
+            </div>
+          `).join('')
+          : '<div class="text-muted small">No captured revenue records found in database.</div>';
+      }
     }
 
     function renderPaymentStatusChart(data) {
       if (charts.status) charts.status.destroy();
-      const ctx = document.getElementById('paymentStatusChart').getContext('2d');
+      const canvas = document.getElementById('paymentStatusChart');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
       const labels = data.map(d => d.status ? d.status.toUpperCase() : 'UNKNOWN');
-      const counts = data.map(d => d.count);
+      const counts = data.map(d => Number(d.count || 0));
 
       charts.status = new Chart(ctx, {
         type: 'pie',
         data: {
-          labels: labels.length ? labels : ['CAPTURED'],
+          labels: labels.length ? labels : ['NO TRANSACTIONS'],
           datasets: [{
-            data: counts.length ? counts : [7],
-            backgroundColor: ['#059669', '#f59e0b', '#ef4444']
+            data: counts.length ? counts : [0],
+            backgroundColor: ['#059669', '#f59e0b', '#ef4444', '#64748b']
           }]
         },
         options: {
@@ -571,17 +586,19 @@
 
     function renderGrowthChart(data) {
       if (charts.growth) charts.growth.destroy();
-      const ctx = document.getElementById('growthChart').getContext('2d');
+      const canvas = document.getElementById('growthChart');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
       const labels = data.map(d => d.month_label);
-      const values = data.map(d => d.new_subscriptions);
+      const values = data.map(d => Number(d.new_subscriptions || 0));
 
       charts.growth = new Chart(ctx, {
         type: 'line',
         data: {
-          labels: labels.length ? labels : ['Nov 2026'],
+          labels: labels.length ? labels : ['No Data'],
           datasets: [{
             label: 'New Subscribers',
-            data: values.length ? values : [7],
+            data: values.length ? values : [0],
             borderColor: '#059669',
             backgroundColor: 'rgba(5, 150, 105, 0.1)',
             fill: true,
