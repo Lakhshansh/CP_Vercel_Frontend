@@ -2070,3 +2070,22 @@ body.page-home .shared-nav-toggle:hover {
 .mt-main-content > .admin-hero p {
   color: #e2e8f0 !important;
 }
+
+/* Ensure all dark-navy/blue hero banners keep crisp white headings & readable subtitles */
+.admin-hero h1,
+.admin-hero h2,
+.admin-hero-banner h1,
+.admin-hero-banner h2,
+.admin-banner h1,
+.admin-banner h2,
+.admin-users-banner h1,
+.admin-users-banner h2 {
+  color: #ffffff !important;
+}
+
+.admin-hero p,
+.admin-hero-banner p,
+.admin-banner p,
+.admin-users-banner p {
+  color: #e2e8f0 !important;
+}
