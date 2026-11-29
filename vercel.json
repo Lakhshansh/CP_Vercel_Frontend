@@ -102,6 +102,10 @@
       "destination": "/api/admin-stats"
     },
     {
+      "source": "/api/admin/users",
+      "destination": "/api/admin-stats?action=users"
+    },
+    {
       "source": "/api/appointments/create-order",
       "destination": "/api/appointments?action=create-order"
     },
@@ -144,6 +148,10 @@
     {
       "source": "/admin-login",
       "destination": "/admin-login.html"
+    },
+    {
+      "source": "/admin-users",
+      "destination": "/admin-users.html"
     },
     {
       "source": "/book-appointment",

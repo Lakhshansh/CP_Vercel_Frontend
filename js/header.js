@@ -1414,7 +1414,7 @@
       const auth = getAuthUser();
       const rawFile = window.location.pathname.split('/').pop().split('?')[0].split('#')[0] || 'index.html';
       const cleanFilename = rawFile.replace(/\.html$/, '');
-      const isProtected = ['patient-home', 'doctor-home', 'therapist-dashboard', 'admin-dashboard', 'doctor-profile', 'patient-profile', 'patients'].includes(cleanFilename);
+      const isProtected = ['patient-home', 'doctor-home', 'therapist-dashboard', 'admin-dashboard', 'admin-users', 'doctor-profile', 'patient-profile', 'patients'].includes(cleanFilename);
 
       if (isProtected && !auth.isLoggedIn) {
         if (cleanFilename === 'patients') {

@@ -149,6 +149,15 @@ module.exports = async function handler(req, res) {
     });
   }
 
+  // -------------------------------------------------------------
+  // Dispatch: Admin Users Management (/api/admin/users)
+  // -------------------------------------------------------------
+  const action = ((req.query && req.query.action) || "").toString().toLowerCase();
+  const reqUrl = (req.url || "").toLowerCase();
+  if (action === "users" || reqUrl.includes("/admin/users")) {
+    return handleAdminUsers(req, res);
+  }
+
   const conn = await getDbConnection();
 
   if (!conn) {
@@ -383,3 +392,182 @@ module.exports = async function handler(req, res) {
     });
   }
 };
+
+// ---------------------------------------------------------------------------
+// Admin Users Management Handler (/api/admin/users)
+// Strictly excludes password / password hash fields from all queries & output
+// ---------------------------------------------------------------------------
+async function handleAdminUsers(req, res) {
+  if (req.method !== "GET") {
+    return res.status(405).json({
+      success: false,
+      error: "method_not_allowed",
+      message: "Method not allowed. Use GET."
+    });
+  }
+
+  const conn = await getDbConnection();
+  if (!conn) {
+    return res.status(503).json({
+      success: false,
+      error: "database_unavailable",
+      message: "Unable to connect to cerebral_palsy_db. Please try again shortly."
+    });
+  }
+
+  try {
+    const query = req.query || {};
+    const search = (query.search || "").toString().trim();
+    const roleFilter = (query.role || "all").toString().trim().toLowerCase();
+    const page = Math.max(1, parseInt(query.page || "1", 10) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(query.limit || "10", 10) || 10));
+    const offset = (page - 1) * limit;
+
+    // Build WHERE clauses safely with parameterized queries
+    const conditions = [];
+    const params = [];
+
+    if (roleFilter && roleFilter !== "all") {
+      if (roleFilter === "admin") {
+        conditions.push("LOWER(COALESCE(u.role, '')) IN ('admin', 'superadmin', 'administrator')");
+      } else if (roleFilter === "doctor") {
+        conditions.push("LOWER(COALESCE(u.role, '')) IN ('doctor', 'practitioner')");
+      } else if (roleFilter === "patient") {
+        conditions.push("LOWER(COALESCE(u.role, '')) = 'patient'");
+      } else {
+        conditions.push("LOWER(COALESCE(u.role, '')) = ?");
+        params.push(roleFilter);
+      }
+    }
+
+    if (search) {
+      const likeTerm = `%${search.toLowerCase()}%`;
+      conditions.push("(CAST(u.user_id AS CHAR) LIKE ? OR LOWER(COALESCE(u.username, '')) LIKE ? OR LOWER(COALESCE(u.email, '')) LIKE ?)");
+      params.push(likeTerm, likeTerm, likeTerm);
+    }
+
+    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
+
+    // 1. Role summary counts across entire users table
+    let roleSummary = { all: 0, patient: 0, doctor: 0, admin: 0 };
+    try {
+      const [sumRows] = await conn.query(
+        `SELECT
+           COUNT(*) AS total_all,
+           SUM(CASE WHEN LOWER(COALESCE(role, '')) = 'patient' THEN 1 ELSE 0 END) AS total_patient,
+           SUM(CASE WHEN LOWER(COALESCE(role, '')) IN ('doctor', 'practitioner') THEN 1 ELSE 0 END) AS total_doctor,
+           SUM(CASE WHEN LOWER(COALESCE(role, '')) IN ('admin', 'superadmin', 'administrator') THEN 1 ELSE 0 END) AS total_admin
+         FROM users`
+      );
+      if (sumRows && sumRows[0]) {
+        roleSummary = {
+          all: Number(sumRows[0].total_all || 0),
+          patient: Number(sumRows[0].total_patient || 0),
+          doctor: Number(sumRows[0].total_doctor || 0),
+          admin: Number(sumRows[0].total_admin || 0)
+        };
+      }
+    } catch (sumErr) {
+      console.warn("[admin-users] summary query notice:", sumErr.message);
+    }
+
+    // 2. Filtered total count for pagination
+    const [countRows] = await conn.execute(
+      `SELECT COUNT(*) AS total FROM users u ${whereClause}`,
+      params
+    );
+    const total = countRows && countRows[0] ? Number(countRows[0].total || 0) : 0;
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+
+    const safeLimit = Number.isFinite(limit) ? Math.floor(limit) : 10;
+    const safeOffset = Number.isFinite(offset) ? Math.floor(offset) : 0;
+
+    // 3. Fetch paginated users (NEVER select u.password)
+    const [rows] = await conn.query(
+      `SELECT
+         u.user_id,
+         u.username,
+         COALESCE(NULLIF(p.name, ''), NULLIF(d.name, ''), NULLIF(u.doctor_name, ''), u.username) AS full_name,
+         u.email,
+         u.role,
+         u.phone,
+         u.hospital_name,
+         u.doctor_specialization,
+         u.city,
+         u.state,
+         u.created_at,
+         p.patient_id,
+         p.otp_verified AS patient_otp_verified,
+         d.doctor_id,
+         d.otp_verified AS doctor_otp_verified
+       FROM users u
+       LEFT JOIN patients p ON p.user_id = u.user_id
+       LEFT JOIN doctors d ON d.user_id = u.user_id
+       ${whereClause}
+       ORDER BY u.user_id DESC
+       LIMIT ${safeLimit} OFFSET ${safeOffset}`,
+      params
+    );
+
+    await conn.end();
+
+    // Whitelist and normalize output (guarantee zero password exposure)
+    const users = (rows || []).map((row) => {
+      const rawRole = (row.role || "Patient").toString().trim();
+      const lowerRole = rawRole.toLowerCase();
+      let displayRole = "Patient";
+      if (["admin", "superadmin", "administrator"].includes(lowerRole)) {
+        displayRole = "Admin";
+      } else if (["doctor", "practitioner"].includes(lowerRole)) {
+        displayRole = "Doctor";
+      } else if (lowerRole === "patient") {
+        displayRole = "Patient";
+      } else if (rawRole) {
+        displayRole = rawRole.charAt(0).toUpperCase() + rawRole.slice(1);
+      }
+
+      let accountStatus = "Active";
+      if (displayRole === "Doctor") {
+        accountStatus = Number(row.doctor_otp_verified) === 1 ? "Active" : "Pending Verification";
+      } else if (displayRole === "Patient") {
+        accountStatus = row.patient_otp_verified === 0 ? "Pending Verification" : "Active";
+      }
+
+      return {
+        user_id: Number(row.user_id),
+        username: row.username || "",
+        full_name: row.full_name || row.username || "User",
+        email: row.email || "",
+        role: displayRole,
+        account_status: accountStatus,
+        phone: row.phone || "",
+        hospital_name: row.hospital_name || "",
+        specialization: row.doctor_specialization || "",
+        city: row.city || "",
+        state: row.state || "",
+        created_at: row.created_at || null
+      };
+    });
+
+    return res.status(200).json({
+      success: true,
+      database: "cerebral_palsy_db",
+      users,
+      summary: roleSummary,
+      pagination: {
+        total,
+        page,
+        limit,
+        total_pages: totalPages
+      }
+    });
+  } catch (err) {
+    if (conn) try { await conn.end(); } catch (_) {}
+    console.error("[admin-users] Query error:", err);
+    return res.status(500).json({
+      success: false,
+      error: "query_failed",
+      message: "Failed to fetch registered users from database."
+    });
+  }
+}
