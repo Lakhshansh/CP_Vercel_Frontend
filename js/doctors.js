@@ -10,17 +10,35 @@
   let pendingDoctorData = null;
   let otpModal = null;
 
+  function getAdminHeaders() {
+    const adminToken = localStorage.getItem("adminToken") || "mt_admin_session_active";
+    return {
+      "Authorization": `Bearer ${adminToken}`,
+      "X-Admin-Role": "admin",
+      "X-Admin-Token": adminToken
+    };
+  }
+
   document.addEventListener("DOMContentLoaded", async () => {
-    // 1. Authenticate user
+    // 1. Authenticate user (supports Admin session + currentUser)
     const rawUser = localStorage.getItem("currentUser");
+    const adminRole = (localStorage.getItem("adminRole") || "").toLowerCase();
+    const isAdminSession = sessionStorage.getItem("admin_logged_in") === "true";
     let user = null;
     if (rawUser) {
       try { user = JSON.parse(rawUser); } catch (e) { user = null; }
     }
+    if (!user && (isAdminSession || adminRole === "admin" || adminRole === "superadmin")) {
+      user = { user_id: 1, username: "admin", name: "Multi Therapy Administrator", role: "admin" };
+    }
 
     if (!user) {
-      window.location.href = "./index.html";
+      window.location.href = "./admin-login.html";
       return;
+    }
+
+    if (typeof window.renderMultiTherapySidebar === "function") {
+      window.renderMultiTherapySidebar();
     }
 
     // 2. Populate Navbar Profile
@@ -95,6 +113,15 @@
    */
   async function loadDoctors() {
     const tbody = document.getElementById("doctorsTableBody");
+    const elTotal = document.getElementById("statTotalDoctors");
+    const elVerified = document.getElementById("statVerifiedDoctors");
+    const elPending = document.getElementById("statPendingDoctors");
+    const elSpecs = document.getElementById("statSpecializations");
+    if (elTotal) elTotal.textContent = "--";
+    if (elVerified) elVerified.textContent = "--";
+    if (elPending) elPending.textContent = "--";
+    if (elSpecs) elSpecs.textContent = "--";
+
     if (tbody) {
       tbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted py-4">
         <div class="d-inline-flex align-items-center gap-2">
@@ -107,7 +134,10 @@
     try {
       const rawUser = localStorage.getItem("currentUser");
       const user = rawUser ? JSON.parse(rawUser) : {};
-      const res = await apiRequest(`/api/doctors?user_id=${encodeURIComponent(user.user_id || '')}&role=${encodeURIComponent(user.role || '')}`);
+      const res = await apiRequest(`/api/doctors?user_id=${encodeURIComponent(user.user_id || 1)}&role=${encodeURIComponent(user.role || 'admin')}&_t=${Date.now()}`, {
+        method: "GET",
+        headers: getAdminHeaders()
+      });
 
       allDoctors = (res && Array.isArray(res.doctors)) ? res.doctors : [];
 
@@ -118,6 +148,11 @@
       filterAndRenderDoctors();
     } catch (err) {
       console.error("Failed to load doctors:", err);
+      if (elTotal) elTotal.textContent = "0";
+      if (elVerified) elVerified.textContent = "0";
+      if (elPending) elPending.textContent = "0";
+      if (elSpecs) elSpecs.textContent = "0";
+      showPageAlert(err.message || "Failed to load doctor records from database. Please try again.", "danger");
       if (tbody) {
         tbody.innerHTML = `<tr><td colspan="7" class="text-center text-danger py-4">
           ⚠️ Failed to load doctor records. Please check database connectivity.
@@ -630,7 +665,8 @@
 
     try {
       const res = await apiRequest(`/api/doctors/${doctorId}`, {
-        method: "DELETE"
+        method: "DELETE",
+        headers: getAdminHeaders()
       });
 
       showPageAlert(res.message || "Doctor deleted successfully.", "info");

@@ -10,6 +10,22 @@
       "destination": "/api/doctor-otp?action=verify"
     },
     {
+      "source": "/api/doctors/send-otp",
+      "destination": "/api/doctor-otp?action=send"
+    },
+    {
+      "source": "/api/doctors/verify-otp",
+      "destination": "/api/doctor-otp?action=verify"
+    },
+    {
+      "source": "/api/doctors/:id",
+      "destination": "/api/admin-stats?action=doctors&doctor_id=:id"
+    },
+    {
+      "source": "/api/doctors",
+      "destination": "/api/admin-stats?action=doctors"
+    },
+    {
       "source": "/api/send-doctor-otp",
       "destination": "/api/send-otp"
     },

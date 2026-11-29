@@ -158,6 +158,9 @@ module.exports = async function handler(req, res) {
   if (action === "users" || reqUrl.includes("/admin/users")) {
     return handleAdminUsers(req, res);
   }
+  if (action === "doctors" || reqUrl.includes("/api/doctors")) {
+    return handleAdminDoctors(req, res);
+  }
 
   const conn = await getDbConnection();
 
@@ -792,6 +795,105 @@ async function handleAdminUsers(req, res) {
       success: false,
       error: "query_failed",
       message: "Failed to process registered users request."
+    });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Admin Doctors Management Handler (/api/doctors)
+// Returns real doctors from cerebral_palsy_db.doctors (no dummy data)
+// ---------------------------------------------------------------------------
+async function handleAdminDoctors(req, res) {
+  if (!["GET", "DELETE"].includes(req.method)) {
+    return res.status(405).json({
+      success: false,
+      error: "method_not_allowed",
+      message: "Method not allowed. Use GET or DELETE."
+    });
+  }
+
+  const conn = await getDbConnection();
+  if (!conn) {
+    return res.status(503).json({
+      success: false,
+      error: "database_unavailable",
+      message: "Unable to connect to cerebral_palsy_db. Please try again shortly."
+    });
+  }
+
+  try {
+    if (req.method === "DELETE") {
+      const doctorId = parseInt((req.query && req.query.doctor_id) || (req.url || "").split("/").pop(), 10);
+      if (!doctorId) {
+        await conn.end();
+        return res.status(400).json({ success: false, message: "Valid doctor_id is required." });
+      }
+      const [existing] = await conn.execute("SELECT doctor_id, user_id FROM doctors WHERE doctor_id = ? LIMIT 1", [doctorId]);
+      if (!existing || existing.length === 0) {
+        await conn.end();
+        return res.status(404).json({ success: false, message: "Doctor not found." });
+      }
+      await conn.execute("DELETE FROM doctors WHERE doctor_id = ?", [doctorId]);
+      await conn.end();
+      return res.status(200).json({ success: true, message: "Doctor deleted successfully." });
+    }
+
+    // GET: Fetch all doctors from TiDB
+    const [rows] = await conn.query(
+      `SELECT
+         doctor_id,
+         name,
+         specialization,
+         contact,
+         email,
+         user_id,
+         gender,
+         registration_number,
+         experience_years,
+         otp_verified,
+         created_at
+       FROM doctors
+       ORDER BY doctor_id DESC`
+    );
+    await conn.end();
+
+    const doctors = (rows || []).map((d) => ({
+      doctor_id: Number(d.doctor_id),
+      name: d.name || "",
+      specialization: d.specialization || "",
+      contact: d.contact || "",
+      email: d.email || "",
+      user_id: d.user_id ? Number(d.user_id) : null,
+      gender: d.gender || "",
+      registration_number: d.registration_number || "",
+      experience_years: d.experience_years != null ? Number(d.experience_years) : null,
+      otp_verified: Number(d.otp_verified) === 1 ? 1 : 0,
+      created_at: d.created_at || null
+    }));
+
+    const total = doctors.length;
+    const verified = doctors.filter((d) => d.otp_verified === 1).length;
+    const pending = total - verified;
+    const specializations = new Set(doctors.map((d) => (d.specialization || "").trim()).filter(Boolean)).size;
+
+    return res.status(200).json({
+      success: true,
+      database: "cerebral_palsy_db",
+      doctors,
+      summary: {
+        total,
+        verified,
+        pending,
+        specializations
+      }
+    });
+  } catch (err) {
+    if (conn) try { await conn.end(); } catch (_) {}
+    console.error("[admin-doctors] Query error:", err);
+    return res.status(500).json({
+      success: false,
+      error: "query_failed",
+      message: "Failed to fetch doctors from database."
     });
   }
 }
