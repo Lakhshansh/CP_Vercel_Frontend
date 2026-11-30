@@ -161,25 +161,40 @@ async function loadPatients() {
     </tr>
   `;
 
+  const controller = new AbortController();
+  const timeoutTimer = setTimeout(() => controller.abort(), 15000);
+
   try {
     const rawUser = localStorage.getItem("currentUser");
     const user = rawUser ? JSON.parse(rawUser) : {};
-    
-    let res = null;
-    if (typeof apiRequest === "function") {
-      res = await apiRequest(`/api/patients?user_id=${encodeURIComponent(user.user_id || '')}&role=${encodeURIComponent(user.role || '')}`);
+
+    const resp = await fetch(`/api/patients?user_id=${encodeURIComponent(user.user_id || '')}&role=${encodeURIComponent(user.role || '')}`, {
+      method: "GET",
+      credentials: "include",
+      headers: {
+        Accept: "application/json",
+        "X-User-Id": String(user.user_id || "")
+      },
+      signal: controller.signal
+    });
+
+    if (!resp.ok) {
+      throw new Error(`Unable to fetch patient records (HTTP ${resp.status}).`);
     }
 
+    const res = await resp.json();
+    let serverStats = null;
     if (res && Array.isArray(res.patients)) {
       allPatients = res.patients;
+      serverStats = res.stats || null;
     } else if (Array.isArray(res)) {
       allPatients = res;
     } else {
       allPatients = [];
     }
 
-    // Update KPI counters
-    updateDashboardKpi(allPatients);
+    // Update KPI counters with actual database records
+    updateDashboardKpi(allPatients, serverStats);
 
     // Render Table
     renderPatientsTable(allPatients);
@@ -189,33 +204,37 @@ async function loadPatients() {
     tbody.innerHTML = `
       <tr>
         <td colspan="10" class="text-center py-5 text-danger">
-          <div class="mb-2">⚠️ Unable to load patient records from server.</div>
-          <small class="text-muted">${escapeHtml(err.message || 'Please check your backend connection.')}</small>
+          <div class="mb-2 fw-semibold">⚠️ Unable to load patient records from server.</div>
+          <small class="text-muted d-block mb-3">${escapeHtml(err.name === "AbortError" ? "Request timed out. Please try again." : (err.message || "Please check your backend connection."))}</small>
+          <button type="button" class="btn btn-sm btn-danger fw-bold" onclick="loadPatients()">Retry</button>
         </td>
       </tr>
     `;
-    // Update KPI to default state
-    updateDashboardKpi([]);
+    updateDashboardKpi([], { total_patients: 0, today_appointments: 0, active_therapies: 0, progress_reports: 0 });
+  } finally {
+    clearTimeout(timeoutTimer);
   }
 }
 
 /**
- * Update Dashboard KPI metrics
+ * Update Dashboard KPI metrics from real database records
  */
-function updateDashboardKpi(patientsList) {
+function updateDashboardKpi(patientsList, serverStats) {
   const totalPatientsEl = document.getElementById("kpiTotalPatients");
   const todayApptsEl = document.getElementById("kpiTodayAppointments");
   const activeTherapiesEl = document.getElementById("kpiActiveTherapies");
   const progressReportsEl = document.getElementById("kpiProgressReports");
 
-  // Total Patients: display actual DB count if records exist, otherwise default to 48
-  const count = (patientsList && patientsList.length > 0) ? patientsList.length : 48;
-  if (totalPatientsEl) totalPatientsEl.textContent = count;
+  const stats = serverStats || {};
+  const totalPatients = stats.total_patients !== undefined ? Number(stats.total_patients) : (Array.isArray(patientsList) ? patientsList.length : 0);
+  const todayAppts = stats.today_appointments !== undefined ? Number(stats.today_appointments) : 0;
+  const activeTherapies = stats.active_therapies !== undefined ? Number(stats.active_therapies) : 0;
+  const progressReports = stats.progress_reports !== undefined ? Number(stats.progress_reports) : 0;
 
-  // Other standard KPI metrics from requirement
-  if (todayApptsEl) todayApptsEl.textContent = "6";
-  if (activeTherapiesEl) activeTherapiesEl.textContent = "8";
-  if (progressReportsEl) progressReportsEl.textContent = "36";
+  if (totalPatientsEl) totalPatientsEl.textContent = String(totalPatients);
+  if (todayApptsEl) todayApptsEl.textContent = String(todayAppts);
+  if (activeTherapiesEl) activeTherapiesEl.textContent = String(activeTherapies);
+  if (progressReportsEl) progressReportsEl.textContent = String(progressReports);
 }
 
 /**

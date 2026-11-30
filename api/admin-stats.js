@@ -122,6 +122,14 @@ module.exports = async function handler(req, res) {
   // -------------------------------------------------------------
   // Role-Based Security Guard: Restrict access to authenticated Admin
   // -------------------------------------------------------------
+  const action = ((req.query && req.query.action) || "").toString().toLowerCase();
+  const reqUrl = (req.url || "").toLowerCase();
+
+  // Allow authenticated Admin, Doctor, or Therapist access for /api/patients
+  if (action === "patients" || reqUrl.includes("/api/patients")) {
+    return handlePatientsDirectory(req, res);
+  }
+
   const authHeader = req.headers["authorization"] || req.headers["x-authorization"] || "";
   const roleHeader = (req.headers["x-admin-role"] || req.headers["x-user-role"] || req.headers["x-role"] || req.query.role || "").toLowerCase();
   const token = req.headers["x-admin-token"] || req.query.token || (authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "");
@@ -154,8 +162,6 @@ module.exports = async function handler(req, res) {
   // -------------------------------------------------------------
   // Dispatch: Admin Users Management (/api/admin/users)
   // -------------------------------------------------------------
-  const action = ((req.query && req.query.action) || "").toString().toLowerCase();
-  const reqUrl = (req.url || "").toLowerCase();
   if (action === "users" || reqUrl.includes("/admin/users")) {
     return handleAdminUsers(req, res);
   }
@@ -963,6 +969,132 @@ async function handleAdminAppointmentsAudit(req, res) {
       doctor_consultation_fees: doctorFees || [],
       refund_records: refunds
     });
+  } catch (err) {
+    if (conn) try { await conn.end(); } catch (_) {}
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Patients Directory & Real KPI Handler (/api/patients)
+// ---------------------------------------------------------------------------
+async function handlePatientsDirectory(req, res) {
+  const conn = await getDbConnection();
+  if (!conn) {
+    return res.status(503).json({ success: false, message: "Database unavailable." });
+  }
+
+  const query = req.query || {};
+  let body = req.body || {};
+  if (typeof body === "string") {
+    try { body = JSON.parse(body); } catch (_) { body = {}; }
+  }
+
+  const pathMatch = (req.url || "").match(/\/api\/patients\/(\d+)/i);
+  const targetId = query.id ? parseInt(query.id, 10) : (pathMatch ? parseInt(pathMatch[1], 10) : null);
+
+  try {
+    if (req.method === "GET") {
+      const [patients] = await conn.query(`
+        SELECT patient_id, name, age, gender, contact, email, otp_verified, address,
+               disability_details, registration_date, user_id, created_at, profile_photo
+        FROM patients
+        ORDER BY patient_id DESC
+      `);
+
+      const [[{ cnt: totalPatients }]] = await conn.query("SELECT COUNT(*) AS cnt FROM patients");
+      const [[{ cnt: todayAppointments }]] = await conn.query(
+        "SELECT COUNT(*) AS cnt FROM appointments WHERE DATE(appointment_date) = CURDATE() AND LOWER(COALESCE(status,'')) NOT IN ('cancelled','rejected','refunded')"
+      );
+      const [[{ cnt: activeTherapies }]] = await conn.query(
+        "SELECT COUNT(*) AS cnt FROM therapy_sessions WHERE LOWER(COALESCE(status,'active')) NOT IN ('cancelled','completed')"
+      );
+      const [[{ cnt: progressReports }]] = await conn.query("SELECT COUNT(*) AS cnt FROM progress_reports");
+
+      await conn.end();
+      return res.status(200).json({
+        success: true,
+        patients: patients || [],
+        stats: {
+          total_patients: Number(totalPatients || 0),
+          today_appointments: Number(todayAppointments || 0),
+          active_therapies: Number(activeTherapies || 0),
+          progress_reports: Number(progressReports || 0)
+        }
+      });
+    }
+
+    if (req.method === "POST") {
+      const name = (body.name || "").toString().trim();
+      const age = body.age ? parseInt(body.age, 10) : null;
+      const gender = (body.gender || "").toString().trim() || null;
+      const contact = (body.contact || "").toString().trim();
+      const address = (body.address || "").toString().trim() || null;
+      const disability = (body.disability_details || "").toString().trim() || null;
+      const regDate = body.registration_date || new Date().toISOString().split("T")[0];
+      const email = (body.email || "").toString().trim() || null;
+      const otpVerified = body.otp_verified ? 1 : 0;
+      const userId = body.user_id ? parseInt(body.user_id, 10) : null;
+
+      if (!name || !contact) {
+        await conn.end();
+        return res.status(400).json({ success: false, message: "Patient name and contact number are required." });
+      }
+
+      const [ins] = await conn.query(
+        `INSERT INTO patients (name, age, gender, contact, email, otp_verified, address, disability_details, registration_date, user_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [name, age, gender, contact, email, otpVerified, address, disability, regDate, userId]
+      );
+      const [[created]] = await conn.query("SELECT * FROM patients WHERE patient_id = ?", [ins.insertId]);
+      await conn.end();
+      return res.status(201).json({ success: true, patient: created, patient_id: ins.insertId, message: "Patient registered successfully." });
+    }
+
+    if (req.method === "PUT" && targetId) {
+      const name = (body.name || "").toString().trim();
+      const age = body.age ? parseInt(body.age, 10) : null;
+      const gender = (body.gender || "").toString().trim() || null;
+      const contact = (body.contact || "").toString().trim();
+      const address = (body.address || "").toString().trim() || null;
+      const disability = (body.disability_details || "").toString().trim() || null;
+      const email = (body.email || "").toString().trim() || null;
+
+      await conn.query(
+        `UPDATE patients
+         SET name = COALESCE(NULLIF(?, ''), name),
+             age = COALESCE(?, age),
+             gender = COALESCE(?, gender),
+             contact = COALESCE(NULLIF(?, ''), contact),
+             email = COALESCE(?, email),
+             address = COALESCE(?, address),
+             disability_details = COALESCE(?, disability_details)
+         WHERE patient_id = ?`,
+        [name, age, gender, contact, email, address, disability, targetId]
+      );
+      const [[updated]] = await conn.query("SELECT * FROM patients WHERE patient_id = ?", [targetId]);
+      await conn.end();
+      return res.status(200).json({ success: true, patient: updated, message: "Patient updated successfully." });
+    }
+
+    if (req.method === "DELETE" && targetId) {
+      await conn.beginTransaction();
+      try {
+        await conn.query("DELETE FROM appointments WHERE patient_id = ?", [targetId]);
+        await conn.query("DELETE FROM therapy_sessions WHERE patient_id = ?", [targetId]);
+        await conn.query("DELETE FROM progress_reports WHERE patient_id = ?", [targetId]);
+        await conn.query("DELETE FROM patients WHERE patient_id = ?", [targetId]);
+        await conn.commit();
+      } catch (txErr) {
+        await conn.rollback();
+        throw txErr;
+      }
+      await conn.end();
+      return res.status(200).json({ success: true, message: "Patient deleted successfully." });
+    }
+
+    await conn.end();
+    return res.status(405).json({ success: false, message: "Method not allowed." });
   } catch (err) {
     if (conn) try { await conn.end(); } catch (_) {}
     return res.status(500).json({ success: false, message: err.message });

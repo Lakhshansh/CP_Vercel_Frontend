@@ -14,6 +14,14 @@
       "destination": "/api/login?action=session"
     },
     {
+      "source": "/api/patients/:id",
+      "destination": "/api/admin-stats?action=patients&id=:id"
+    },
+    {
+      "source": "/api/patients",
+      "destination": "/api/admin-stats?action=patients"
+    },
+    {
       "source": "/api/doctors/public",
       "destination": "/api/appointments?action=public-doctors"
     },

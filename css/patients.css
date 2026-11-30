@@ -708,13 +708,14 @@ body {
 /* Form Grid */
 .pt-form-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 18px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px 20px;
 }
 
 .pt-form-group {
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 
 .pt-form-label {
@@ -724,6 +725,8 @@ body {
   margin-bottom: 6px;
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  line-height: 1.35;
   gap: 6px;
 }
 
@@ -1280,6 +1283,21 @@ body {
   .pt-btn-signup {
     padding: 6px 10px;
     font-size: 12px;
+  }
+}
+
+/* Ensure floating WhatsApp button never overlaps form fields or table actions */
+.pt-main-container {
+  padding-bottom: 92px;
+}
+
+@media (max-width: 768px) {
+  .floating-whatsapp-btn {
+    bottom: 14px !important;
+    right: 14px !important;
+  }
+  .floating-whatsapp-btn img {
+    height: 40px !important;
   }
 }
 
