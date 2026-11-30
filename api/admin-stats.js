@@ -1448,9 +1448,19 @@ async function handleResubmitDoctorDoc(req, res) {
     const doc = resolved.doctor;
 
     await conn.query(
-      `REPLACE INTO doctor_documents
+      `INSERT INTO doctor_documents
          (doctor_id, user_id, doc_type, file_name, mime_type, file_size, file_data, status, rejection_remarks, uploaded_at, verified_at, verified_by)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'Pending Verification', NULL, NOW(), NULL, NULL)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'Pending Verification', NULL, NOW(), NULL, NULL)
+       ON DUPLICATE KEY UPDATE
+         file_name = VALUES(file_name),
+         mime_type = VALUES(mime_type),
+         file_size = VALUES(file_size),
+         file_data = VALUES(file_data),
+         status = 'Pending Verification',
+         rejection_remarks = NULL,
+         uploaded_at = NOW(),
+         verified_at = NULL,
+         verified_by = NULL`,
       [doc.doctor_id, resolved.userId || null, docType, fileName.slice(0, 255), mimeType, fileBuf.length, fileBase64]
     );
     const overallStatus = await recomputeDoctorVerificationStatus(conn, doc.doctor_id);
