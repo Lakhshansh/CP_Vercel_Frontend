@@ -576,6 +576,32 @@
           </div>
         </section>
 
+        <!-- ==================================================================
+             7b. DOCTOR DOCUMENT VERIFICATION PANEL (ADMIN ONLY)
+             ================================================================== -->
+        <section class="doc-directory-card mt-4" id="doctorDocsVerificationSection" aria-label="Doctor Document Verification Panel">
+          <div class="doc-directory-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div>
+              <h2 class="doc-directory-title">
+                <span>🛡️</span> Doctor Document Verification
+              </h2>
+              <p class="text-muted small mb-0">
+                Review each doctor's 3 required credentials (Degree / Qualification, Medical Registration Certificate, Identity Proof). Verified Doctor status is granted only when all 3 documents are approved.
+              </p>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline-primary fw-bold" id="btnRefreshDocDocs" onclick="window.loadAdminDoctorDocuments && window.loadAdminDoctorDocuments()">
+              ↻ Refresh Documents
+            </button>
+          </div>
+
+          <div id="adminDocDocsBody" class="p-3">
+            <div class="text-center text-muted py-4">
+              <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
+              Loading doctor verification documents...
+            </div>
+          </div>
+        </section>
+
       </main>
   </div>
 
@@ -864,6 +890,48 @@
     </div>
   </div>
 
+  <!-- Secure Document Preview & Decision Modal -->
+  <div class="modal fade" id="docPreviewModal" tabindex="-1" aria-labelledby="docPreviewModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content border-0 shadow-lg" style="border-radius: 18px; overflow: hidden;">
+        <div class="modal-header text-white" style="background: linear-gradient(135deg, #0B2B50 0%, #0d6efd 100%);">
+          <h5 class="modal-title fw-bold d-flex align-items-center gap-2" id="docPreviewModalLabel">
+            <span>📄</span> <span id="docPreviewTitle">Document Preview</span>
+          </h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body p-4">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 p-2 rounded-3 bg-light border">
+            <div class="small">
+              <strong>File:</strong> <span id="docPreviewFileName">—</span> &nbsp;|&nbsp;
+              <strong>Uploaded:</strong> <span id="docPreviewUploadedAt">—</span> &nbsp;|&nbsp;
+              <strong>Verified:</strong> <span id="docPreviewVerifiedAt">—</span>
+            </div>
+            <span id="docPreviewStatusBadge" class="badge bg-warning text-dark">Pending Verification</span>
+          </div>
+
+          <div id="docPreviewContainer" class="border rounded-3 bg-light d-flex align-items-center justify-content-center mb-3" style="min-height: 360px; max-height: 480px; overflow: auto;">
+            <span class="text-muted">Loading preview...</span>
+          </div>
+
+          <div class="mb-2">
+            <label for="docDecisionRemarks" class="form-label small fw-bold text-dark">Rejection / Resubmission Remarks (Required if Rejecting)</label>
+            <textarea id="docDecisionRemarks" class="form-control" rows="2" placeholder="Enter reason for rejection or resubmission instructions..."></textarea>
+          </div>
+          <div id="docDecisionAlert" class="alert alert-danger py-2 small mt-2 mb-0" hidden></div>
+        </div>
+        <div class="modal-footer bg-light border-0 d-flex flex-wrap justify-content-between gap-2">
+          <button type="button" class="btn btn-outline-secondary rounded-pill px-3" data-bs-dismiss="modal">Close</button>
+          <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-warning fw-bold" id="btnDocRequestResubmit">↻ Request Resubmission</button>
+            <button type="button" class="btn btn-danger fw-bold" id="btnDocReject">✕ Reject</button>
+            <button type="button" class="btn btn-success fw-bold" id="btnDocApprove">✓ Approve &amp; Verify</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Floating WhatsApp Us Button -->
   <a href="https://wa.me/919468650893" target="_blank" rel="noopener noreferrer" class="floating-whatsapp-btn" title="Chat with us on WhatsApp" aria-label="Chat with us on WhatsApp" style="position: fixed; bottom: 24px; right: 24px; z-index: 9999; display: inline-flex; align-items: center; text-decoration: none; filter: drop-shadow(0 4px 14px rgba(0,0,0,0.22)); transition: transform 0.25s ease;">
     <img src="./images/whatsapp-us.png" alt="WhatsApp Us" style="height: 48px; width: auto; display: block; border-radius: 9999px;">
@@ -874,7 +942,7 @@
   <script src="./js/api.js"></script>
   <script src="./js/cdn.js"></script>
   <script src="./js/resend.js"></script>
-  <script src="./js/doctors.js"></script>
+  <script src="./js/doctors.js?v=20261130b"></script>
   <script src="./js/clinical-dropdown.js"></script>
 
   <script>

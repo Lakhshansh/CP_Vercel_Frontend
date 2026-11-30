@@ -512,6 +512,26 @@
   </section>
 
   <!-- ======================================================================
+       DOCUMENT VERIFICATION STATUS & RESUBMISSION (DOCTOR DASHBOARD)
+       ====================================================================== -->
+  <section class="doc-main-content-section" id="doctorDocVerificationSection" style="padding-top: 0;">
+    <div class="doc-container" style="max-width: 1280px; margin: 0 auto; padding: 0 20px;">
+      <div class="doc-panel" id="doctorDocVerificationCard" style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 20px 24px; box-shadow: 0 6px 20px rgba(16,52,99,0.05);">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 pb-2 border-bottom">
+          <div>
+            <h3 style="font-size: 18px; font-weight: 800; color: #103463; margin: 0;">📄 Credential &amp; Document Verification Status</h3>
+            <p class="text-muted small mb-0">All 3 required documents must be verified by Admin to receive Verified Doctor status.</p>
+          </div>
+          <span id="doctorOverallVerifyBadge" class="badge bg-warning text-dark px-3 py-2">Checking status...</span>
+        </div>
+        <div id="doctorDocsStatusGrid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px;">
+          <div class="text-muted small py-3">Loading document verification status...</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================
        INTERACTIVE MODALS
        ====================================================================== -->
   <!-- 1. Assign Therapist Modal -->
@@ -794,7 +814,7 @@
   <script src="./js/api.js?v=2.2"></script>
   <script src="./js/cdn.js"></script>
   <script src="./js/notifications.js"></script>
-  <script src="./js/doctor-home.js?v=2.3"></script>
+  <script src="./js/doctor-home.js?v=2.4"></script>
   <script src="./js/clinical-dropdown.js"></script>
   <script src="./js/sidebar.js"></script>
   <script src="./js/footer.js"></script>

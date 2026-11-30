@@ -790,3 +790,135 @@ window.addEventListener("pageshow", (event) => {
     }
   }
 });
+
+// =========================================================================
+// DOCTOR DOCUMENT VERIFICATION STATUS & RESUBMISSION
+// =========================================================================
+(function initDoctorDocsVerification() {
+  const REQUIRED_DOCS = [
+    { type: "degree_cert", label: "Doctor Degree / Qualification" },
+    { type: "medical_reg_cert", label: "Medical Registration Certificate" },
+    { type: "id_proof", label: "Identity Proof (Aadhaar / PAN / Passport)" }
+  ];
+
+  function getDocStatusStyle(status) {
+    const s = (status || "Pending Verification").toLowerCase();
+    if (s === "verified") {
+      return { bg: "#ecfdf5", border: "#86efac", color: "#15803d", badge: "bg-success", text: "Verified" };
+    }
+    if (s === "rejected") {
+      return { bg: "#fef2f2", border: "#fca5a5", color: "#b91c1c", badge: "bg-danger", text: "Rejected" };
+    }
+    if (s.includes("resub")) {
+      return { bg: "#fff7ed", border: "#fdba74", color: "#c2410c", badge: "bg-warning text-dark", text: "Resubmission Required" };
+    }
+    return { bg: "#fff7ed", border: "#fdba74", color: "#c2410c", badge: "bg-warning text-dark", text: "Pending Verification" };
+  }
+
+  async function loadMyDoctorDocs() {
+    const grid = document.getElementById("doctorDocsStatusGrid");
+    const overallBadge = document.getElementById("doctorOverallVerifyBadge");
+    if (!grid) return;
+
+    let user = {};
+    try { user = JSON.parse(localStorage.getItem("currentUser") || "{}"); } catch (_) {}
+    if (!user || !user.user_id) return;
+
+    try {
+      const resp = await fetch(`/api/doctor/documents?user_id=${encodeURIComponent(user.user_id)}&role=${encodeURIComponent(user.role || "doctor")}`, {
+        method: "GET",
+        credentials: "include",
+        headers: {
+          Accept: "application/json",
+          "X-User-Id": String(user.user_id),
+          "X-User-Role": String(user.role || "doctor")
+        }
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.success) throw new Error(data.message || "Unable to load document status.");
+
+      if (overallBadge) {
+        const ov = data.doctor_verification_status || "Pending Verification";
+        overallBadge.textContent = ov === "Verified" ? "✓ Verified Doctor" : ov;
+        overallBadge.className = ov === "Verified"
+          ? "badge bg-success px-3 py-2"
+          : (ov === "Resubmission Required" ? "badge bg-danger px-3 py-2" : "badge bg-warning text-dark px-3 py-2");
+      }
+
+      const byType = new Map((data.documents || []).map((d) => [d.doc_type, d]));
+      grid.innerHTML = REQUIRED_DOCS.map((reqDoc) => {
+        const item = byType.get(reqDoc.type);
+        const status = item ? item.status : "Pending Verification";
+        const st = getDocStatusStyle(status);
+        const needsUpload = !item || status === "Rejected" || status === "Resubmission Required";
+
+        return `
+          <div style="background:${st.bg}; border:1.5px solid ${st.border}; border-radius:12px; padding:14px; display:flex; flex-direction:column; justify-content:space-between; gap:8px;">
+            <div>
+              <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                <strong style="color:#103463; font-size:13.5px;">${reqDoc.label}</strong>
+                <span class="badge ${st.badge}" style="font-size:11px;">${st.text}</span>
+              </div>
+              <div class="text-muted" style="font-size:12px;">
+                ${item ? `📄 ${item.file_name}` : "No file uploaded yet."}
+              </div>
+              ${item && item.rejection_remarks ? `
+                <div class="mt-2 p-2 rounded bg-white border border-danger-subtle text-danger" style="font-size:12px;">
+                  <strong>Admin Remarks:</strong> ${item.rejection_remarks}
+                </div>` : ""}
+            </div>
+            ${needsUpload ? `
+              <div class="mt-1">
+                <input type="file" id="resubmit_${reqDoc.type}" accept=".pdf,.jpg,.jpeg,.png,.webp" style="display:none;" onchange="window.handleDoctorDocResubmit('${reqDoc.type}', this)">
+                <button type="button" class="btn btn-sm btn-primary fw-bold w-100" onclick="document.getElementById('resubmit_${reqDoc.type}').click()">
+                  📤 ${item ? "Upload Replacement Document" : "Upload Document"}
+                </button>
+              </div>` : ""}
+          </div>`;
+      }).join("");
+    } catch (err) {
+      grid.innerHTML = `<div class="text-danger small">${err.message}</div>`;
+    }
+  }
+
+  window.handleDoctorDocResubmit = function (docType, inputEl) {
+    const file = inputEl && inputEl.files && inputEl.files[0];
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      alert("File exceeds 5 MB limit.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const b64 = String(reader.result || "").split(",")[1] || "";
+      let user = {};
+      try { user = JSON.parse(localStorage.getItem("currentUser") || "{}"); } catch (_) {}
+      try {
+        const resp = await fetch("/api/doctor/documents/resubmit", {
+          method: "POST",
+          credentials: "include",
+          headers: {
+            "Content-Type": "application/json",
+            "X-User-Id": String(user.user_id || ""),
+            "X-User-Role": String(user.role || "doctor")
+          },
+          body: JSON.stringify({
+            user_id: user.user_id,
+            doc_type: docType,
+            file_name: file.name,
+            mime_type: file.type || "application/pdf",
+            file_base64: b64
+          })
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.success) throw new Error(data.message || "Upload failed");
+        await loadMyDoctorDocs();
+      } catch (err) {
+        alert(err.message || "Failed to upload replacement document.");
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  document.addEventListener("DOMContentLoaded", loadMyDoctorDocs);
+})();

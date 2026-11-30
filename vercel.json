@@ -14,6 +14,26 @@
       "destination": "/api/login?action=session"
     },
     {
+      "source": "/api/admin/doctor-documents/preview",
+      "destination": "/api/admin-stats?action=view-doctor-doc"
+    },
+    {
+      "source": "/api/admin/doctor-documents/verify",
+      "destination": "/api/admin-stats?action=verify-doctor-doc"
+    },
+    {
+      "source": "/api/admin/doctor-documents",
+      "destination": "/api/admin-stats?action=doctor-docs"
+    },
+    {
+      "source": "/api/doctor/documents/resubmit",
+      "destination": "/api/admin-stats?action=resubmit-doctor-doc"
+    },
+    {
+      "source": "/api/doctor/documents",
+      "destination": "/api/admin-stats?action=my-doctor-docs"
+    },
+    {
       "source": "/api/patients/:id",
       "destination": "/api/admin-stats?action=patients&id=:id"
     },

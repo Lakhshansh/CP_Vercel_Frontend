@@ -706,4 +706,212 @@
       .replace(/'/g, "&#039;");
   }
 
+  // =========================================================================
+  // DOCTOR DOCUMENT VERIFICATION PANEL (ADMIN)
+  // =========================================================================
+  const DOC_LABELS = {
+    degree_cert: "Doctor Degree / Qualification",
+    medical_reg_cert: "Medical Registration Certificate",
+    id_proof: "Identity Proof (Aadhaar / PAN / Passport)",
+    clinic_cert: "Hospital / Clinic Certificate"
+  };
+  let activePreviewDoc = null;
+
+  function getAdminHeaders() {
+    const token = localStorage.getItem("adminToken") || "";
+    const role = localStorage.getItem("adminRole") || "admin";
+    return {
+      Accept: "application/json",
+      "X-Admin-Role": role,
+      "X-Admin-Token": token
+    };
+  }
+
+  function docBadgeHtml(status) {
+    const s = (status || "Pending Verification").toLowerCase();
+    if (s === "verified") return `<span class="badge bg-success-subtle text-success border border-success-subtle">✓ Verified</span>`;
+    if (s === "rejected") return `<span class="badge bg-danger-subtle text-danger border border-danger-subtle">✕ Rejected</span>`;
+    if (s.includes("resub")) return `<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">↻ Resubmission Required</span>`;
+    return `<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">⏳ Pending Verification</span>`;
+  }
+
+  window.loadAdminDoctorDocuments = async function () {
+    const container = document.getElementById("adminDocDocsBody");
+    if (!container) return;
+    container.innerHTML = `<div class="text-center text-muted py-4"><div class="spinner-border spinner-border-sm text-primary me-2"></div>Loading doctor documents...</div>`;
+    try {
+      const resp = await fetch("/api/admin/doctor-documents", {
+        method: "GET",
+        credentials: "include",
+        headers: getAdminHeaders()
+      });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const data = await resp.json();
+      const doctors = (data && Array.isArray(data.doctors)) ? data.doctors : [];
+      if (doctors.length === 0) {
+        container.innerHTML = `<div class="text-center text-muted py-4">No registered doctors found.</div>`;
+        return;
+      }
+
+      container.innerHTML = doctors.map((doc) => {
+        const docList = Array.isArray(doc.documents) ? doc.documents : [];
+        const docByType = new Map(docList.map((d) => [d.doc_type, d]));
+        const requiredTypes = ["degree_cert", "medical_reg_cert", "id_proof"];
+
+        const rowsHtml = requiredTypes.map((t) => {
+          const item = docByType.get(t);
+          const label = DOC_LABELS[t] || t;
+          if (!item) {
+            return `
+              <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 p-2 rounded-3 border bg-light">
+                <div>
+                  <div class="fw-bold small text-dark">${escapeHtml(label)}</div>
+                  <div class="text-muted" style="font-size: 11.5px;">Not uploaded yet</div>
+                </div>
+                <span class="badge bg-secondary-subtle text-secondary border">Missing</span>
+              </div>`;
+          }
+          const uploadedStr = item.uploaded_at ? new Date(item.uploaded_at).toLocaleString("en-IN") : "—";
+          const verifiedStr = item.verified_at ? new Date(item.verified_at).toLocaleString("en-IN") : "—";
+          return `
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 p-2 rounded-3 border bg-white">
+              <div style="min-width: 0; flex: 1 1 240px;">
+                <div class="fw-bold small text-dark">${escapeHtml(label)}</div>
+                <div class="text-muted text-truncate" style="font-size: 11.5px;">
+                  📄 ${escapeHtml(item.file_name)} • Uploaded: ${escapeHtml(uploadedStr)} ${item.verified_at ? `• Verified: ${escapeHtml(verifiedStr)}` : ""}
+                </div>
+                ${item.rejection_remarks ? `<div class="text-danger small mt-1"><strong>Remarks:</strong> ${escapeHtml(item.rejection_remarks)}</div>` : ""}
+              </div>
+              <div class="d-flex align-items-center gap-2 flex-wrap">
+                ${docBadgeHtml(item.status)}
+                <button type="button" class="btn btn-sm btn-outline-primary fw-semibold" onclick='window.openDocPreviewModal(${JSON.stringify(item).replace(/'/g, "&#39;")}, ${JSON.stringify(doc.name).replace(/'/g, "&#39;")})'>
+                  👁️ Preview / Verify
+                </button>
+              </div>
+            </div>`;
+        }).join("");
+
+        return `
+          <div class="border rounded-4 p-3 mb-3 bg-white shadow-sm">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 pb-2 border-bottom">
+              <div>
+                <strong class="text-dark fs-6">${escapeHtml(doc.name)}</strong>
+                <span class="text-muted small ms-2">${escapeHtml(doc.specialization || "")} • ${escapeHtml(doc.email || "")}</span>
+              </div>
+              <div>
+                ${doc.verification_status === "Verified"
+                  ? `<span class="badge bg-success px-3 py-2">✓ Verified Doctor (3/3 Docs Approved)</span>`
+                  : `<span class="badge bg-warning text-dark px-3 py-2">${escapeHtml(doc.verification_status || "Pending Verification")}</span>`}
+              </div>
+            </div>
+            <div class="d-flex flex-column gap-2">${rowsHtml}</div>
+          </div>`;
+      }).join("");
+    } catch (err) {
+      container.innerHTML = `<div class="alert alert-danger mb-0">Unable to load doctor verification documents (${escapeHtml(err.message)}).</div>`;
+    }
+  };
+
+  window.openDocPreviewModal = async function (item, doctorName) {
+    activePreviewDoc = item;
+    const titleEl = document.getElementById("docPreviewTitle");
+    const fileEl = document.getElementById("docPreviewFileName");
+    const upEl = document.getElementById("docPreviewUploadedAt");
+    const verEl = document.getElementById("docPreviewVerifiedAt");
+    const badgeEl = document.getElementById("docPreviewStatusBadge");
+    const remEl = document.getElementById("docDecisionRemarks");
+    const alertEl = document.getElementById("docDecisionAlert");
+    const box = document.getElementById("docPreviewContainer");
+
+    if (titleEl) titleEl.textContent = `${doctorName} — ${DOC_LABELS[item.doc_type] || item.doc_type}`;
+    if (fileEl) fileEl.textContent = item.file_name || "—";
+    if (upEl) upEl.textContent = item.uploaded_at ? new Date(item.uploaded_at).toLocaleString("en-IN") : "—";
+    if (verEl) verEl.textContent = item.verified_at ? new Date(item.verified_at).toLocaleString("en-IN") : "Not verified yet";
+    if (badgeEl) badgeEl.outerHTML = `<span id="docPreviewStatusBadge">${docBadgeHtml(item.status)}</span>`;
+    if (remEl) remEl.value = item.rejection_remarks || "";
+    if (alertEl) alertEl.hidden = true;
+    if (box) box.innerHTML = `<div class="text-muted">Loading secure document preview...</div>`;
+
+    const modalEl = document.getElementById("docPreviewModal");
+    if (modalEl && window.bootstrap && window.bootstrap.Modal) {
+      window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    }
+
+    try {
+      const resp = await fetch(`/api/admin/doctor-documents/preview?doc_id=${encodeURIComponent(item.doc_id)}`, {
+        method: "GET",
+        credentials: "include",
+        headers: getAdminHeaders()
+      });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const blob = await resp.blob();
+      const objUrl = URL.createObjectURL(blob);
+      const mime = (item.mime_type || blob.type || "").toLowerCase();
+      if (mime.includes("pdf")) {
+        box.innerHTML = `<iframe src="${objUrl}" style="width:100%;height:440px;border:none;" title="PDF Preview"></iframe>`;
+      } else {
+        box.innerHTML = `<img src="${objUrl}" alt="Document Preview" style="max-width:100%;max-height:440px;object-fit:contain;">`;
+      }
+    } catch (err) {
+      if (box) box.innerHTML = `<div class="text-danger p-3">Preview unavailable: ${escapeHtml(err.message)}</div>`;
+    }
+  };
+
+  async function submitDocDecision(decision) {
+    if (!activePreviewDoc) return;
+    const remEl = document.getElementById("docDecisionRemarks");
+    const alertEl = document.getElementById("docDecisionAlert");
+    const remarks = remEl ? remEl.value.trim() : "";
+
+    if ((decision === "reject" || decision === "resubmit") && !remarks) {
+      if (alertEl) {
+        alertEl.textContent = "Please enter rejection or resubmission remarks.";
+        alertEl.hidden = false;
+      }
+      return;
+    }
+
+    try {
+      const resp = await fetch("/api/admin/doctor-documents/verify", {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+          ...getAdminHeaders()
+        },
+        body: JSON.stringify({
+          doc_id: activePreviewDoc.doc_id,
+          action_type: decision,
+          remarks
+        })
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.success) throw new Error(data.message || "Action failed");
+
+      const modalEl = document.getElementById("docPreviewModal");
+      if (modalEl && window.bootstrap && window.bootstrap.Modal) {
+        window.bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+      }
+      showPageAlert(data.message, decision === "approve" ? "success" : "warning");
+      await Promise.all([loadAdminDoctorDocuments(), loadDoctors()]);
+    } catch (err) {
+      if (alertEl) {
+        alertEl.textContent = err.message;
+        alertEl.hidden = false;
+      }
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    const btnApprove = document.getElementById("btnDocApprove");
+    const btnReject = document.getElementById("btnDocReject");
+    const btnResubmit = document.getElementById("btnDocRequestResubmit");
+    if (btnApprove) btnApprove.addEventListener("click", () => submitDocDecision("approve"));
+    if (btnReject) btnReject.addEventListener("click", () => submitDocDecision("reject"));
+    if (btnResubmit) btnResubmit.addEventListener("click", () => submitDocDecision("resubmit"));
+    if (typeof window.loadAdminDoctorDocuments === "function") {
+      window.loadAdminDoctorDocuments();
+    }
+  });
+
 })();

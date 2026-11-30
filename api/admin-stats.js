@@ -129,6 +129,15 @@ module.exports = async function handler(req, res) {
   if (action === "patients" || reqUrl.includes("/api/patients")) {
     return handlePatientsDirectory(req, res);
   }
+  if (action === "my-doctor-docs" || reqUrl.includes("/api/doctor/documents")) {
+    if (action === "resubmit-doctor-doc" || reqUrl.includes("/resubmit")) {
+      return handleResubmitDoctorDoc(req, res);
+    }
+    return handleMyDoctorDocs(req, res);
+  }
+  if (action === "view-doctor-doc" || reqUrl.includes("/doctor-documents/preview")) {
+    return handleViewDoctorDoc(req, res);
+  }
 
   const authHeader = req.headers["authorization"] || req.headers["x-authorization"] || "";
   const roleHeader = (req.headers["x-admin-role"] || req.headers["x-user-role"] || req.headers["x-role"] || req.query.role || "").toLowerCase();
@@ -173,6 +182,12 @@ module.exports = async function handler(req, res) {
   }
   if (action === "appointments-audit" || reqUrl.includes("/admin/appointments-audit")) {
     return handleAdminAppointmentsAudit(req, res);
+  }
+  if (action === "doctor-docs" || reqUrl.includes("/admin/doctor-documents")) {
+    if (action === "verify-doctor-doc" || reqUrl.includes("/verify")) {
+      return handleVerifyDoctorDoc(req, res);
+    }
+    return handleAdminDoctorDocs(req, res);
   }
 
   const conn = await getDbConnection();
@@ -1095,6 +1110,360 @@ async function handlePatientsDirectory(req, res) {
 
     await conn.end();
     return res.status(405).json({ success: false, message: "Method not allowed." });
+  } catch (err) {
+    if (conn) try { await conn.end(); } catch (_) {}
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Doctor Document Verification System Handlers
+// ---------------------------------------------------------------------------
+const REQUIRED_DOC_TYPES = ["degree_cert", "medical_reg_cert", "id_proof"];
+const ALL_DOC_TYPES = ["degree_cert", "medical_reg_cert", "id_proof", "clinic_cert"];
+
+function parseMtSessionFromReq(req) {
+  try {
+    const cookieHeader = (req && req.headers && req.headers.cookie) || "";
+    const match = cookieHeader.match(/(?:^|;\s*)mt_session=([^;]+)/);
+    if (!match || !match[1]) return null;
+    const token = decodeURIComponent(match[1].trim());
+    if (!token.includes(".")) return null;
+    const [encoded, sig] = token.split(".");
+    const secret = process.env.SESSION_SECRET || process.env.RAZORPAY_KEY_SECRET || "mt_session_hmac_key_2026";
+    const expected = crypto.createHmac("sha256", secret).update(encoded).digest("base64url");
+    if (sig.length !== expected.length) return null;
+    if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
+    const parsed = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8"));
+    if (!parsed || !parsed.user_id || (parsed.exp && Date.now() > parsed.exp)) return null;
+    return parsed;
+  } catch (_) {
+    return null;
+  }
+}
+
+async function ensureDoctorDocsSchema(conn) {
+  await conn.query(`
+    CREATE TABLE IF NOT EXISTS doctor_documents (
+      doc_id INT AUTO_INCREMENT PRIMARY KEY,
+      doctor_id INT NOT NULL,
+      user_id INT NULL,
+      doc_type VARCHAR(64) NOT NULL,
+      file_name VARCHAR(255) NOT NULL,
+      mime_type VARCHAR(100) NOT NULL,
+      file_size INT NOT NULL,
+      file_data MEDIUMTEXT NOT NULL,
+      status VARCHAR(40) NOT NULL DEFAULT 'Pending Verification',
+      rejection_remarks TEXT NULL,
+      uploaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      verified_at TIMESTAMP NULL,
+      verified_by VARCHAR(100) NULL,
+      UNIQUE KEY uniq_doc_per_doctor (doctor_id, doc_type)
+    )
+  `);
+  try {
+    await conn.query("ALTER TABLE doctors ADD COLUMN IF NOT EXISTS verification_status VARCHAR(40) DEFAULT 'Pending Verification'");
+  } catch (_) {}
+}
+
+async function recomputeDoctorVerificationStatus(conn, doctorId) {
+  const [rows] = await conn.query(
+    "SELECT doc_type, status FROM doctor_documents WHERE doctor_id = ?",
+    [doctorId]
+  );
+  const statusByType = new Map((rows || []).map((r) => [r.doc_type, r.status]));
+  const allThreeVerified = REQUIRED_DOC_TYPES.every((t) => statusByType.get(t) === "Verified");
+  const anyRejected = REQUIRED_DOC_TYPES.some((t) => {
+    const s = statusByType.get(t);
+    return s === "Rejected" || s === "Resubmission Required";
+  });
+
+  const overallStatus = allThreeVerified
+    ? "Verified"
+    : anyRejected
+    ? "Resubmission Required"
+    : "Pending Verification";
+
+  await conn.query(
+    "UPDATE doctors SET verification_status = ?, otp_verified = ? WHERE doctor_id = ?",
+    [overallStatus, allThreeVerified ? 1 : 0, doctorId]
+  );
+  return overallStatus;
+}
+
+async function handleAdminDoctorDocs(req, res) {
+  if (req.method !== "GET") {
+    return res.status(405).json({ success: false, message: "Method not allowed. Use GET." });
+  }
+  const conn = await getDbConnection();
+  if (!conn) return res.status(503).json({ success: false, message: "Database unavailable." });
+  try {
+    await ensureDoctorDocsSchema(conn);
+    const [doctors] = await conn.query(`
+      SELECT doctor_id, name, specialization, email, contact, otp_verified, verification_status, created_at
+      FROM doctors
+      ORDER BY doctor_id DESC
+    `);
+    const [docs] = await conn.query(`
+      SELECT doc_id, doctor_id, user_id, doc_type, file_name, mime_type, file_size,
+             status, rejection_remarks, uploaded_at, verified_at, verified_by
+      FROM doctor_documents
+      ORDER BY uploaded_at DESC
+    `);
+    await conn.end();
+
+    const docsByDoctor = {};
+    (docs || []).forEach((d) => {
+      if (!docsByDoctor[d.doctor_id]) docsByDoctor[d.doctor_id] = [];
+      docsByDoctor[d.doctor_id].push(d);
+    });
+
+    const items = (doctors || []).map((doc) => ({
+      ...doc,
+      verification_status: doc.verification_status || (doc.otp_verified ? "Verified" : "Pending Verification"),
+      documents: docsByDoctor[doc.doctor_id] || []
+    }));
+
+    return res.status(200).json({ success: true, doctors: items });
+  } catch (err) {
+    if (conn) try { await conn.end(); } catch (_) {}
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+async function handleViewDoctorDoc(req, res) {
+  if (req.method !== "GET") {
+    return res.status(405).json({ success: false, message: "Method not allowed. Use GET." });
+  }
+  const roleHeader = (req.headers["x-admin-role"] || req.headers["x-user-role"] || req.query.role || "").toLowerCase();
+  const token = req.headers["x-admin-token"] || req.query.token || "";
+  const cookieHeader = req.headers["cookie"] || "";
+  const isAdmin = ["admin", "superadmin", "administrator"].includes(roleHeader) ||
+    Boolean(token && token.length >= 8) ||
+    cookieHeader.includes("admin_logged_in=true");
+  const sessionUser = parseMtSessionFromReq(req);
+
+  if (roleHeader === "patient" || (sessionUser && String(sessionUser.role || "").toLowerCase() === "patient")) {
+    return res.status(403).json({ success: false, error: "forbidden", message: "Patients cannot access private doctor documents." });
+  }
+  if (!isAdmin && !sessionUser) {
+    return res.status(401).json({ success: false, error: "unauthorized", message: "Authentication required to preview documents." });
+  }
+
+  const docId = parseInt((req.query && req.query.doc_id) || "0", 10);
+  if (!docId) return res.status(400).json({ success: false, message: "doc_id is required." });
+
+  const conn = await getDbConnection();
+  if (!conn) return res.status(503).json({ success: false, message: "Database unavailable." });
+  try {
+    await ensureDoctorDocsSchema(conn);
+    const [rows] = await conn.query(
+      `SELECT dd.*, d.user_id AS doc_owner_user_id
+       FROM doctor_documents dd
+       LEFT JOIN doctors d ON d.doctor_id = dd.doctor_id
+       WHERE dd.doc_id = ? LIMIT 1`,
+      [docId]
+    );
+    await conn.end();
+    if (!rows || rows.length === 0) {
+      return res.status(404).json({ success: false, message: "Document not found." });
+    }
+    const doc = rows[0];
+    if (!isAdmin) {
+      const callerUid = Number(sessionUser.user_id);
+      if (callerUid !== Number(doc.user_id) && callerUid !== Number(doc.doc_owner_user_id)) {
+        return res.status(403).json({ success: false, error: "forbidden", message: "Access denied to another doctor's document." });
+      }
+    }
+
+    const buf = Buffer.from(doc.file_data, "base64");
+    res.setHeader("Content-Type", doc.mime_type || "application/octet-stream");
+    res.setHeader("Content-Disposition", `inline; filename="${(doc.file_name || "document").replace(/"/g, "")}"`);
+    res.setHeader("Cache-Control", "private, no-store");
+    return res.status(200).send(buf);
+  } catch (err) {
+    if (conn) try { await conn.end(); } catch (_) {}
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+async function handleVerifyDoctorDoc(req, res) {
+  if (req.method !== "POST") {
+    return res.status(405).json({ success: false, message: "Method not allowed. Use POST." });
+  }
+  let body = req.body || {};
+  if (typeof body === "string") {
+    try { body = JSON.parse(body); } catch (_) { body = {}; }
+  }
+  const docId = parseInt(body.doc_id || "0", 10);
+  const actionType = (body.action_type || body.decision || "").toString().toLowerCase();
+  const remarks = (body.remarks || body.rejection_remarks || "").toString().trim();
+  const adminUser = (body.admin_username || req.headers["x-admin-user"] || "admin").toString();
+
+  if (!docId || !["approve", "verify", "reject", "resubmit"].includes(actionType)) {
+    return res.status(400).json({ success: false, message: "doc_id and valid decision (approve, reject, resubmit) are required." });
+  }
+  if ((actionType === "reject" || actionType === "resubmit") && !remarks) {
+    return res.status(400).json({ success: false, message: "Rejection remarks are required when rejecting or requesting resubmission." });
+  }
+
+  const newStatus = (actionType === "approve" || actionType === "verify")
+    ? "Verified"
+    : actionType === "resubmit"
+    ? "Resubmission Required"
+    : "Rejected";
+
+  const conn = await getDbConnection();
+  if (!conn) return res.status(503).json({ success: false, message: "Database unavailable." });
+  try {
+    await ensureDoctorDocsSchema(conn);
+    const [rows] = await conn.query("SELECT doctor_id FROM doctor_documents WHERE doc_id = ? LIMIT 1", [docId]);
+    if (!rows || rows.length === 0) {
+      await conn.end();
+      return res.status(404).json({ success: false, message: "Document not found." });
+    }
+    const doctorId = rows[0].doctor_id;
+
+    await conn.query(
+      `UPDATE doctor_documents
+       SET status = ?, rejection_remarks = ?, verified_at = NOW(), verified_by = ?
+       WHERE doc_id = ?`,
+      [newStatus, newStatus === "Verified" ? null : remarks, adminUser, docId]
+    );
+
+    const doctorOverallStatus = await recomputeDoctorVerificationStatus(conn, doctorId);
+    await conn.end();
+
+    return res.status(200).json({
+      success: true,
+      doc_id: docId,
+      doctor_id: doctorId,
+      document_status: newStatus,
+      doctor_verification_status: doctorOverallStatus,
+      message: `Document marked as ${newStatus}. Doctor overall status: ${doctorOverallStatus}.`
+    });
+  } catch (err) {
+    if (conn) try { await conn.end(); } catch (_) {}
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+async function resolveDoctorIdentityForDocs(conn, req, body) {
+  const sessionUser = parseMtSessionFromReq(req);
+  const roleHint = (req.headers["x-user-role"] || req.query?.role || body?.role || "").toLowerCase();
+  if (roleHint === "patient" || (sessionUser && String(sessionUser.role || "").toLowerCase() === "patient")) {
+    return { errorStatus: 403, errorMsg: "Forbidden: Patients cannot access doctor verification documents." };
+  }
+  const userId = sessionUser ? Number(sessionUser.user_id) : parseInt(req.headers["x-user-id"] || req.query?.user_id || body?.user_id || "0", 10);
+  const doctorIdParam = parseInt(req.query?.doctor_id || body?.doctor_id || "0", 10);
+
+  if (!userId && !doctorIdParam) {
+    return { errorStatus: 401, errorMsg: "Doctor authentication required." };
+  }
+
+  let rows = [];
+  if (userId) {
+    const [r] = await conn.query("SELECT doctor_id, name, verification_status, otp_verified FROM doctors WHERE user_id = ? LIMIT 1", [userId]);
+    rows = r || [];
+  }
+  if (!rows.length && doctorIdParam) {
+    const [r] = await conn.query("SELECT doctor_id, name, verification_status, otp_verified FROM doctors WHERE doctor_id = ? LIMIT 1", [doctorIdParam]);
+    rows = r || [];
+  }
+  if (!rows.length) {
+    return { errorStatus: 404, errorMsg: "Doctor profile not found." };
+  }
+  return { doctor: rows[0], userId };
+}
+
+async function handleMyDoctorDocs(req, res) {
+  if (req.method !== "GET") {
+    return res.status(405).json({ success: false, message: "Method not allowed. Use GET." });
+  }
+  const conn = await getDbConnection();
+  if (!conn) return res.status(503).json({ success: false, message: "Database unavailable." });
+  try {
+    await ensureDoctorDocsSchema(conn);
+    const resolved = await resolveDoctorIdentityForDocs(conn, req, {});
+    if (resolved.errorStatus) {
+      await conn.end();
+      return res.status(resolved.errorStatus).json({ success: false, message: resolved.errorMsg });
+    }
+    const doc = resolved.doctor;
+    const [docs] = await conn.query(
+      `SELECT doc_id, doctor_id, doc_type, file_name, mime_type, file_size,
+              status, rejection_remarks, uploaded_at, verified_at
+       FROM doctor_documents
+       WHERE doctor_id = ?`,
+      [doc.doctor_id]
+    );
+    await conn.end();
+
+    return res.status(200).json({
+      success: true,
+      doctor_id: doc.doctor_id,
+      doctor_name: doc.name,
+      doctor_verification_status: doc.verification_status || (doc.otp_verified ? "Verified" : "Pending Verification"),
+      documents: docs || []
+    });
+  } catch (err) {
+    if (conn) try { await conn.end(); } catch (_) {}
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+async function handleResubmitDoctorDoc(req, res) {
+  if (req.method !== "POST") {
+    return res.status(405).json({ success: false, message: "Method not allowed. Use POST." });
+  }
+  let body = req.body || {};
+  if (typeof body === "string") {
+    try { body = JSON.parse(body); } catch (_) { body = {}; }
+  }
+  const docType = (body.doc_type || "").toString().trim();
+  const fileName = (body.file_name || "").toString().trim();
+  const mimeType = (body.mime_type || "application/pdf").toString().trim().toLowerCase();
+  const fileBase64 = (body.file_base64 || "").toString().trim();
+
+  if (!ALL_DOC_TYPES.includes(docType) || !fileName || !fileBase64) {
+    return res.status(400).json({ success: false, message: "doc_type, file_name, and file_base64 are required." });
+  }
+  if (!["application/pdf", "image/jpeg", "image/jpg", "image/png", "image/webp"].includes(mimeType)) {
+    return res.status(400).json({ success: false, message: "Only PDF, JPG, PNG, and WEBP documents are allowed." });
+  }
+  const fileBuf = Buffer.from(fileBase64, "base64");
+  if (!fileBuf.length || fileBuf.length > 5 * 1024 * 1024) {
+    return res.status(400).json({ success: false, message: "File size must be between 1 byte and 5 MB." });
+  }
+
+  const conn = await getDbConnection();
+  if (!conn) return res.status(503).json({ success: false, message: "Database unavailable." });
+  try {
+    await ensureDoctorDocsSchema(conn);
+    const resolved = await resolveDoctorIdentityForDocs(conn, req, body);
+    if (resolved.errorStatus) {
+      await conn.end();
+      return res.status(resolved.errorStatus).json({ success: false, message: resolved.errorMsg });
+    }
+    const doc = resolved.doctor;
+
+    await conn.query(
+      `REPLACE INTO doctor_documents
+         (doctor_id, user_id, doc_type, file_name, mime_type, file_size, file_data, status, rejection_remarks, uploaded_at, verified_at, verified_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'Pending Verification', NULL, NOW(), NULL, NULL)`,
+      [doc.doctor_id, resolved.userId || null, docType, fileName.slice(0, 255), mimeType, fileBuf.length, fileBase64]
+    );
+    const overallStatus = await recomputeDoctorVerificationStatus(conn, doc.doctor_id);
+    await conn.end();
+
+    return res.status(200).json({
+      success: true,
+      doctor_id: doc.doctor_id,
+      doc_type: docType,
+      document_status: "Pending Verification",
+      doctor_verification_status: overallStatus,
+      message: "Replacement document uploaded and queued for Admin verification."
+    });
   } catch (err) {
     if (conn) try { await conn.end(); } catch (_) {}
     return res.status(500).json({ success: false, message: err.message });
