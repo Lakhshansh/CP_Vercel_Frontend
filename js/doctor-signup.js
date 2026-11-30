@@ -115,9 +115,25 @@ function handleDoctorFileSelected(key, file) {
     formattedSize = `${(file.size / (1024 * 1024)).toFixed(2)} MB`;
   }
 
-  if (nameEl) nameEl.textContent = fileName;
+  if (nameEl) {
+    nameEl.textContent = fileName;
+    nameEl.title = fileName;
+  }
   if (sizeEl) sizeEl.textContent = formattedSize;
-  if (iconEl) iconEl.textContent = ext === "pdf" ? "📄" : "🖼️";
+  if (iconEl) {
+    if (ext === "pdf") {
+      iconEl.textContent = "📄";
+    } else {
+      const objUrl = URL.createObjectURL(file);
+      iconEl.innerHTML = `<img src="${objUrl}" alt="${fileName.replace(/"/g, "&quot;")}" onload="URL.revokeObjectURL(this.src)">`;
+    }
+  }
+
+  try {
+    const saved = JSON.parse(sessionStorage.getItem("doctor_docs_meta") || "{}");
+    saved[key] = { fileName, formattedSize, ext };
+    sessionStorage.setItem("doctor_docs_meta", JSON.stringify(saved));
+  } catch (_) {}
 
   if (promptEl) promptEl.style.display = "none";
   if (selectedEl) selectedEl.style.display = "flex";
@@ -128,10 +144,44 @@ function handleDoctorFileSelected(key, file) {
   return true;
 }
 
+function restoreDoctorDocumentPreviews() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem("doctor_docs_meta") || "{}");
+    ["med_reg", "degree", "id_proof", "clinic_cert"].forEach((key) => {
+      const meta = saved[key];
+      if (!meta || !meta.fileName) return;
+      const card = document.getElementById(`card_${key}`);
+      const dropzone = document.getElementById(`dropzone_${key}`);
+      const promptEl = document.getElementById(`prompt_${key}`);
+      const selectedEl = document.getElementById(`selected_${key}`);
+      const statusEl = document.getElementById(`status_${key}`);
+      const nameEl = document.getElementById(`file_name_${key}`);
+      const sizeEl = document.getElementById(`file_size_${key}`);
+      const iconEl = document.getElementById(`file_icon_${key}`);
+      if (nameEl) {
+        nameEl.textContent = meta.fileName;
+        nameEl.title = meta.fileName;
+      }
+      if (sizeEl) sizeEl.textContent = `${meta.formattedSize} • Click Replace to re-attach`;
+      if (iconEl) iconEl.textContent = meta.ext === "pdf" ? "📄" : "🖼️";
+      if (promptEl) promptEl.style.display = "none";
+      if (selectedEl) selectedEl.style.display = "flex";
+      if (statusEl) statusEl.style.display = "inline-flex";
+      if (dropzone) dropzone.classList.add("has-file");
+      if (card) card.classList.add("has-file");
+    });
+  } catch (_) {}
+}
+
 window.removeDoctorDocument = function (key) {
   doctorDocuments[key] = null;
   const input = document.getElementById(`doc_${key}`);
   if (input) input.value = "";
+  try {
+    const saved = JSON.parse(sessionStorage.getItem("doctor_docs_meta") || "{}");
+    delete saved[key];
+    sessionStorage.setItem("doctor_docs_meta", JSON.stringify(saved));
+  } catch (_) {}
 
   const card = document.getElementById(`card_${key}`);
   const dropzone = document.getElementById(`dropzone_${key}`);
@@ -179,6 +229,7 @@ function generateDoctorCaptcha() {
 document.addEventListener("DOMContentLoaded", () => {
   generateDoctorCaptcha();
   setupDoctorDocumentUploads();
+  restoreDoctorDocumentPreviews();
 
   const refreshBtn = document.getElementById("refreshCaptcha");
   if (refreshBtn) {
