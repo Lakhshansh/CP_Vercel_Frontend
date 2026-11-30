@@ -736,23 +736,32 @@ function setupBookingForm(user) {
 
         let apptId = '';
         let orderId = '';
+        let serverFee = feeNum;
         try {
           const orderRes = await apiRequest('/api/appointments?action=create-order', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(draftRecord)
           });
-          if (orderRes && orderRes.success) {
-            apptId = orderRes.appointment_id || '';
-            orderId = orderRes.order_id || '';
+          if (!orderRes || !orderRes.success) {
+            showToast((orderRes && orderRes.message) || 'Could not initiate appointment payment order.', 'danger');
+            return;
+          }
+          apptId = orderRes.appointment_id || '';
+          orderId = orderRes.order_id || '';
+          if (orderRes.consultation_fee !== undefined && Number(orderRes.consultation_fee) > 0) {
+            serverFee = Number(orderRes.consultation_fee);
+            draftRecord.consultation_fee = serverFee;
+            localStorage.setItem('pending_appointment_draft', JSON.stringify(draftRecord));
           }
         } catch (apiErr) {
-          console.warn('[Appointments] Create order notice:', apiErr.message);
+          showToast(apiErr.message || 'Could not create payment order. Please try another slot.', 'danger');
+          return;
         }
 
-        showToast(`Proceeding to consultation checkout (₹${Math.round(feeNum).toLocaleString('en-IN')})...`, 'info');
+        showToast(`Proceeding to consultation checkout (₹${Math.round(serverFee).toLocaleString('en-IN')})...`, 'info');
 
-        const checkoutUrl = `./appointment-checkout.html?appointment_id=${encodeURIComponent(apptId)}&order_id=${encodeURIComponent(orderId)}&fee=${encodeURIComponent(feeNum)}&doctor_id=${encodeURIComponent(doctor_id || '')}&therapist_id=${encodeURIComponent(therapist_id || '')}&doctor_name=${encodeURIComponent(docName)}&date=${encodeURIComponent(appt_date)}&time=${encodeURIComponent(appt_time)}&type=${encodeURIComponent(appt_type)}&notes=${encodeURIComponent(reason)}`;
+        const checkoutUrl = `./appointment-checkout.html?appointment_id=${encodeURIComponent(apptId)}&order_id=${encodeURIComponent(orderId)}&fee=${encodeURIComponent(serverFee)}&doctor_id=${encodeURIComponent(doctor_id || '')}&therapist_id=${encodeURIComponent(therapist_id || '')}&doctor_name=${encodeURIComponent(docName)}&date=${encodeURIComponent(appt_date)}&time=${encodeURIComponent(appt_time)}&type=${encodeURIComponent(appt_type)}&notes=${encodeURIComponent(reason)}`;
         setTimeout(() => {
           window.location.href = checkoutUrl;
         }, 300);
@@ -1004,7 +1013,7 @@ async function loadDropdownsData(user) {
   try {
     const [pRes, dRes, tRes] = await Promise.all([
       apiRequest(`/api/patients?user_id=${encodeURIComponent(user.user_id || '')}&role=${encodeURIComponent(user.role || '')}`).catch(() => ({ patients: [] })),
-      apiRequest(`/api/doctors?user_id=${encodeURIComponent(user.user_id || '')}&role=${encodeURIComponent(user.role || '')}`).catch(() => ({ doctors: [] })),
+      apiRequest(`/api/doctors/public?_t=${Date.now()}`).catch(() => ({ doctors: [] })),
       apiRequest(`/api/therapists?user_id=${encodeURIComponent(user.user_id || '')}&role=${encodeURIComponent(user.role || '')}`).catch(() => ({ therapists: [] }))
     ]);
 
@@ -1213,14 +1222,20 @@ function renderSpecialistsList() {
         id: `doc_${d.doctor_id}`,
         doctor_id: d.doctor_id,
         name: d.name.startsWith("Dr.") ? d.name : `Dr. ${d.name}`,
+        qualification: d.qualification || "MBBS, MD / MPT Rehabilitation",
         specialization: d.specialization || "Pediatric Neurology",
         type: "Doctor",
-        location: d.city || "Jaipur Main Rehab Center",
+        hospital_name: d.hospital_name || "Multi Therapy Rehabilitation Center",
+        clinic_address: d.clinic_address || "Vaishali Nagar",
+        location: d.city || "Jaipur",
+        bio: d.bio || "Experienced specialist dedicated to comprehensive cerebral palsy rehabilitation and care.",
         defaultType: "Consultation",
-        fee: d.consultation_fee || "₹10,900",
-        experience: d.experience || "14+ Years Exp",
-        availability: d.availability || "Available Today • Mon - Sat (09:00 AM - 05:00 PM)",
-        rating: d.rating || "4.9 ★ (140+ Reviews)",
+        fee: d.consultation_fee ? `₹${Number(d.consultation_fee).toLocaleString("en-IN")}` : "₹1,500",
+        experience: d.experience_years ? `${d.experience_years}+ Years Exp` : (d.experience || "12+ Years Exp"),
+        available_days: d.available_days || "Mon – Sat",
+        available_timings: d.available_timings || "09:00 AM – 05:00 PM",
+        availability: `${d.available_days || "Mon – Sat"} • ${d.available_timings || "09:00 AM – 05:00 PM"}`,
+        rating: d.rating ? `${d.rating} ★ (${d.reviews_count || 24} Reviews)` : "4.9 ★ (24 Reviews)",
         therapy_type: d.therapy_type || d.specialization || "Pediatric Neurology",
         profile_photo: d.profile_photo || "./images/doctor-avatar.jpg"
       });
@@ -1320,10 +1335,18 @@ function renderSpecialistsList() {
         </div>
       </div>
 
+      <div class="mb-2 small text-muted" style="line-height: 1.5;">
+        <div><strong>Qualification:</strong> ${escapeHtml(s.qualification || "MBBS, MD / MPT")}</div>
+        <div><strong>Clinic:</strong> ${escapeHtml(s.hospital_name || "Multi Therapy")} • ${escapeHtml(s.location || "Jaipur")}</div>
+        <div><strong>Rating:</strong> <span class="text-warning fw-bold">${escapeHtml(s.rating || "4.9 ★")}</span></div>
+        <div class="text-truncate" title="${escapeHtml(s.bio || "")}">${escapeHtml(s.bio || "")}</div>
+        <div class="mt-1 text-primary fw-semibold" style="font-size: 11.5px;">🔒 Doctor contact details will be available after successful payment.</div>
+      </div>
+
       <div class="mb-2">
         <div class="apt-doc-avail-pill">
           <span>●</span>
-          <span>${escapeHtml(s.availability || 'Available Today • Mon - Sat (09:00 AM - 05:00 PM)')}</span>
+          <span>${escapeHtml(s.availability || 'Mon – Sat • 09:00 AM – 05:00 PM')}</span>
         </div>
       </div>
 
@@ -1845,8 +1868,17 @@ function renderAppointmentsTable() {
               ${(patientName.replace(/Dr\.?\s*/i, '').charAt(0) || 'P').toUpperCase()}
             </div>
             <div>
-              <div class="fw-bold text-dark">${escapeHtml(patientName)}</div>
-              <small class="text-success fw-bold d-block" style="font-size: 11px;">📞 ${escapeHtml(a.patient_phone || '+91 94686 50893')}</small>
+              <div class="fw-bold text-dark">${escapeHtml(isDoctorOrStaff ? patientName : doctorName)}</div>
+              ${isDoctorOrStaff
+                ? `<small class="text-success fw-bold d-block" style="font-size: 11px;">${a.patient_phone ? '📞 ' + escapeHtml(a.patient_phone) : '🔒 Contact locked until paid'}</small>`
+                : (a.doctor_phone
+                    ? `<div class="d-flex flex-wrap align-items-center gap-1 mt-1">
+                         <small class="text-success fw-bold" style="font-size: 11.5px;">📞 ${escapeHtml(a.doctor_phone)}</small>
+                         <a href="tel:${escapeHtml(a.doctor_phone)}" class="btn btn-xs btn-success py-0 px-2" style="font-size:10.5px;">Call Doctor</a>
+                         <button type="button" class="btn btn-xs btn-outline-primary py-0 px-2" style="font-size:10.5px;" onclick="navigator.clipboard?.writeText('${escapeHtml(a.doctor_phone)}'); this.textContent='Copied ✓';">Copy</button>
+                       </div>`
+                    : `<small class="text-muted d-block" style="font-size: 11px;">🔒 Doctor contact details available after payment</small>`)
+              }
             </div>
           </div>
         </td>

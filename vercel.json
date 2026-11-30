@@ -10,6 +10,10 @@
       "destination": "/api/doctor-otp?action=verify"
     },
     {
+      "source": "/api/doctors/public",
+      "destination": "/api/appointments?action=public-doctors"
+    },
+    {
       "source": "/api/doctors/send-otp",
       "destination": "/api/doctor-otp?action=send"
     },
@@ -130,6 +134,10 @@
       "destination": "/api/admin-stats?action=super-admin&subpath=subscriptions/:subpath*"
     },
     {
+      "source": "/api/admin/appointments-audit",
+      "destination": "/api/admin-stats?action=appointments-audit"
+    },
+    {
       "source": "/api/appointments/create-order",
       "destination": "/api/appointments?action=create-order"
     },
@@ -138,12 +146,28 @@
       "destination": "/api/appointments?action=verify-payment"
     },
     {
+      "source": "/api/appointments/fail-payment",
+      "destination": "/api/appointments?action=fail-payment"
+    },
+    {
+      "source": "/api/appointments/webhook",
+      "destination": "/api/appointments?action=webhook"
+    },
+    {
+      "source": "/api/appointments/doctor-contact",
+      "destination": "/api/appointments?action=doctor-contact"
+    },
+    {
       "source": "/api/appointments/accept",
       "destination": "/api/appointments?action=accept"
     },
     {
       "source": "/api/appointments/reject",
       "destination": "/api/appointments?action=reject"
+    },
+    {
+      "source": "/api/appointments/complete",
+      "destination": "/api/appointments?action=complete"
     },
     {
       "source": "/api/appointments/refund",

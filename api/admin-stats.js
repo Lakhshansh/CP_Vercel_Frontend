@@ -165,6 +165,9 @@ module.exports = async function handler(req, res) {
   if (action === "super-admin" || reqUrl.includes("/api/super-admin") || reqUrl.includes("/api/admin/subscriptions")) {
     return handleSuperAdminRoutes(req, res, getDbConnection);
   }
+  if (action === "appointments-audit" || reqUrl.includes("/admin/appointments-audit")) {
+    return handleAdminAppointmentsAudit(req, res);
+  }
 
   const conn = await getDbConnection();
 
@@ -899,5 +902,69 @@ async function handleAdminDoctors(req, res) {
       error: "query_failed",
       message: "Failed to fetch doctors from database."
     });
+  }
+}
+
+
+// ---------------------------------------------------------------------------
+// Admin Appointments & Payments Audit Handler (/api/admin/appointments-audit)
+// ---------------------------------------------------------------------------
+async function handleAdminAppointmentsAudit(req, res) {
+  if (req.method !== "GET") {
+    return res.status(405).json({ success: false, message: "Method not allowed. Use GET." });
+  }
+  const conn = await getDbConnection();
+  if (!conn) {
+    return res.status(503).json({ success: false, message: "Database unavailable." });
+  }
+  try {
+    const [appointments] = await conn.query(`
+      SELECT a.appointment_id, a.patient_id, a.doctor_id, a.appointment_date, a.appointment_time,
+             a.status, a.payment_status, a.consultation_fee, a.razorpay_order_id, a.razorpay_payment_id,
+             a.refund_id, a.refund_status, a.created_at,
+             COALESCE(p.name, 'Patient') AS patient_name,
+             COALESCE(d.name, 'Doctor') AS doctor_name
+      FROM appointments a
+      LEFT JOIN patients p ON p.patient_id = a.patient_id
+      LEFT JOIN doctors d ON d.doctor_id = a.doctor_id
+      ORDER BY a.appointment_id DESC LIMIT 100
+    `);
+
+    const [payments] = await conn.query(`
+      SELECT py.*, COALESCE(p.name, u.username, 'Patient') AS patient_name, COALESCE(d.name, 'Doctor') AS doctor_name
+      FROM payments py
+      LEFT JOIN patients p ON p.patient_id = py.patient_id
+      LEFT JOIN users u ON u.user_id = py.user_id
+      LEFT JOIN doctors d ON d.doctor_id = py.doctor_id
+      ORDER BY py.payment_id DESC LIMIT 100
+    `);
+
+    const [doctorFees] = await conn.query(`
+      SELECT doctor_id, name, specialization, consultation_fee
+      FROM doctors
+      ORDER BY doctor_id DESC
+    `);
+
+    let refunds = [];
+    try {
+      const [rf] = await conn.query("SELECT * FROM subscription_refunds ORDER BY refund_id DESC LIMIT 50");
+      refunds = rf || [];
+    } catch (_) {}
+
+    await conn.end();
+
+    const payList = payments || [];
+    return res.status(200).json({
+      success: true,
+      appointments: appointments || [],
+      successful_payments: payList.filter((x) => ["captured", "paid", "success"].includes((x.status || "").toLowerCase())),
+      pending_payments: payList.filter((x) => (x.status || "").toLowerCase() === "pending"),
+      failed_payments: payList.filter((x) => (x.status || "").toLowerCase() === "failed"),
+      doctor_consultation_fees: doctorFees || [],
+      refund_records: refunds
+    });
+  } catch (err) {
+    if (conn) try { await conn.end(); } catch (_) {}
+    return res.status(500).json({ success: false, message: err.message });
   }
 }

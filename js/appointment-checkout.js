@@ -307,43 +307,35 @@
 
       try {
         const rzp = new window.Razorpay(options);
-        rzp.on('payment.failed', function (failResp) {
+        rzp.on('payment.failed', async function (failResp) {
           console.error('[Payment Failed]', failResp);
-          showAlert(`Payment Failed: ${failResp.error?.description || 'Transaction declined by bank.'}`);
+          try {
+            await apiRequest('/api/appointments/fail-payment', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                appointment_id: orderInfo.appointment_id,
+                razorpay_order_id: orderInfo.order_id,
+                reason: failResp.error?.description || 'Transaction declined by gateway'
+              })
+            });
+          } catch (_) {}
+          showAlert(`Payment Failed: ${failResp.error?.description || 'Transaction declined by bank.'} Doctor contact remains locked. Click below to retry payment.`);
           payBtn.disabled = false;
           payBtn.innerHTML = `<span>💳</span> <span>Retry Payment with Razorpay</span>`;
         });
         rzp.open();
       } catch (sdkErr) {
-        console.warn('[Razorpay SDK Error, falling back to secure test verification]', sdkErr);
-        promptTestModeVerification(orderInfo);
+        console.warn('[Razorpay SDK Error]', sdkErr);
+        showAlert('Razorpay checkout could not be initialized. Please check your connection and try again.');
+        payBtn.disabled = false;
+        payBtn.innerHTML = `<span>💳</span> <span>Pay Now with Razorpay</span>`;
       }
     } else {
-      // Razorpay SDK not available (e.g. offline/blocked), use server-verified test mode
-      promptTestModeVerification(orderInfo);
+      showAlert('Razorpay payment gateway script is not loaded. Please refresh the page and try again.');
+      payBtn.disabled = false;
+      payBtn.innerHTML = `<span>💳</span> <span>Pay Now with Razorpay</span>`;
     }
-  }
-
-  /**
-   * Secure Server Test Verification Handler
-   */
-  async function promptTestModeVerification(orderInfo) {
-    const payBtn = document.getElementById('btnPayConsultation');
-    payBtn.innerHTML = `
-      <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
-      Verifying Test Payment with Server...
-    `;
-
-    const testTxnId = `pay_test_${Date.now()}`;
-    await verifyPaymentOnServer({
-      appointment_id: orderInfo.appointment_id,
-      razorpay_order_id: orderInfo.order_id,
-      razorpay_payment_id: testTxnId,
-      razorpay_signature: `sig_test_${Date.now()}`,
-      test_mode: true,
-      patient_phone: appointmentData.patient_phone,
-      patient_email: appointmentData.patient_email
-    });
   }
 
   /**
@@ -386,8 +378,8 @@
         });
       }
 
-      // Display Success Card
-      showPaymentSuccessCard(res.appointment || {
+      // Display Success Card & Reveal Verified Doctor Contact
+      const apptObj = res.appointment || {
         appointment_id: verifyPayload.appointment_id,
         doctor_name: appointmentData.doctor_name,
         appointment_date: appointmentData.appointment_date,
@@ -395,7 +387,9 @@
         consultation_fee: appointmentData.consultation_fee,
         razorpay_payment_id: verifyPayload.razorpay_payment_id,
         status: 'Paid – Pending Doctor Approval'
-      });
+      };
+      showPaymentSuccessCard(apptObj);
+      revealVerifiedDoctorContact(verifyPayload.appointment_id);
     } catch (err) {
       console.error('[Verification Failed]', err);
       showAlert(`Server Verification Error: ${err.message}. Your payment was not confirmed.`);
@@ -481,5 +475,36 @@
     }
     return tStr;
   }
-})();
 
+
+  // Protected post-payment doctor contact reveal
+  async function revealVerifiedDoctorContact(apptId) {
+    try {
+      const rawUser = localStorage.getItem('currentUser');
+      const u = rawUser ? JSON.parse(rawUser) : {};
+      const uid = u.user_id || appointmentData.patient_id || '';
+      const res = await apiRequest(`/api/appointments/doctor-contact?appointment_id=${encodeURIComponent(apptId)}&user_id=${encodeURIComponent(uid)}`, {
+        method: 'GET',
+        headers: { 'X-User-Id': String(uid) }
+      });
+      if (res && res.success && res.doctor_phone) {
+        const successCard = document.getElementById('checkoutSuccessCard');
+        if (successCard && !document.getElementById('revealedDoctorContactBox')) {
+          const box = document.createElement('div');
+          box.id = 'revealedDoctorContactBox';
+          box.className = 'mt-3 p-3 rounded-3 border bg-light text-start';
+          box.innerHTML = `
+            <div class="small fw-bold text-success mb-1">🔓 Doctor Contact Unlocked (Verified Payment)</div>
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+              <span class="fw-bold fs-6 text-dark">${res.doctor_phone}</span>
+              <div class="d-flex gap-2">
+                <a href="tel:${res.doctor_phone}" class="btn btn-sm btn-success fw-semibold">📞 Call Doctor</a>
+                <button type="button" class="btn btn-sm btn-outline-primary fw-semibold" onclick="navigator.clipboard?.writeText('${res.doctor_phone}'); this.textContent='Copied ✓';">📋 Copy Number</button>
+              </div>
+            </div>`;
+          successCard.appendChild(box);
+        }
+      }
+    } catch (_) {}
+  }
+})();
