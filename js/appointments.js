@@ -1099,6 +1099,7 @@ async function loadDropdownsData(user) {
     therapistsList = [...DEFAULT_THERAPISTS];
     populateSpecialistDropdown();
   }
+  populateSpecialistLocationDropdown();
 }
 
 /**
@@ -1173,10 +1174,60 @@ function findSpecialistById(specId) {
   return null;
 }
 
+const STANDARD_CITIES = [
+  "Ahmedabad", "Ajmer", "Alwar", "Bikaner", "Delhi",
+  "Jaipur", "Jodhpur", "Kota", "Mumbai", "Sikar", "Udaipur"
+];
+
+function populateSpecialistLocationDropdown() {
+  const locEl = document.getElementById("filterLoc") || document.getElementById("specLocationSelect");
+  if (!locEl) return;
+
+  const prevVal = locEl.value || "all";
+  const cityMap = new Map();
+
+  // Always include requested standard cities (or merge with DB cities)
+  const dbCities = [];
+  doctorsList.forEach(d => {
+    const c = String(d.city || d.location || "").trim();
+    if (c && !c.toLowerCase().includes("building a") && !c.toLowerCase().includes("therapy wing")) {
+      dbCities.push(c);
+    }
+  });
+  therapistsList.forEach(t => {
+    const c = String(t.city || t.location || "").trim();
+    if (c && !c.toLowerCase().includes("wing") && !c.toLowerCase().includes("lab") && !c.toLowerCase().includes("gym")) {
+      dbCities.push(c);
+    }
+  });
+
+  const sourceCities = dbCities.length > 0 ? [...STANDARD_CITIES, ...dbCities] : [...STANDARD_CITIES];
+  sourceCities.forEach(raw => {
+    const clean = raw.trim();
+    if (!clean) return;
+    const key = clean.toLowerCase();
+    if (!cityMap.has(key)) {
+      cityMap.set(key, clean.charAt(0).toUpperCase() + clean.slice(1));
+    }
+  });
+
+  const sortedCities = Array.from(cityMap.values()).sort((a, b) => a.localeCompare(b));
+  locEl.innerHTML = `<option value="all">All Locations</option>` +
+    sortedCities.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("") +
+    `<option value="Other Cities">Other Cities</option>`;
+
+  if (prevVal === "all" || prevVal === "Other Cities" || sortedCities.some(c => c.toLowerCase() === prevVal.toLowerCase())) {
+    locEl.value = prevVal;
+  } else {
+    locEl.value = "all";
+  }
+}
+
 /**
  * Setup "Find a Specialist" Card with Tabs, Search, and 1-Click Select
  */
 function setupFindSpecialistSearch() {
+  populateSpecialistLocationDropdown();
   const tabs = document.querySelectorAll(".apt-spec-tab, .apt-tab-btn");
   tabs.forEach(tab => {
     tab.addEventListener("click", () => {
@@ -1243,8 +1294,8 @@ function renderSpecialistsList() {
   if (!listEl) return;
 
   const keyword = (document.getElementById("filterKeyword")?.value || document.getElementById("searchDocInput")?.value || "").trim().toLowerCase();
-  const therapyFilter = (document.getElementById("filterTherapyType")?.value || document.getElementById("filterSpec")?.value || "all").toLowerCase();
-  const locationFilter = (document.getElementById("filterLoc")?.value || "all").toLowerCase();
+  const therapyFilter = (document.getElementById("filterTherapyType")?.value || document.getElementById("filterSpec")?.value || document.getElementById("specDomainSelect")?.value || "all").toLowerCase();
+  const locationFilter = (document.getElementById("filterLoc")?.value || document.getElementById("specLocationSelect")?.value || "all").toLowerCase();
 
   let specialists = [];
 
@@ -1323,11 +1374,13 @@ function renderSpecialistsList() {
   // 3. Filter location
   if (locationFilter !== "all") {
     specialists = specialists.filter(s => {
-      const sLoc = (s.location || "").toLowerCase();
-      if (locationFilter.includes("jaipur") && sLoc.includes("jaipur")) return true;
-      if (locationFilter.includes("tele") && (sLoc.includes("tele") || sLoc.includes("online"))) return true;
-      if (locationFilter.includes("main") && sLoc.includes("main")) return true;
-      return sLoc.includes(locationFilter);
+      const sLoc = (s.location || s.city || "").toLowerCase();
+      const sAddr = (s.clinic_address || "").toLowerCase();
+      if (locationFilter === "other cities") {
+        const major = STANDARD_CITIES.map(c => c.toLowerCase());
+        return !major.some(m => sLoc.includes(m));
+      }
+      return sLoc.includes(locationFilter) || sAddr.includes(locationFilter);
     });
   }
 

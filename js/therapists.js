@@ -433,7 +433,10 @@ function applyFilters() {
       const loc = (t.location || "").toLowerCase();
       const addr = (t.clinic_address || "").toLowerCase();
 
-      if (!loc.includes(selectedLoc) && !addr.includes(selectedLoc)) {
+      if (selectedLoc === "other cities") {
+        const std = ["ahmedabad", "ajmer", "alwar", "bikaner", "delhi", "jaipur", "jodhpur", "kota", "mumbai", "sikar", "udaipur"];
+        if (std.some(c => loc.includes(c))) return false;
+      } else if (!loc.includes(selectedLoc) && !addr.includes(selectedLoc)) {
         return false;
       }
     }
@@ -508,6 +511,8 @@ async function loadTherapists(user) {
     allTherapists = combined;
     filteredTherapists = [...allTherapists];
 
+    populateTherapistLocationDropdown(allTherapists);
+
     if (statTotal) {
       statTotal.textContent = `${allTherapists.length}+`;
     }
@@ -528,6 +533,36 @@ async function loadTherapists(user) {
       `;
     }
   }
+}
+
+function populateTherapistLocationDropdown(list) {
+  const select = document.getElementById("filterLocation");
+  if (!select) return;
+  const standardCities = [
+    "Ahmedabad", "Ajmer", "Alwar", "Bikaner", "Delhi",
+    "Jaipur", "Jodhpur", "Kota", "Mumbai", "Sikar", "Udaipur"
+  ];
+  const cityMap = new Map();
+  const dbCities = (list || [])
+    .map(t => String(t.city || t.location || "").trim())
+    .filter(c => c && !c.toLowerCase().includes("wing") && !c.toLowerCase().includes("lab"));
+
+  const merged = dbCities.length > 0 ? [...standardCities, ...dbCities] : [...standardCities];
+  merged.forEach(raw => {
+    const clean = raw.trim();
+    if (!clean) return;
+    const key = clean.toLowerCase();
+    if (!cityMap.has(key)) {
+      cityMap.set(key, clean.charAt(0).toUpperCase() + clean.slice(1));
+    }
+  });
+
+  const sorted = Array.from(cityMap.values()).sort((a, b) => a.localeCompare(b));
+  const prev = select.value || "all";
+  select.innerHTML = `<option value="all">All Locations</option>` +
+    sorted.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("") +
+    `<option value="Other Cities">Other Cities</option>`;
+  select.value = (prev === "all" || prev === "Other Cities" || sorted.some(c => c.toLowerCase() === prev.toLowerCase())) ? prev : "all";
 }
 
 /**
