@@ -476,35 +476,35 @@
         <div class="apt-kpi-card" onclick="document.querySelector('[data-filter=\'all\']')?.click()">
           <div>
             <div class="apt-kpi-label">Total Appointments</div>
-            <div class="apt-kpi-value" id="statTotalAppts">0</div>
+            <div class="apt-kpi-value" id="statTotalAppts">—</div>
           </div>
           <div class="apt-kpi-icon" style="background: #eff6ff; color: #0d6efd;">📅</div>
         </div>
         <div class="apt-kpi-card" onclick="document.querySelector('[data-filter=\'confirmed\']')?.click()">
           <div>
             <div class="apt-kpi-label">Confirmed</div>
-            <div class="apt-kpi-value text-success" id="statConfirmedAppts">0</div>
+            <div class="apt-kpi-value text-success" id="statConfirmedAppts">—</div>
           </div>
           <div class="apt-kpi-icon" style="background: #ecfdf5; color: #059669;">✅</div>
         </div>
         <div class="apt-kpi-card" onclick="document.querySelector('[data-filter=\'pending\']')?.click()">
           <div>
             <div class="apt-kpi-label">Pending</div>
-            <div class="apt-kpi-value text-warning" id="statPendingAppts">0</div>
+            <div class="apt-kpi-value text-warning" id="statPendingAppts">—</div>
           </div>
           <div class="apt-kpi-icon" style="background: #fffbeb; color: #d97706;">⏳</div>
         </div>
         <div class="apt-kpi-card" onclick="document.querySelector('[data-filter=\'completed\']')?.click()">
           <div>
             <div class="apt-kpi-label">Completed</div>
-            <div class="apt-kpi-value text-primary" id="statCompletedAppts">0</div>
+            <div class="apt-kpi-value text-primary" id="statCompletedAppts">—</div>
           </div>
           <div class="apt-kpi-icon" style="background: #e0f2fe; color: #0284c7;">🩺</div>
         </div>
         <div class="apt-kpi-card" onclick="document.querySelector('[data-filter=\'cancelled\']')?.click()">
           <div>
             <div class="apt-kpi-label">Cancelled</div>
-            <div class="apt-kpi-value text-danger" id="statCancelledAppts">0</div>
+            <div class="apt-kpi-value text-danger" id="statCancelledAppts">—</div>
           </div>
           <div class="apt-kpi-icon" style="background: #fef2f2; color: #dc2626;">✕</div>
         </div>
@@ -869,17 +869,17 @@
       </div>
 
       <!-- Loading Spinner -->
-      <div id="tableLoading" class="text-center py-5">
-        <div class="spinner-border text-primary" role="status">
+      <div id="tableLoading" class="text-center" style="min-height: 260px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 48px 16px;">
+        <div class="spinner-border text-primary" role="status" style="width: 2.5rem; height: 2.5rem;">
           <span class="visually-hidden">Loading appointments...</span>
         </div>
-        <div class="mt-2 text-muted fw-semibold small">Fetching appointments from database...</div>
+        <div class="mt-3 text-muted fw-semibold">Fetching appointments from database...</div>
       </div>
 
       <!-- Error State -->
-      <div id="tableErrorState" class="text-center py-4 px-3" style="display: none;">
+      <div id="tableErrorState" class="text-center py-5 px-3" style="display: none; min-height: 220px;">
         <div class="alert alert-danger d-inline-flex flex-column align-items-center gap-2 mb-0 px-4 py-3 rounded-3">
-          <strong id="tableErrorText">Unable to load appointments right now.</strong>
+          <strong id="tableErrorText">Unable to load appointments. Please try again.</strong>
           <button type="button" id="btnRetryAppts" class="btn btn-sm btn-danger fw-bold">Retry</button>
         </div>
       </div>
@@ -907,11 +907,11 @@
       </div>
 
       <!-- Empty State -->
-      <div class="apt-empty-state" id="tableEmptyState" style="display: none;">
+      <div class="apt-empty-state" id="tableEmptyState" style="display: none; min-height: 240px;">
         <div class="apt-empty-icon">📅</div>
-        <h3 class="apt-empty-title">No Appointments Found</h3>
+        <h3 class="apt-empty-title">No appointments found.</h3>
         <p class="apt-empty-desc">
-          There are currently no appointments matching your search or filter criteria. Use the booking form above to schedule a new appointment.
+          There are currently no appointments matching your search or filter criteria.
         </p>
         <a href="#bookAppointmentCard" class="apt-btn-hero-primary" style="display: inline-flex; padding: 9px 20px; font-size: 13.5px;">
           + Book New Appointment
@@ -1136,7 +1136,7 @@
   <script src="./js/api.js"></script>
   <script src="./js/cdn.js"></script>
   <script src="./js/notifications.js"></script>
-  <script src="./js/appointments.js"></script>
+  <script src="./js/appointments.js?v=20261130b"></script>
   <script src="./js/clinical-dropdown.js"></script>
   <script src="./js/footer.js"></script>
 

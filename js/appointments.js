@@ -337,30 +337,22 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 
-  // 2. Setup Header Navigation & Profile
-  setupHeaderAndNavigation(user);
-
-  // 3. Initialize Booking Form Defaults & Patient Identity
-  setupBookingForm(user);
-
-  // 4. Setup "Find a Specialist" Search Card
-  setupFindSpecialistSearch();
-
-  // 5. Setup "My Appointments" Search & Status Filters
-  setupTableFilters();
-
-  // 6. Setup Reschedule Modal
-  setupRescheduleModal(user);
+  // 2-6. Setup UI & Event Handlers (isolated so a UI hook error never blocks table loading)
+  try { setupHeaderAndNavigation(user); } catch (e) { console.warn("[Appointments] Header setup:", e); }
+  try { setupBookingForm(user); } catch (e) { console.warn("[Appointments] Booking setup:", e); }
+  try { setupFindSpecialistSearch(); } catch (e) { console.warn("[Appointments] Specialist search setup:", e); }
+  try { setupTableFilters(); } catch (e) { console.warn("[Appointments] Filter setup:", e); }
+  try { setupRescheduleModal(user); } catch (e) { console.warn("[Appointments] Reschedule setup:", e); }
 
   // 7. Load Data: Patients, Doctors, Therapists & Appointments
-  await Promise.all([
+  await Promise.allSettled([
     loadDropdownsData(user),
     loadAppointmentsTable(user)
   ]);
 
   // Initial search specialists preview and initial time slot generation
-  renderSpecialistsList();
-  renderTimeSlots();
+  try { renderSpecialistsList(); } catch (e) {}
+  try { renderTimeSlots(); } catch (e) {}
 
   // Smooth scroll to targeted card if hash is provided (e.g. #bookAppointmentCard or #myAppointmentsCard)
   if (window.location.hash) {
@@ -1497,13 +1489,13 @@ async function loadAppointmentsTable(user) {
   const emptyState = document.getElementById("tableEmptyState");
   const errorState = document.getElementById("tableErrorState");
 
-  if (loading) loading.style.display = "block";
+  if (loading) loading.style.display = "flex";
   if (tableWrapper) tableWrapper.style.display = "none";
   if (emptyState) emptyState.style.display = "none";
   if (errorState) errorState.style.display = "none";
 
   const controller = new AbortController();
-  const timeoutTimer = setTimeout(() => controller.abort(), 12000);
+  const timeoutTimer = setTimeout(() => controller.abort(), 15000);
 
   try {
     const u = (user && user.user_id) ? user : resolveCurrentUser();
@@ -1529,12 +1521,22 @@ async function loadAppointmentsTable(user) {
     });
 
     if (!resp.ok) {
-      throw new Error(`Unable to fetch appointments (HTTP ${resp.status}).`);
+      throw new Error("Unable to load appointments. Please try again.");
     }
 
-    const res = await resp.json();
-    const backendAppointments = (res && Array.isArray(res.appointments)) ? res.appointments : [];
-    const serverStats = (res && res.statistics) ? res.statistics : null;
+    let res = null;
+    try {
+      res = await resp.json();
+    } catch (_) {
+      throw new Error("Unable to load appointments. Please try again.");
+    }
+
+    if (!res || res.success === false) {
+      throw new Error((res && res.message) || "Unable to load appointments. Please try again.");
+    }
+
+    const backendAppointments = Array.isArray(res.appointments) ? res.appointments : [];
+    const serverStats = res.statistics || null;
 
     allAppointments = backendAppointments.map(a => {
       let normStatus = a.status || "Pending Payment";
@@ -1580,19 +1582,20 @@ async function loadAppointmentsTable(user) {
   } catch (err) {
     console.error("Failed to load appointments:", err);
     allAppointments = [];
-    updateFilterCounts({ total: 0, confirmed: 0, pending: 0, completed: 0, cancelled: 0 });
+    ["statTotalAppts", "statConfirmedAppts", "statPendingAppts", "statCompletedAppts", "statCancelledAppts"].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = "—";
+    });
     if (errorState) {
       errorState.style.display = "block";
       const msgEl = document.getElementById("tableErrorText");
       if (msgEl) {
-        msgEl.textContent = err.name === "AbortError"
-          ? "Request timed out while loading your appointments. Please try again."
-          : (err.message || "Unable to load appointments. Please check your connection and retry.");
+        msgEl.textContent = "Unable to load appointments. Please try again.";
       }
     } else if (emptyState) {
       emptyState.style.display = "block";
       const desc = emptyState.querySelector(".apt-empty-desc");
-      if (desc) desc.textContent = "Unable to load appointments. Please check connection.";
+      if (desc) desc.textContent = "Unable to load appointments. Please try again.";
     }
   } finally {
     clearTimeout(timeoutTimer);
@@ -1938,8 +1941,8 @@ function renderAppointmentsTable() {
         if (titleEl) titleEl.textContent = "Sign In to View Your Appointments";
         if (descEl) descEl.textContent = "Please log in with your Patient account to view your scheduled consultations, payment status, and reports.";
       } else {
-        if (titleEl) titleEl.textContent = "No Appointments Found";
-        if (descEl) descEl.textContent = "There are currently no appointments matching your search or filter criteria. Use the Book Appointment form below to schedule a consultation.";
+        if (titleEl) titleEl.textContent = "No appointments found.";
+        if (descEl) descEl.textContent = "There are currently no appointments matching your search or filter criteria. Use the Book New Appointment button below to schedule a consultation.";
       }
     }
     return;

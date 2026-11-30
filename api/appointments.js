@@ -19,6 +19,26 @@ const RESEND_API_KEY = process.env.RESEND_API_KEY || "";
 const EMAIL_FROM = process.env.EMAIL_FROM || "Multi Therapy <onboarding@resend.dev>";
 const DEFAULT_CONSULTATION_FEE = 1500.0;
 
+function verifyMtSessionCookie(req) {
+  try {
+    const cookieHeader = (req && req.headers && req.headers.cookie) || "";
+    const match = cookieHeader.match(/(?:^|;\s*)mt_session=([^;]+)/);
+    if (!match || !match[1]) return null;
+    const token = decodeURIComponent(match[1].trim());
+    if (!token.includes(".")) return null;
+    const [encoded, sig] = token.split(".");
+    const secret = process.env.SESSION_SECRET || process.env.RAZORPAY_KEY_SECRET || "mt_session_hmac_key_2026";
+    const expected = crypto.createHmac("sha256", secret).update(encoded).digest("base64url");
+    if (sig.length !== expected.length) return null;
+    if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
+    const parsed = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8"));
+    if (!parsed || !parsed.user_id || (parsed.exp && Date.now() > parsed.exp)) return null;
+    return parsed;
+  } catch (_) {
+    return null;
+  }
+}
+
 async function getDbConnection() {
   if (!mysql) return null;
   try {
@@ -785,13 +805,19 @@ module.exports = async function handler(req, res) {
   // 7. GET APPOINTMENTS (Strict Role & Phone Privacy Enforcement)
   // --------------------------------------------------------------------------
   if (req.method === "GET") {
+    const sessionUser = verifyMtSessionCookie(req);
     const appointmentId = (query.id || query.appointment_id) ? parseInt(query.id || query.appointment_id, 10) : null;
-    const user_id = query.user_id ? parseInt(query.user_id, 10) : null;
-    const role = (query.role || "").toLowerCase();
+    const rawQueryUserId = query.user_id ? parseInt(query.user_id, 10) : null;
+    const sessionRole = (sessionUser && sessionUser.role) ? String(sessionUser.role).toLowerCase() : "";
+    const role = (sessionRole || query.role || "").toLowerCase();
+    // Never trust a browser-supplied patient user_id when an authenticated session cookie exists
+    const user_id = (sessionUser && sessionRole !== "admin" && sessionRole !== "superadmin")
+      ? parseInt(sessionUser.user_id, 10)
+      : (rawQueryUserId || (req.headers["x-user-id"] ? parseInt(req.headers["x-user-id"], 10) : null));
     const statusFilter = query.status || "";
 
     if (!conn) {
-      return res.status(200).json({ success: true, appointments: [] });
+      return res.status(200).json({ success: true, appointments: [], statistics: { total: 0, confirmed: 0, pending: 0, completed: 0, cancelled: 0 } });
     }
 
     try {
