@@ -729,11 +729,10 @@ function setupBookingForm(user) {
           Reserving Slot &amp; Proceeding to Payment...
         `;
 
-        let feeNum = 10900;
+        let feeNum = 0;
         if (specialist) {
-          const raw = specialist.consultation_fee || specialist.session_fee || '10900';
-          const parsed = parseFloat(String(raw).replace(/[^0-9.]/g, ''));
-          if (!isNaN(parsed) && parsed > 0) feeNum = parsed;
+          const parsedFee = formatConsultationFee(specialist.consultation_fee || specialist.session_fee);
+          if (parsedFee.valid) feeNum = parsedFee.numeric;
         }
 
         const draftRecord = {
@@ -924,7 +923,7 @@ function updateSpecialistPreviewBanner(s) {
   if (icon) icon.textContent = s.type === "Doctor" ? "🩺" : "💪";
   if (name) name.textContent = s.name;
   if (meta) meta.textContent = `${s.specialization} • ${s.location || 'Multi Therapy Clinic'}`;
-  if (fee) fee.textContent = s.fee || (s.type === "Doctor" ? "₹10,900" : "₹4,500");
+  if (fee) fee.textContent = formatConsultationFee(s.fee).display;
 }
 
 function hideSpecialistPreviewBanner() {
@@ -1030,6 +1029,22 @@ function renderTimeSlots() {
   }
 }
 
+function formatConsultationFee(rawFee) {
+  if (rawFee === null || rawFee === undefined || rawFee === "") {
+    return { valid: false, numeric: 0, display: "Fee Not Available" };
+  }
+  const cleaned = typeof rawFee === "string" ? rawFee.replace(/[^0-9.]/g, "") : rawFee;
+  const num = Number(cleaned);
+  if (!Number.isFinite(num) || num <= 0) {
+    return { valid: false, numeric: 0, display: "Fee Not Available" };
+  }
+  return {
+    valid: true,
+    numeric: num,
+    display: `₹${Math.round(num).toLocaleString("en-IN")}`
+  };
+}
+
 /**
  * Fetch Patients, Doctors, and Therapists from the API and Local Storage
  */
@@ -1045,21 +1060,24 @@ async function loadDropdownsData(user) {
     const apiTherapists = (tRes && Array.isArray(tRes.therapists)) ? tRes.therapists : [];
     patientsList = (pRes && Array.isArray(pRes.patients)) ? pRes.patients : [];
 
-    // Merge doctors with default verified roster so list is always complete
-    const docMap = new Map();
-    DEFAULT_DOCTORS.forEach(d => docMap.set(String(d.doctor_id), d));
-    apiDoctors.forEach(d => docMap.set(String(d.doctor_id), {
-      ...d,
-      consultation_fee: d.consultation_fee || "₹10,900"
-    }));
-    doctorsList = Array.from(docMap.values());
+    // Use real database doctors when available (never invent or hardcode fees)
+    if (apiDoctors.length > 0) {
+      doctorsList = apiDoctors.map(d => ({
+        ...d,
+        consultation_fee: (d.consultation_fee !== null && d.consultation_fee !== undefined && d.consultation_fee !== "")
+          ? d.consultation_fee
+          : null
+      }));
+    } else {
+      doctorsList = [...DEFAULT_DOCTORS];
+    }
 
     // Merge therapists with default verified roster
     const therMap = new Map();
     DEFAULT_THERAPISTS.forEach(t => therMap.set(String(t.therapist_id), t));
     apiTherapists.forEach(t => therMap.set(String(t.therapist_id), {
       ...t,
-      session_fee: t.session_fee || "₹4,500"
+      session_fee: t.session_fee || null
     }));
     therapistsList = Array.from(therMap.values());
 
@@ -1108,8 +1126,8 @@ function populateSpecialistDropdown() {
     doctorsList.forEach(d => {
       const name = d.name.startsWith("Dr.") ? d.name : `Dr. ${d.name}`;
       const spec = d.specialization ? ` - ${d.specialization}` : '';
-      const fee = d.consultation_fee || "₹10,900";
-      html += `<option value="doc_${d.doctor_id}">${escapeHtml(name)}${escapeHtml(spec)} (Fee: ${escapeHtml(fee)})</option>`;
+      const feeLabel = formatConsultationFee(d.consultation_fee).display;
+      html += `<option value="doc_${d.doctor_id}">${escapeHtml(name)}${escapeHtml(spec)} (${escapeHtml(feeLabel)})</option>`;
     });
     html += `</optgroup>`;
   }
@@ -1305,7 +1323,7 @@ function renderSpecialistsList() {
         location: d.city || "Jaipur",
         bio: d.bio || "Experienced specialist dedicated to comprehensive cerebral palsy rehabilitation and care.",
         defaultType: "Consultation",
-        fee: d.consultation_fee ? `₹${Number(d.consultation_fee).toLocaleString("en-IN")}` : "₹1,500",
+        fee: formatConsultationFee(d.consultation_fee).display,
         experience: d.experience_years ? `${d.experience_years}+ Years Exp` : (d.experience || "12+ Years Exp"),
         available_days: d.available_days || "Mon – Sat",
         available_timings: d.available_timings || "09:00 AM – 05:00 PM",
