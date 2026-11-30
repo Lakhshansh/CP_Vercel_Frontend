@@ -218,10 +218,47 @@ function resolveCurrentUser() {
   return null;
 }
 
+let isFetchingAppointments = false;
+let currentFilterDate = "";
+let currentFilterSpec = "all";
+
+async function verifyBackendSession(localHint) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const headers = { Accept: "application/json" };
+    if (localHint && localHint.user_id) headers["X-User-Id"] = String(localHint.user_id);
+    if (localHint && localHint.username) headers["X-Username"] = String(localHint.username);
+    const resp = await fetch("/api/auth/session", {
+      method: "GET",
+      credentials: "include",
+      headers,
+      signal: controller.signal
+    });
+    if (!resp.ok) return { authenticated: false, user: null };
+    const data = await resp.json();
+    if (data && data.authenticated && data.user) {
+      try { localStorage.setItem("currentUser", JSON.stringify(data.user)); } catch (_) {}
+      return { authenticated: true, user: data.user };
+    }
+    return { authenticated: false, user: null };
+  } catch (_) {
+    // Only fall back to verified localHint if network is temporarily unreachable
+    if (localHint && localHint.user_id && localHint.role && !localHint.isGuest) {
+      return { authenticated: true, user: localHint };
+    }
+    return { authenticated: false, user: null };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 document.addEventListener("DOMContentLoaded", async () => {
-  // 1. Role-Aware Authentication & Portal Session Resolution
-  let user = resolveCurrentUser();
-  const rawUserExists = !!user;
+  // 1. Role-Aware Authentication & Backend Session Resolution
+  const localHint = resolveCurrentUser();
+  const sessionCheck = await verifyBackendSession(localHint);
+  let user = sessionCheck.authenticated ? sessionCheck.user : null;
+  const isAuthenticated = !!(sessionCheck.authenticated && user && !user.isGuest);
 
   const currentPath = window.location.pathname.replace(/\\/g, "/");
   const filename = (currentPath.split("/").pop() || "").split("?")[0].split("#")[0] || "appointments.html";
@@ -236,47 +273,42 @@ document.addEventListener("DOMContentLoaded", async () => {
     currentFilter = urlParams.get("filter").toLowerCase();
   }
 
-  // Handle Authentication State (Requirement 12: Show in-page notice/error message instead of silently redirecting)
+  // Handle Authentication State
   const authNoticeBanner = document.getElementById("authNoticeBanner");
   const authNoticeTitle = document.getElementById("authNoticeTitle");
   const authNoticeText = document.getElementById("authNoticeText");
+  const authNoticeLoginBtn = document.getElementById("authNoticeLoginBtn");
+  const authNoticeDocLoginBtn = document.getElementById("authNoticeDocLoginBtn");
 
-  if (!rawUserExists) {
-    // Unauthenticated user - NEVER SILENTLY REDIRECT TO HOME PAGE!
+  if (!isAuthenticated) {
+    // Preserve query parameters (such as doctor_id) when redirecting to login
+    const redirectTarget = encodeURIComponent(filename + (window.location.search || ""));
+    if (authNoticeLoginBtn) authNoticeLoginBtn.href = `./login.html?redirect=${redirectTarget}`;
+    if (authNoticeDocLoginBtn) authNoticeDocLoginBtn.href = `./doctor-login.html?redirect=${redirectTarget}`;
+
     if (authNoticeBanner) {
-      authNoticeBanner.style.display = "flex";
+      authNoticeBanner.hidden = false;
+      authNoticeBanner.classList.remove("d-none");
+      authNoticeBanner.style.setProperty("display", "flex", "important");
       if (isDocRole) {
         if (authNoticeTitle) authNoticeTitle.textContent = "Doctor Authentication Required:";
         if (authNoticeText) authNoticeText.textContent = " You are viewing clinical appointments in guest preview mode. Please log in with your Doctor credentials to review and manage appointments.";
       } else {
         if (authNoticeTitle) authNoticeTitle.textContent = "Authentication Notice:";
-        if (authNoticeText) authNoticeText.textContent = " You are viewing appointments in guest mode. Please log in to manage your appointments and clinical records.";
+        if (authNoticeText) authNoticeText.textContent = " You are viewing appointments in guest mode. Please log in to view and manage your appointments.";
       }
     }
 
-    if (isDocRole) {
-      // Provide safe fallback preview doctor identity
-      user = {
-        user_id: 101,
-        doctor_id: 101,
-        name: "Dr. Sarah Mitchell",
-        role: "doctor",
-        specialization: "Pediatric Neurology",
-        isGuest: true
-      };
-    } else {
-      // Provide safe fallback guest patient identity
-      user = {
-        user_id: 17,
-        patient_id: 17,
-        name: "Patient",
-        role: "Patient",
-        isGuest: true
-      };
-    }
+    user = isDocRole
+      ? { user_id: null, doctor_id: null, name: "Doctor Guest", role: "doctor", isGuest: true }
+      : { user_id: null, patient_id: null, name: "Guest", role: "Patient", isGuest: true };
   } else {
-    // Authenticated user: ensure notice banner is hidden
-    if (authNoticeBanner) authNoticeBanner.style.display = "none";
+    // Authenticated user: strictly hide guest notice banner
+    if (authNoticeBanner) {
+      authNoticeBanner.hidden = true;
+      authNoticeBanner.classList.add("d-none");
+      authNoticeBanner.style.setProperty("display", "none", "important");
+    }
   }
 
   // Adapt UI for Doctor vs Patient on appointments.html (Keeps appointments.html open without redirecting!)
@@ -1404,138 +1436,55 @@ window.selectSpecialistForBooking = function(specialistId, defaultType) {
  * Load Appointments Table & Compute Status Metrics
  */
 async function loadAppointmentsTable(user) {
+  if (isFetchingAppointments) return;
+  isFetchingAppointments = true;
+
   const loading = document.getElementById("tableLoading");
   const tableWrapper = document.getElementById("tableWrapper");
   const emptyState = document.getElementById("tableEmptyState");
+  const errorState = document.getElementById("tableErrorState");
 
   if (loading) loading.style.display = "block";
   if (tableWrapper) tableWrapper.style.display = "none";
   if (emptyState) emptyState.style.display = "none";
+  if (errorState) errorState.style.display = "none";
+
+  const controller = new AbortController();
+  const timeoutTimer = setTimeout(() => controller.abort(), 12000);
 
   try {
-    const u = resolveCurrentUser() || user || {};
-    let backendAppointments = [];
+    const u = (user && user.user_id) ? user : resolveCurrentUser();
+    const isGuest = !u || u.isGuest || !u.user_id;
 
-    try {
-      const res = await apiRequest(`/api/appointments?user_id=${encodeURIComponent(u.user_id || '')}&role=${encodeURIComponent(u.role || '')}`);
-      if (res && Array.isArray(res.appointments)) {
-        backendAppointments = res.appointments;
-      }
-    } catch (e) {
-      console.warn("[Appointments] Backend table fetch notice:", e.message);
+    if (isGuest) {
+      allAppointments = [];
+      updateFilterCounts({ total: 0, confirmed: 0, pending: 0, completed: 0, cancelled: 0 });
+      renderAppointmentsTable();
+      return;
     }
 
-    // Merge with local appointments
-    const localAppts = getLocalAppointments();
-    const seenIds = new Set();
-    const combined = [];
-
-    // Local appointments take precedence
-    localAppts.forEach(a => {
-      seenIds.add(String(a.appointment_id));
-      combined.push(a);
+    const roleParam = encodeURIComponent(u.role || "Patient");
+    const uidParam = encodeURIComponent(u.user_id || "");
+    const resp = await fetch(`/api/appointments?user_id=${uidParam}&role=${roleParam}`, {
+      method: "GET",
+      credentials: "include",
+      headers: {
+        Accept: "application/json",
+        "X-User-Id": String(u.user_id || "")
+      },
+      signal: controller.signal
     });
 
-    backendAppointments.forEach(a => {
-      if (!seenIds.has(String(a.appointment_id))) {
-        seenIds.add(String(a.appointment_id));
-        combined.push(a);
-      }
-    });
-
-    // Provide default clinical appointments for doctor and patient rosters if no records exist
-    if (combined.length === 0) {
-      const todayIso = new Date().toISOString().split("T")[0];
-      const tomorrowIso = new Date(Date.now() + 86400000).toISOString().split("T")[0];
-      const yesterdayIso = new Date(Date.now() - 86400000).toISOString().split("T")[0];
-
-      const seedAppts = [
-        {
-          appointment_id: 1001,
-          patient_id: 101,
-          patient_name: "Aarav Sharma",
-          patient_phone: "+91 98765 43210",
-          doctor_id: 90001,
-          doctor_name: "Dr. Lakhshansh Joshi",
-          doctor_specialization: "Pediatric Neurologist & Rehabilitation Lead",
-          appointment_date: todayIso,
-          appointment_time: "10:30",
-          appointment_type: "Physical Therapy",
-          status: "Confirmed",
-          notes: "Spastic Diplegia milestone and reflex review",
-          reason: "Spastic Diplegia milestone and reflex review",
-          consultation_fee: 12000
-        },
-        {
-          appointment_id: 1002,
-          patient_id: 102,
-          patient_name: "Priya Patel",
-          patient_phone: "+91 98234 56789",
-          doctor_id: 90002,
-          doctor_name: "Dr. Sunita Mehra, PT",
-          doctor_specialization: "Senior Pediatric Physiotherapist",
-          appointment_date: todayIso,
-          appointment_time: "14:00",
-          appointment_type: "Pediatric Consultation",
-          status: "Paid – Pending Doctor Approval",
-          notes: "Lower extremity motor strength and gait therapy",
-          reason: "Lower extremity motor strength and gait therapy",
-          consultation_fee: 4500
-        },
-        {
-          appointment_id: 1003,
-          patient_id: 103,
-          patient_name: "Vihaan Joshi",
-          patient_phone: "+91 94123 45678",
-          doctor_id: 90001,
-          doctor_name: "Dr. Lakhshansh Joshi",
-          doctor_specialization: "Pediatric Neurologist",
-          appointment_date: todayIso,
-          appointment_time: "16:30",
-          appointment_type: "Medical Consultation",
-          status: "Completed",
-          notes: "Postural balance and developmental progression examination",
-          reason: "Postural balance and developmental progression examination",
-          consultation_fee: 12000
-        },
-        {
-          appointment_id: 1004,
-          patient_id: 104,
-          patient_name: "Ananya Verma",
-          patient_phone: "+91 94140 12345",
-          doctor_id: 90003,
-          doctor_name: "Dr. Vikram Joshi, OT",
-          doctor_specialization: "Sensory Integration Therapist",
-          appointment_date: tomorrowIso,
-          appointment_time: "11:00",
-          appointment_type: "Occupational Therapy",
-          status: "Confirmed",
-          notes: "Sensory integration and fine-motor coordination session",
-          reason: "Sensory integration and fine-motor coordination session",
-          consultation_fee: 4000
-        },
-        {
-          appointment_id: 1005,
-          patient_id: 105,
-          patient_name: "Kabir Singh",
-          patient_phone: "+91 98333 77112",
-          doctor_id: 90004,
-          doctor_name: "Dr. Sarah Johnson",
-          doctor_specialization: "Clinical Neurologist & CP Care",
-          appointment_date: yesterdayIso,
-          appointment_time: "09:30",
-          appointment_type: "Speech Therapy",
-          status: "Completed",
-          notes: "Cerebral Palsy spasticity assessment and speech clarity review",
-          reason: "Cerebral Palsy spasticity assessment and speech clarity review",
-          consultation_fee: 11000
-        }
-      ];
-      seedAppts.forEach(s => combined.push(s));
+    if (!resp.ok) {
+      throw new Error(`Unable to fetch appointments (HTTP ${resp.status}).`);
     }
 
-    allAppointments = combined.map(a => {
-      let normStatus = a.status || "Confirmed";
+    const res = await resp.json();
+    const backendAppointments = (res && Array.isArray(res.appointments)) ? res.appointments : [];
+    const serverStats = (res && res.statistics) ? res.statistics : null;
+
+    allAppointments = backendAppointments.map(a => {
+      let normStatus = a.status || "Pending Payment";
       const rawStatus = (a.status || "").toLowerCase();
 
       if (rawStatus === "cancelled") {
@@ -1571,21 +1520,50 @@ async function loadAppointmentsTable(user) {
       };
     });
 
-    // Update Filter Counters
-    updateFilterCounts();
-
-    // Render Table Rows
+    populateSpecializationFilterOptions();
+    updateFilterCounts(serverStats);
     renderAppointmentsTable();
 
   } catch (err) {
     console.error("Failed to load appointments:", err);
-    if (emptyState) {
+    allAppointments = [];
+    updateFilterCounts({ total: 0, confirmed: 0, pending: 0, completed: 0, cancelled: 0 });
+    if (errorState) {
+      errorState.style.display = "block";
+      const msgEl = document.getElementById("tableErrorText");
+      if (msgEl) {
+        msgEl.textContent = err.name === "AbortError"
+          ? "Request timed out while loading your appointments. Please try again."
+          : (err.message || "Unable to load appointments. Please check your connection and retry.");
+      }
+    } else if (emptyState) {
       emptyState.style.display = "block";
       const desc = emptyState.querySelector(".apt-empty-desc");
       if (desc) desc.textContent = "Unable to load appointments. Please check connection.";
     }
   } finally {
+    clearTimeout(timeoutTimer);
+    isFetchingAppointments = false;
     if (loading) loading.style.display = "none";
+  }
+}
+
+function populateSpecializationFilterOptions() {
+  const specSelect = document.getElementById("filterApptSpec");
+  if (!specSelect) return;
+  const currentVal = specSelect.value || "all";
+  const specs = new Set();
+  allAppointments.forEach(a => {
+    if (a.doctor_specialization) specs.add(String(a.doctor_specialization).trim());
+  });
+  doctorsList.forEach(d => {
+    if (d.specialization) specs.add(String(d.specialization).trim());
+  });
+  const sorted = Array.from(specs).filter(Boolean).sort();
+  specSelect.innerHTML = `<option value="all">All Specializations</option>` +
+    sorted.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
+  if (sorted.includes(currentVal)) {
+    specSelect.value = currentVal;
   }
 }
 
@@ -1598,6 +1576,45 @@ function setupTableFilters() {
     searchInput.addEventListener("input", (e) => {
       currentSearch = e.target.value.trim().toLowerCase();
       renderAppointmentsTable();
+    });
+  }
+
+  const dateInput = document.getElementById("filterApptDate");
+  if (dateInput) {
+    dateInput.addEventListener("change", (e) => {
+      currentFilterDate = e.target.value || "";
+      renderAppointmentsTable();
+    });
+  }
+
+  const specSelect = document.getElementById("filterApptSpec");
+  if (specSelect) {
+    specSelect.addEventListener("change", (e) => {
+      currentFilterSpec = e.target.value || "all";
+      renderAppointmentsTable();
+    });
+  }
+
+  const btnReset = document.getElementById("btnResetApptFilters");
+  if (btnReset) {
+    btnReset.addEventListener("click", () => {
+      currentSearch = "";
+      currentFilter = "all";
+      currentFilterDate = "";
+      currentFilterSpec = "all";
+      if (searchInput) searchInput.value = "";
+      if (dateInput) dateInput.value = "";
+      if (specSelect) specSelect.value = "all";
+      syncFilterPillState("all");
+      renderAppointmentsTable();
+    });
+  }
+
+  const btnRetry = document.getElementById("btnRetryAppts");
+  if (btnRetry) {
+    btnRetry.addEventListener("click", async () => {
+      const user = resolveCurrentUser();
+      await loadAppointmentsTable(user);
     });
   }
 
@@ -1724,20 +1741,21 @@ function scrollToTable() {
 /**
  * Calculate count badges for All, Confirmed, Pending, Completed, Cancelled
  */
-function updateFilterCounts() {
-  const total = allAppointments.length;
+function updateFilterCounts(serverStats) {
+  let total = serverStats ? Number(serverStats.total || 0) : allAppointments.length;
   let confirmed = 0;
   let pending = 0;
   let rejected = 0;
   let cancelled = 0;
   let completed = 0;
+  let upcoming = 0;
   let todayCount = 0;
 
   const todayStr = new Date().toISOString().split("T")[0];
 
   allAppointments.forEach(a => {
     const rawStatus = (a.normalizedStatus || a.status || "").toLowerCase();
-    const rawDate = String(a.appointment_date || "").split(" ")[0];
+    const rawDate = String(a.appointment_date || "").split("T")[0].split(" ")[0];
 
     if (rawStatus === "completed") {
       completed++;
@@ -1751,33 +1769,41 @@ function updateFilterCounts() {
       cancelled++;
     }
 
+    if (rawDate >= todayStr && rawStatus !== "cancelled" && rawStatus !== "completed" && !rawStatus.includes("reject") && !rawStatus.includes("refund")) {
+      upcoming++;
+    }
     if (rawDate === todayStr && rawStatus !== "cancelled") {
       todayCount++;
     }
   });
 
-  const elAll = document.getElementById("countAll");
-  const elConf = document.getElementById("countConfirmed");
-  const elPend = document.getElementById("countPending");
-  const elRej = document.getElementById("countRejected");
-  const elCanc = document.getElementById("countCancelled");
+  if (serverStats) {
+    confirmed = Number(serverStats.confirmed ?? confirmed);
+    pending = Number(serverStats.pending ?? pending);
+    completed = Number(serverStats.completed ?? completed);
+    cancelled = Number(serverStats.cancelled ?? cancelled);
+  }
 
-  if (elAll) elAll.textContent = total;
-  if (elConf) elConf.textContent = confirmed;
-  if (elPend) elPend.textContent = pending;
-  if (elRej) elRej.textContent = rejected;
-  if (elCanc) elCanc.textContent = cancelled;
+  const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = String(val); };
 
-  // 4 Dashboard Statistics for Doctor Appointment Management Page
-  const statTodayEl = document.getElementById("statTodayAppts");
-  const statPendingEl = document.getElementById("statPendingAppts");
-  const statConfirmedEl = document.getElementById("statConfirmedAppts");
-  const statCompletedEl = document.getElementById("statCompletedAppts");
+  // Filter pill counts
+  setTxt("countAll", total);
+  setTxt("countUpcoming", upcoming);
+  setTxt("countConfirmed", confirmed);
+  setTxt("countPending", pending);
+  setTxt("countCompleted", completed);
+  setTxt("countRejected", rejected);
+  setTxt("countCancelled", cancelled);
 
-  if (statTodayEl) statTodayEl.textContent = todayCount;
-  if (statPendingEl) statPendingEl.textContent = pending;
-  if (statConfirmedEl) statConfirmedEl.textContent = confirmed;
-  if (statCompletedEl) statCompletedEl.textContent = completed;
+  // 5 Patient Appointment Statistics Cards
+  setTxt("statTotalAppts", total);
+  setTxt("statConfirmedAppts", confirmed);
+  setTxt("statPendingAppts", pending);
+  setTxt("statCompletedAppts", completed);
+  setTxt("statCancelledAppts", cancelled);
+
+  // Doctor Today card
+  setTxt("statTodayAppts", todayCount);
 }
 
 function renderAppointmentsTable() {
@@ -1787,15 +1813,19 @@ function renderAppointmentsTable() {
 
   if (!tbody) return;
 
+  const todayStr = new Date().toISOString().split("T")[0];
+
   const filtered = allAppointments.filter(a => {
-    // Status Filter
+    const rawDate = String(a.appointment_date || "").split("T")[0].split(" ")[0];
+    const actual = (a.normalizedStatus || "").toLowerCase();
+
+    // Status / Tab Filter
     if (currentFilter !== "all") {
       const target = currentFilter.toLowerCase();
-      const actual = (a.normalizedStatus || "").toLowerCase();
       if (target === "today") {
-        const todayStr = new Date().toISOString().split("T")[0];
-        const rawDate = String(a.appointment_date || "").split(" ")[0];
         if (rawDate !== todayStr) return false;
+      } else if (target === "upcoming") {
+        if (rawDate < todayStr || actual === "cancelled" || actual === "completed" || actual.includes("reject") || actual.includes("refund")) return false;
       } else if (target === "pending") {
         if (!actual.includes("pending") && !actual.includes("approval")) return false;
       } else if (target === "confirmed") {
@@ -1805,22 +1835,37 @@ function renderAppointmentsTable() {
       } else if (target === "rejected") {
         if (!actual.includes("reject") && !actual.includes("refund")) return false;
       } else if (target === "cancelled") {
-        if (actual !== "cancelled") return false;
+        if (actual !== "cancelled" && !actual.includes("reject") && !actual.includes("refund")) return false;
       }
     }
 
-    // Search Query Filter
+    // Date Filter
+    if (currentFilterDate && rawDate !== currentFilterDate) {
+      return false;
+    }
+
+    // Specialization Filter
+    if (currentFilterSpec && currentFilterSpec !== "all") {
+      const specVal = (a.doctor_specialization || "").toLowerCase();
+      if (!specVal.includes(currentFilterSpec.toLowerCase())) return false;
+    }
+
+    // Search Query Filter (Doctor, Specialization, Appointment ID)
     if (currentSearch) {
       const pName = (a.patient_name || "").toLowerCase();
       const dName = (a.doctor_name || "").toLowerCase();
+      const dSpec = (a.doctor_specialization || "").toLowerCase();
       const date = (a.appointment_date || "").toLowerCase();
-      const idStr = String(a.appointment_id || "").toLowerCase();
+      const idStr = `apt-${a.appointment_id || ""}`.toLowerCase();
+      const rawIdStr = String(a.appointment_id || "").toLowerCase();
       const statusStr = (a.normalizedStatus || "").toLowerCase();
 
       const match = pName.includes(currentSearch) ||
                     dName.includes(currentSearch) ||
+                    dSpec.includes(currentSearch) ||
                     date.includes(currentSearch) ||
                     idStr.includes(currentSearch) ||
+                    rawIdStr.includes(currentSearch) ||
                     statusStr.includes(currentSearch);
       if (!match) return false;
     }
@@ -1830,42 +1875,67 @@ function renderAppointmentsTable() {
 
   if (filtered.length === 0) {
     if (tableWrapper) tableWrapper.style.display = "none";
-    if (emptyState) emptyState.style.display = "block";
+    if (emptyState) {
+      emptyState.style.display = "block";
+      const curU = resolveCurrentUser();
+      const isGuest = !curU || curU.isGuest || !curU.user_id;
+      const titleEl = emptyState.querySelector(".apt-empty-title");
+      const descEl = emptyState.querySelector(".apt-empty-desc");
+      if (isGuest) {
+        if (titleEl) titleEl.textContent = "Sign In to View Your Appointments";
+        if (descEl) descEl.textContent = "Please log in with your Patient account to view your scheduled consultations, payment status, and reports.";
+      } else {
+        if (titleEl) titleEl.textContent = "No Appointments Found";
+        if (descEl) descEl.textContent = "There are currently no appointments matching your search or filter criteria. Use the Book Appointment form below to schedule a consultation.";
+      }
+    }
     return;
   }
 
   if (emptyState) emptyState.style.display = "none";
   if (tableWrapper) tableWrapper.style.display = "block";
 
+  const curUser = resolveCurrentUser() || {};
+  const curRole = (curUser.role || "").toLowerCase();
+  const isDoctorOrStaff = curRole === "doctor" || curRole === "therapist" || curRole === "admin" ||
+    window.location.pathname.includes("doctor-appointments") ||
+    new URLSearchParams(window.location.search).get("role") === "doctor";
+
   tbody.innerHTML = filtered.map(a => {
     const formattedDate = formatDateString(a.appointment_date);
     const formattedTime = formatTimeString(a.appointment_time);
     const patientName = a.patient_name || `Patient #${a.patient_id}`;
     const doctorName = a.doctor_name ? (a.doctor_name.startsWith("Dr.") ? a.doctor_name : `Dr. ${a.doctor_name}`) : `Specialist #${a.doctor_id}`;
-
-    const curUser = resolveCurrentUser() || {};
-    const curRole = (curUser.role || "").toLowerCase();
-    const isDoctorOrStaff = curRole === "doctor" || curRole === "therapist" || curRole === "admin" ||
-      window.location.pathname.includes("doctor-appointments") ||
-      new URLSearchParams(window.location.search).get("role") === "doctor";
+    const specialization = a.doctor_specialization || a.apptType || "Rehabilitation Care";
+    const feeVal = Number(a.consultation_fee || 0);
+    const feeFormatted = feeVal > 0 ? `₹${Math.round(feeVal).toLocaleString("en-IN")}` : "₹1,500";
+    const payStatus = a.payment_status || (a.normalizedStatus === "Confirmed" || a.normalizedStatus === "Completed" ? "Paid" : "Pending Payment");
+    const payStatusLower = payStatus.toLowerCase();
 
     const statusBadgeClass = (a.normalizedStatus || "confirmed").toLowerCase().replace(/[^a-z0-9]+/g, '-');
-    const typeBadgeClass = (a.apptType || "Consultation").toLowerCase().replace(/\s+/g, '-');
-    
+    const payBadgeClass = payStatusLower.includes("paid") ? "bg-success-subtle text-success border-success-subtle"
+      : payStatusLower.includes("fail") ? "bg-danger-subtle text-danger border-danger-subtle"
+      : payStatusLower.includes("refund") ? "bg-info-subtle text-info border-info-subtle"
+      : "bg-warning-subtle text-warning-emphasis border-warning-subtle";
+
     const isCancelled = a.normalizedStatus === "Cancelled";
     const isCompleted = a.normalizedStatus === "Completed" || a.status === "Completed";
     const isPaidPending = a.normalizedStatus === "Paid – Pending Doctor Approval" || a.normalizedStatus === "Pending Approval";
-    const isPaymentPending = a.normalizedStatus === "Payment Pending";
+    const isPaymentPending = a.normalizedStatus === "Payment Pending" || payStatusLower.includes("pending") || payStatusLower === "failed";
     const isConfirmed = a.normalizedStatus === "Confirmed";
-    const isRejectedRefund = a.normalizedStatus === "Rejected – Refund Pending";
-    const isRefundCompleted = a.normalizedStatus === "Refund Completed";
+
+    const canPayNow = !isDoctorOrStaff && isPaymentPending && !isCancelled && !isCompleted;
+    const canReschedule = !isCancelled && !isCompleted;
 
     return `
       <tr class="${isCancelled ? 'opacity-75' : ''}">
         <td>
+          <span class="badge bg-light text-primary border fw-bold" style="font-size: 12px;">#APT-${escapeHtml(a.appointment_id)}</span>
+        </td>
+        <td>
           <div class="d-flex align-items-center gap-2">
-            <div style="width: 32px; height: 32px; border-radius: 50%; background: #e0f2fe; color: #0284c7; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px;">
-              ${(patientName.replace(/Dr\.?\s*/i, '').charAt(0) || 'P').toUpperCase()}
+            <div style="width: 34px; height: 34px; border-radius: 50%; background: #e0f2fe; color: #0284c7; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; flex-shrink: 0;">
+              ${((isDoctorOrStaff ? patientName : doctorName).replace(/Dr\.?\s*/i, '').charAt(0) || 'D').toUpperCase()}
             </div>
             <div>
               <div class="fw-bold text-dark">${escapeHtml(isDoctorOrStaff ? patientName : doctorName)}</div>
@@ -1874,90 +1944,59 @@ function renderAppointmentsTable() {
                 : (a.doctor_phone
                     ? `<div class="d-flex flex-wrap align-items-center gap-1 mt-1">
                          <small class="text-success fw-bold" style="font-size: 11.5px;">📞 ${escapeHtml(a.doctor_phone)}</small>
-                         <a href="tel:${escapeHtml(a.doctor_phone)}" class="btn btn-xs btn-success py-0 px-2" style="font-size:10.5px;">Call Doctor</a>
+                         <a href="tel:${escapeHtml(a.doctor_phone)}" class="btn btn-xs btn-success py-0 px-2" style="font-size:10.5px;">Call</a>
                          <button type="button" class="btn btn-xs btn-outline-primary py-0 px-2" style="font-size:10.5px;" onclick="navigator.clipboard?.writeText('${escapeHtml(a.doctor_phone)}'); this.textContent='Copied ✓';">Copy</button>
                        </div>`
-                    : `<small class="text-muted d-block" style="font-size: 11px;">🔒 Doctor contact details available after payment</small>`)
+                    : `<small class="text-muted d-block" style="font-size: 11px;">🔒 Contact available after payment</small>`)
               }
             </div>
           </div>
         </td>
         <td>
-          <span class="badge bg-light text-primary border fw-bold" style="font-size: 11.5px;">#PT-${escapeHtml(a.patient_id)}</span>
+          <span class="badge bg-primary-subtle text-primary border border-primary-subtle fw-semibold" style="font-size: 11.5px;">${escapeHtml(specialization)}</span>
         </td>
         <td>
-          <div class="fw-bold text-dark">${escapeHtml(formattedDate)}</div>
-          <small class="text-muted" style="font-size: 11px;">#APT-${escapeHtml(a.appointment_id)}</small>
+          <div class="fw-semibold text-dark">${escapeHtml(formattedDate)}</div>
         </td>
         <td>
-          <div class="fw-bold text-primary">🕒 ${escapeHtml(formattedTime)}</div>
+          <div class="fw-bold text-primary">${escapeHtml(formattedTime)}</div>
         </td>
         <td>
-          <span class="apt-type-badge ${escapeHtml(typeBadgeClass)}">
-            ${escapeHtml(a.apptType || 'Consultation')}
-          </span>
-          <div class="small text-muted text-truncate mt-1" style="max-width: 140px;" title="${escapeHtml(a.reason || a.notes || '')}">
-            ${escapeHtml(a.reason || a.notes || 'Rehabilitation consultation')}
-          </div>
+          <div class="fw-bold text-dark">${escapeHtml(feeFormatted)}</div>
+        </td>
+        <td>
+          <span class="badge border fw-bold ${payBadgeClass}" style="font-size: 11.5px;">${escapeHtml(payStatus)}</span>
         </td>
         <td>
           <span class="apt-status-badge ${escapeHtml(statusBadgeClass)}">
-            ● ${escapeHtml(a.normalizedStatus || 'Confirmed')}
+            ● ${escapeHtml(a.normalizedStatus || 'Pending')}
           </span>
         </td>
         <td style="text-align: right;">
           <div class="apt-action-btn-group d-flex align-items-center justify-content-end gap-1 flex-wrap">
-            <!-- 1. View Details (Always accessible) -->
             <button type="button" class="apt-btn-view-details" onclick="openDoctorPatientModal('${a.patient_id}', ${JSON.stringify(a).replace(/"/g, '&quot;')})" title="View Details">
-              👁️ Details
+              👁️ View Details
             </button>
 
             ${isDoctorOrStaff ? `
-              <!-- Doctor Portal Actions: Accept, Reject, Reschedule, Complete -->
               ${isPaidPending ? `
-                <button type="button" class="apt-btn-accept" onclick="acceptAppointmentAction(${a.appointment_id})" title="Accept and Confirm">
-                  ✓ Accept
-                </button>
-                <button type="button" class="apt-btn-reject" onclick="rejectAppointmentAction(${a.appointment_id})" title="Reject Request">
-                  ✕ Reject
-                </button>
+                <button type="button" class="apt-btn-accept" onclick="acceptAppointmentAction(${a.appointment_id})" title="Accept and Confirm">✓ Accept</button>
+                <button type="button" class="apt-btn-reject" onclick="rejectAppointmentAction(${a.appointment_id})" title="Reject Request">✕ Reject</button>
               ` : ''}
-
               ${isConfirmed ? `
-                <button type="button" class="apt-btn-reschedule" onclick="openRescheduleModal(${a.appointment_id})" title="Reschedule">
-                  🗓️ Reschedule
-                </button>
-                <button type="button" class="apt-btn-complete" onclick="completeAppointmentAction(${a.appointment_id})" title="Mark Appointment as Completed">
-                  ✅ Complete
-                </button>
+                <button type="button" class="apt-btn-reschedule" onclick="openRescheduleModal(${a.appointment_id})" title="Reschedule">🗓️ Reschedule</button>
+                <button type="button" class="apt-btn-complete" onclick="completeAppointmentAction(${a.appointment_id})" title="Complete">✅ Complete</button>
               ` : ''}
-
-              ${isCompleted ? `
-                <span class="badge bg-success-subtle text-success border border-success fw-bold px-2 py-1" style="font-size: 11px;">✓ Completed</span>
-              ` : ''}
-
-              ${isPaymentPending ? `
-                <button type="button" class="apt-btn-cancel-appt" onclick="cancelAppointment(${a.appointment_id})" title="Cancel">Cancel</button>
-              ` : ''}
-
             ` : `
-              <!-- Patient Portal Actions -->
-              ${isPaymentPending ? `
-                <a href="./appointment-checkout.html?appointment_id=${a.appointment_id}&fee=${a.consultation_fee || 10900}&doctor_name=${encodeURIComponent(a.doctor_name || '')}&date=${encodeURIComponent(a.appointment_date || '')}&time=${encodeURIComponent(a.appointment_time || '')}&type=${encodeURIComponent(a.appointment_type || 'Consultation')}" class="btn btn-sm btn-success fw-bold py-1 px-2" style="font-size: 11.5px;">
-                  💳 Complete Payment
+              ${canPayNow ? `
+                <a href="./appointment-checkout.html?appointment_id=${a.appointment_id}&order_id=${encodeURIComponent(a.razorpay_order_id || '')}&fee=${encodeURIComponent(feeVal || 1500)}&doctor_id=${encodeURIComponent(a.doctor_id || '')}&doctor_name=${encodeURIComponent(a.doctor_name || '')}&date=${encodeURIComponent(a.appointment_date || '')}&time=${encodeURIComponent(a.appointment_time || '')}&type=${encodeURIComponent(a.appointment_type || 'Consultation')}" class="btn btn-sm btn-success fw-bold py-1 px-2" style="font-size: 11.5px;">
+                  💳 Pay Now
                 </a>
-                <button type="button" class="apt-btn-cancel-appt" onclick="cancelAppointment(${a.appointment_id})" title="Cancel">Cancel</button>
               ` : ''}
-
-              ${isConfirmed ? `
+              ${canReschedule ? `
                 <button type="button" class="apt-btn-reschedule" onclick="openRescheduleModal(${a.appointment_id})" title="Reschedule">
                   🗓️ Reschedule
                 </button>
-                <button type="button" class="apt-btn-cancel-appt" onclick="cancelAppointment(${a.appointment_id})" title="Cancel">Cancel</button>
-              ` : ''}
-
-              ${isCompleted ? `
-                <span class="badge bg-success-subtle text-success border border-success fw-bold px-2 py-1" style="font-size: 11px;">✓ Completed</span>
               ` : ''}
             `}
           </div>

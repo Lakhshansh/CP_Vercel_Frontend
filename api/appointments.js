@@ -872,7 +872,26 @@ module.exports = async function handler(req, res) {
         };
       });
 
-      return res.status(200).json({ success: true, appointment: sanitized[0] || null, appointments: sanitized });
+      const stats = { total: sanitized.length, confirmed: 0, pending: 0, completed: 0, cancelled: 0 };
+      for (const a of sanitized) {
+        const s = (a.status || "").toLowerCase();
+        if (s.includes("cancel") || s.includes("reject") || s.includes("refund")) {
+          stats.cancelled += 1;
+        } else if (s.includes("complet")) {
+          stats.completed += 1;
+        } else if (s.includes("confirm") || s.includes("approv") || s.includes("schedul")) {
+          stats.confirmed += 1;
+        } else {
+          stats.pending += 1;
+        }
+      }
+
+      return res.status(200).json({
+        success: true,
+        appointment: sanitized[0] || null,
+        appointments: sanitized,
+        statistics: stats
+      });
     } catch (err) {
       if (conn) try { await conn.end(); } catch (_) {}
       return res.status(500).json({ success: false, message: err.message });

@@ -77,17 +77,225 @@ async function getDbConnection() {
 }
 
 // ---------------------------------------------------------------------------
+// SESSION COOKIE HELPERS (HMAC-SHA256 Signed HttpOnly Cookie)
+// ---------------------------------------------------------------------------
+function getSessionSecret() {
+  return process.env.SESSION_SECRET || process.env.RAZORPAY_KEY_SECRET || "mt_session_hmac_key_2026";
+}
+
+function parseCookies(req) {
+  const header = (req && req.headers && req.headers.cookie) || "";
+  const out = {};
+  header.split(";").forEach((part) => {
+    const idx = part.indexOf("=");
+    if (idx > 0) {
+      const k = part.slice(0, idx).trim();
+      const v = part.slice(idx + 1).trim();
+      if (k) out[k] = decodeURIComponent(v);
+    }
+  });
+  return out;
+}
+
+function signSessionToken(payload) {
+  const data = {
+    ...payload,
+    exp: Date.now() + 7 * 24 * 60 * 60 * 1000
+  };
+  const encoded = Buffer.from(JSON.stringify(data)).toString("base64url");
+  const sig = crypto.createHmac("sha256", getSessionSecret()).update(encoded).digest("base64url");
+  return `${encoded}.${sig}`;
+}
+
+function verifySessionToken(token) {
+  if (!token || typeof token !== "string" || !token.includes(".")) return null;
+  const [encoded, sig] = token.split(".");
+  if (!encoded || !sig) return null;
+  const expected = crypto.createHmac("sha256", getSessionSecret()).update(encoded).digest("base64url");
+  if (sig.length !== expected.length) return null;
+  if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8"));
+    if (!parsed || !parsed.user_id || (parsed.exp && Date.now() > parsed.exp)) return null;
+    return parsed;
+  } catch (_) {
+    return null;
+  }
+}
+
+function buildSessionCookieHeader(payload, req) {
+  const token = signSessionToken(payload);
+  const proto = (req && req.headers && req.headers["x-forwarded-proto"]) || "";
+  const secureFlag = proto.includes("https") ? "; Secure" : "";
+  return `mt_session=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800${secureFlag}`;
+}
+
+// ---------------------------------------------------------------------------
 // 1. LOGOUT HANDLER
 // ---------------------------------------------------------------------------
 function handleLogout(req, res) {
   res.setHeader("Set-Cookie", [
+    "mt_session=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax",
     "session=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax",
-    "currentUser=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/"
+    "currentUser=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT"
   ]);
   return res.status(200).json({
     success: true,
     message: "Logged out successfully."
   });
+}
+
+// ---------------------------------------------------------------------------
+// 1b. SESSION VERIFICATION HANDLER (/api/auth/session)
+// ---------------------------------------------------------------------------
+async function handleSessionCheck(req, res) {
+  const cookies = parseCookies(req);
+  const cookiePayload = verifySessionToken(cookies.mt_session);
+
+  const headerUserId = req.headers["x-user-id"] || (req.query && req.query.user_id) || "";
+  const headerUsername = req.headers["x-username"] || (req.query && req.query.username) || "";
+  const targetUserId = cookiePayload ? cookiePayload.user_id : headerUserId;
+
+  if (!targetUserId && !headerUsername) {
+    return res.status(200).json({
+      success: true,
+      authenticated: false,
+      guest: true,
+      user: null
+    });
+  }
+
+  const db = await getDbConnection();
+  if (!db) {
+    if (cookiePayload) {
+      return res.status(200).json({
+        success: true,
+        authenticated: true,
+        source: "cookie",
+        user: {
+          user_id: cookiePayload.user_id,
+          username: cookiePayload.username,
+          name: cookiePayload.name || cookiePayload.username,
+          role: cookiePayload.role || "Patient"
+        }
+      });
+    }
+    return res.status(200).json({
+      success: true,
+      authenticated: false,
+      guest: true,
+      user: null
+    });
+  }
+
+  try {
+    let rows = [];
+    if (targetUserId) {
+      const [r] = await db.execute(
+        "SELECT user_id, username, email, role, profile_photo FROM users WHERE user_id = ? LIMIT 1",
+        [targetUserId]
+      );
+      rows = r || [];
+    } else if (headerUsername) {
+      const [r] = await db.execute(
+        "SELECT user_id, username, email, role, profile_photo FROM users WHERE LOWER(username) = LOWER(?) LIMIT 1",
+        [String(headerUsername).trim()]
+      );
+      rows = r || [];
+    }
+
+    if (!rows.length) {
+      await db.end();
+      return res.status(200).json({
+        success: true,
+        authenticated: false,
+        guest: true,
+        user: null
+      });
+    }
+
+    const u = rows[0];
+    // If no cookie was present yet, require username match if provided
+    if (!cookiePayload && headerUsername && String(u.username || "").toLowerCase() !== String(headerUsername).trim().toLowerCase()) {
+      await db.end();
+      return res.status(200).json({
+        success: true,
+        authenticated: false,
+        guest: true,
+        user: null
+      });
+    }
+
+    let patientId = null;
+    let doctorId = null;
+    let displayName = u.username || "Patient";
+    const roleLower = (u.role || "patient").toLowerCase();
+
+    if (roleLower === "doctor" || roleLower === "practitioner") {
+      try {
+        const [dRows] = await db.execute(
+          "SELECT doctor_id, name, specialization FROM doctors WHERE user_id = ? LIMIT 1",
+          [u.user_id]
+        );
+        if (dRows && dRows.length > 0) {
+          doctorId = dRows[0].doctor_id;
+          displayName = dRows[0].name || displayName;
+        }
+      } catch (_) {}
+    } else if (roleLower === "patient" || roleLower === "") {
+      try {
+        const [pRows] = await db.execute(
+          "SELECT patient_id, name FROM patients WHERE user_id = ? LIMIT 1",
+          [u.user_id]
+        );
+        if (pRows && pRows.length > 0) {
+          patientId = pRows[0].patient_id;
+          displayName = pRows[0].name || displayName;
+        }
+      } catch (_) {}
+    }
+
+    await db.end();
+
+    const normalizedRole =
+      roleLower === "admin" || roleLower === "superadmin"
+        ? "Admin"
+        : roleLower === "doctor" || roleLower === "practitioner"
+        ? "Doctor"
+        : roleLower === "therapist" || roleLower === "physiotherapist"
+        ? "Therapist"
+        : "Patient";
+
+    const verifiedUser = {
+      user_id: u.user_id,
+      patient_id: patientId,
+      doctor_id: doctorId,
+      username: u.username,
+      email: u.email,
+      name: displayName,
+      role: normalizedRole,
+      profile_photo: u.profile_photo || null
+    };
+
+    if (!cookiePayload) {
+      res.setHeader("Set-Cookie", buildSessionCookieHeader(verifiedUser, req));
+    }
+
+    return res.status(200).json({
+      success: true,
+      authenticated: true,
+      source: cookiePayload ? "cookie_db" : "db_upgraded",
+      user: verifiedUser
+    });
+  } catch (err) {
+    if (db) try { await db.end(); } catch (_) {}
+    return res.status(200).json({
+      success: true,
+      authenticated: !!cookiePayload,
+      guest: !cookiePayload,
+      user: cookiePayload || null
+    });
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -319,6 +527,11 @@ module.exports = async function handler(req, res) {
   }
   if (action === "reset-password" || reqUrl.includes("reset-password")) {
     return handleResetPassword(req, res);
+  }
+
+  // Route to Session Check
+  if (action === "session" || reqUrl.includes("/auth/session")) {
+    return handleSessionCheck(req, res);
   }
 
   // Route to Logout
@@ -583,20 +796,23 @@ module.exports = async function handler(req, res) {
       redirectUrl = "patient-home.html";
     }
 
+    const sessionUserPayload = {
+      user_id: user.user_id,
+      username: user.username,
+      email: user.email,
+      name: displayName,
+      role: normalizedRole,
+      doctor_name: user.doctor_name || null,
+      doctor_specialization: user.doctor_specialization || user.specialization || null,
+      profile_photo: user.profile_photo || null
+    };
+    res.setHeader("Set-Cookie", buildSessionCookieHeader(sessionUserPayload, req));
+
     return res.status(200).json({
       success: true,
       message: "Login successful.",
       redirect_url: redirectUrl,
-      user: {
-        user_id: user.user_id,
-        username: user.username,
-        email: user.email,
-        name: displayName,
-        role: normalizedRole,
-        doctor_name: user.doctor_name || null,
-        doctor_specialization: user.doctor_specialization || user.specialization || null,
-        profile_photo: user.profile_photo || null
-      },
+      user: sessionUserPayload,
       token: "mt_auth_token_" + Buffer.from(Date.now().toString()).toString("base64")
     });
 

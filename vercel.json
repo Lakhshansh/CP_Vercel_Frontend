@@ -10,6 +10,10 @@
       "destination": "/api/doctor-otp?action=verify"
     },
     {
+      "source": "/api/auth/session",
+      "destination": "/api/login?action=session"
+    },
+    {
       "source": "/api/doctors/public",
       "destination": "/api/appointments?action=public-doctors"
     },
