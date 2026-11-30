@@ -189,10 +189,13 @@
     .doctor-signup-wrapper {
       flex: 1;
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       justify-content: center;
-      padding: 44px 20px;
+      padding: 36px 24px 96px;
       position: relative;
+      width: 100%;
+      max-width: 100%;
+      overflow-x: hidden;
       background: radial-gradient(circle at 10% 15%, rgba(13, 110, 253, 0.05) 0%, transparent 45%),
                   radial-gradient(circle at 90% 85%, rgba(2, 132, 199, 0.06) 0%, transparent 45%),
                   #f7fbfe;
@@ -223,12 +226,12 @@
 
     .doctor-signup-container {
       width: 100%;
-      max-width: 1220px;
+      max-width: 1320px;
       margin: 0 auto;
       display: grid;
-      grid-template-columns: 1fr 1.12fr;
-      gap: 48px;
-      align-items: center;
+      grid-template-columns: minmax(0, 42%) minmax(0, 58%);
+      gap: 36px;
+      align-items: start;
       position: relative;
       z-index: 10;
     }
@@ -239,6 +242,9 @@
     .doctor-hero-col {
       display: flex;
       flex-direction: column;
+      min-width: 0;
+      position: sticky;
+      top: 96px;
     }
 
     .doc-badge-pill {
@@ -409,17 +415,19 @@
       display: flex;
       justify-content: center;
       width: 100%;
+      min-width: 0;
     }
 
     .doctor-signup-card {
       width: 100%;
+      min-width: 0;
       background: var(--doc-card-bg);
       border-radius: var(--doc-radius-lg);
       box-shadow: 0 20px 60px rgba(16, 52, 99, 0.09), 0 4px 16px rgba(13, 110, 253, 0.04);
       border: 1px solid #e2e8f0;
-      padding: 34px 34px 28px;
+      padding: 32px 32px 28px;
       position: relative;
-      overflow: hidden;
+      overflow-x: hidden;
     }
 
     /* Top Healthcare Gradient Stripe */
@@ -487,7 +495,7 @@
 
     .doc-form-grid {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 14px 18px;
       margin-bottom: 14px;
     }
@@ -495,10 +503,61 @@
     .doc-form-group {
       display: flex;
       flex-direction: column;
+      min-width: 0;
     }
 
     .doc-form-group.col-span-2 {
       grid-column: span 2;
+    }
+
+    .doc-section-heading {
+      grid-column: span 2;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 0 6px;
+      margin-top: 4px;
+      border-bottom: 1.5px solid #e2e8f0;
+    }
+
+    .doc-section-heading:first-child {
+      margin-top: 0;
+      padding-top: 2px;
+    }
+
+    .doc-section-heading-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14.5px;
+      font-weight: 800;
+      color: var(--doc-navy);
+      letter-spacing: -0.15px;
+    }
+
+    .doc-section-heading-step {
+      font-size: 11px;
+      font-weight: 700;
+      color: #0284c7;
+      background: #e0f2fe;
+      padding: 3px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .doc-identity-note {
+      grid-column: span 2;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      background: #f0f7ff;
+      border: 1px solid #bae6fd;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 12.5px;
+      color: #0c4a6e;
+      line-height: 1.45;
     }
 
     .doc-form-label {
@@ -858,12 +917,23 @@
     /* --------------------------------------------------------------------------
        RESPONSIVE ADJUSTMENTS
        -------------------------------------------------------------------------- */
-    @media (max-width: 1040px) {
+    @media (max-width: 1120px) and (min-width: 992px) {
       .doctor-signup-container {
-        grid-template-columns: 1fr;
-        gap: 36px;
+        grid-template-columns: minmax(0, 38%) minmax(0, 62%);
+        gap: 24px;
+      }
+      .doctor-signup-card {
+        padding: 26px 24px 24px;
+      }
+    }
+
+    @media (max-width: 991px) {
+      .doctor-signup-container {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 28px;
       }
       .doctor-hero-col {
+        position: static;
         align-items: center;
         text-align: center;
       }
@@ -875,7 +945,8 @@
         text-align: left;
       }
       .doctor-features-grid {
-        max-width: 480px;
+        max-width: 520px;
+        width: 100%;
       }
     }
 
@@ -992,8 +1063,9 @@
 
     .doc-docs-grid {
       display: grid;
-      grid-template-columns: repeat(2, 1fr);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 16px;
+      align-items: stretch;
     }
 
     .doc-upload-card {
@@ -1003,7 +1075,10 @@
       padding: 16px;
       display: flex;
       flex-direction: column;
+      justify-content: space-between;
       gap: 10px;
+      min-width: 0;
+      height: 100%;
       transition: all 0.2s ease;
     }
 
@@ -1093,6 +1168,13 @@
       cursor: pointer;
       transition: all 0.2s ease;
       position: relative;
+      margin-top: auto;
+      min-height: 124px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-width: 0;
     }
 
     .doc-upload-dropzone:hover,
@@ -1260,11 +1342,30 @@
     }
 
     @media (max-width: 768px) {
+      .doctor-signup-wrapper {
+        padding: 20px 14px 96px;
+      }
+      .doc-form-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+      }
+      .doc-form-group.col-span-2,
+      .doc-section-heading,
+      .doc-identity-note {
+        grid-column: span 1;
+      }
       .doc-docs-grid {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
       }
       .doc-docs-section {
         padding: 16px;
+      }
+      .floating-whatsapp-btn {
+        bottom: 16px !important;
+        right: 14px !important;
+      }
+      .floating-whatsapp-btn img {
+        height: 42px !important;
       }
     }
   
@@ -1570,8 +1671,14 @@
 
             <div class="doc-form-grid">
 
+              <!-- Section 1: Personal Information -->
+              <div class="doc-section-heading">
+                <span class="doc-section-heading-title">👤 Personal Information</span>
+                <span class="doc-section-heading-step">Step 1 of 7</span>
+              </div>
+
               <!-- 1. Full Name -->
-              <div class="doc-form-group">
+              <div class="doc-form-group col-span-2">
                 <label class="doc-form-label" for="doctorFullName">
                   <span>Full Name</span>
                   <span class="req-star">*</span>
@@ -1585,57 +1692,10 @@
                 </div>
               </div>
 
-              <!-- 2. Medical Registration Number -->
-              <div class="doc-form-group">
-                <label class="doc-form-label" for="doctorRegNumber">
-                  <span>Medical Registration Number</span>
-                  <span class="doc-opt-badge" style="font-size: 11.5px; color: #64748b; font-weight: 500; margin-left: 4px;">(Optional)</span>
-                </label>
-                <div class="doc-input-wrap">
-                  <svg class="doc-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <rect x="2" y="4" width="20" height="16" rx="2"></rect>
-                    <path d="M7 15h0M2 9.5h20"></path>
-                  </svg>
-                  <input class="doc-input" type="text" id="doctorRegNumber" name="medical_reg_no" placeholder="MED-123456-X (Optional)">
-                </div>
-              </div>
-
-              <!-- 3. Specialization dropdown -->
-              <div class="doc-form-group">
-                <label class="doc-form-label" for="doctorSpecialization">
-                  <span>Specialization</span>
-                  <span class="req-star">*</span>
-                </label>
-                <div class="doc-input-wrap">
-                  <svg class="doc-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3"></path>
-                    <path d="M8 15v1a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6v-4"></path>
-                    <circle cx="20" cy="10" r="2"></circle>
-                  </svg>
-                  <select class="doc-select" id="doctorSpecialization" name="specialization" required>
-                    <option value="" disabled selected>Select Specialization</option>
-                    <option value="Neurology">Neurology</option>
-                    <option value="Physiotherapy">Physiotherapy</option>
-                    <option value="Pediatrics">Pediatrics</option>
-                    <option value="Occupational Therapy">Occupational Therapy</option>
-                    <option value="Other">Other</option>
-                  </select>
-                </div>
-              </div>
-
-                            <!-- 4. Years of Experience -->
-              <div class="doc-form-group">
-                <label class="doc-form-label" for="doctorExperience">
-                  <span>Years of Experience</span>
-                  <span class="req-star">*</span>
-                </label>
-                <div class="doc-input-wrap">
-                  <svg class="doc-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <circle cx="12" cy="8" r="6"></circle>
-                    <path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"></path>
-                  </svg>
-                  <input class="doc-input" type="number" id="doctorExperience" name="experience_years" placeholder="Enter years of experience" min="0" step="any" required>
-                </div>
+              <!-- Section 2: Contact Information -->
+              <div class="doc-section-heading">
+                <span class="doc-section-heading-title">📞 Contact Information</span>
+                <span class="doc-section-heading-step">Step 2 of 7</span>
               </div>
 
               <!-- 5. Email Address -->
@@ -1667,8 +1727,84 @@
                 </div>
               </div>
 
-              <!-- 7. Hospital or Clinic Name -->
+              <!-- Section 3: Professional Details -->
+              <div class="doc-section-heading">
+                <span class="doc-section-heading-title">🩺 Professional Details</span>
+                <span class="doc-section-heading-step">Step 3 of 7</span>
+              </div>
+
+              <!-- 3. Specialization dropdown -->
               <div class="doc-form-group">
+                <label class="doc-form-label" for="doctorSpecialization">
+                  <span>Specialization</span>
+                  <span class="req-star">*</span>
+                </label>
+                <div class="doc-input-wrap">
+                  <svg class="doc-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3"></path>
+                    <path d="M8 15v1a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6v-4"></path>
+                    <circle cx="20" cy="10" r="2"></circle>
+                  </svg>
+                  <select class="doc-select" id="doctorSpecialization" name="specialization" required>
+                    <option value="" disabled selected>Select Specialization</option>
+                    <option value="Neurology">Neurology</option>
+                    <option value="Physiotherapy">Physiotherapy</option>
+                    <option value="Pediatrics">Pediatrics</option>
+                    <option value="Occupational Therapy">Occupational Therapy</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- 4. Years of Experience -->
+              <div class="doc-form-group">
+                <label class="doc-form-label" for="doctorExperience">
+                  <span>Years of Experience</span>
+                  <span class="req-star">*</span>
+                </label>
+                <div class="doc-input-wrap">
+                  <svg class="doc-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="8" r="6"></circle>
+                    <path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"></path>
+                  </svg>
+                  <input class="doc-input" type="number" id="doctorExperience" name="experience_years" placeholder="Enter years of experience" min="0" step="any" required>
+                </div>
+              </div>
+
+              <!-- Section 4: Qualification Details & Identity Verification -->
+              <div class="doc-section-heading">
+                <span class="doc-section-heading-title">🎓 Qualification Details &amp; Identity Verification</span>
+                <span class="doc-section-heading-step">Step 4 of 7</span>
+              </div>
+
+              <!-- 2. Medical Registration Number -->
+              <div class="doc-form-group col-span-2">
+                <label class="doc-form-label" for="doctorRegNumber">
+                  <span>Medical Registration Number</span>
+                  <span class="doc-opt-badge" style="font-size: 11.5px; color: #64748b; font-weight: 500; margin-left: 4px;">(Optional)</span>
+                </label>
+                <div class="doc-input-wrap">
+                  <svg class="doc-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+                    <path d="M7 15h0M2 9.5h20"></path>
+                  </svg>
+                  <input class="doc-input" type="text" id="doctorRegNumber" name="medical_reg_no" placeholder="MED-123456-X (Optional)">
+                </div>
+              </div>
+
+              <div class="doc-identity-note">
+                <span>🪪</span>
+                <span><strong>Identity Verification:</strong> Upload your Medical Registration Certificate, Qualification Degree, and Government Identity Proof (Aadhaar / PAN / Passport) in the Document Upload section below for clinical verification.</span>
+              </div>
+
+              <!-- Section 5: Hospital / Clinic Information -->
+              <div class="doc-section-heading">
+                <span class="doc-section-heading-title">🏥 Hospital / Clinic Information</span>
+                <span class="doc-section-heading-step">Step 5 of 7</span>
+              </div>
+
+              <!-- 7. Hospital or Clinic Name -->
+              <div class="doc-form-group col-span-2">
                 <label class="doc-form-label" for="doctorHospital">
                   <span>Hospital or Clinic Name</span>
                   <span class="req-star">*</span>
@@ -1704,8 +1840,9 @@
                    ========================================================= -->
               <div class="doc-form-group col-span-2 doc-docs-section" id="doctorDocsSection">
                 <div class="doc-docs-header">
-                  <div class="doc-docs-title">
-                    <span>📄</span> Upload Doctor Documents
+                  <div class="doc-docs-title" style="justify-content: space-between; width: 100%;">
+                    <span style="display:inline-flex;align-items:center;gap:8px;"><span>📄</span> Document Upload</span>
+                    <span class="doc-section-heading-step">Step 6 of 7</span>
                   </div>
                   <p class="doc-docs-subtitle">
                     Please provide your medical credentials and identification for clinical practitioner verification. Allowed formats: PDF, JPG, PNG, WEBP (Max 5 MB per document).
@@ -1923,6 +2060,12 @@
                     <div class="doc-upload-error" id="error_clinic_cert" style="display:none;"></div>
                   </div>
                 </div>
+              </div>
+
+              <!-- Section 7: Account Security -->
+              <div class="doc-section-heading">
+                <span class="doc-section-heading-title">🔒 Account Security</span>
+                <span class="doc-section-heading-step">Step 7 of 7</span>
               </div>
 
               <!-- 8. Create Password -->
