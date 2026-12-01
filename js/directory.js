@@ -24,424 +24,7 @@ function formatConsultationFee(fee) {
  * and 4-page pagination.
  */
 
-// Initial verified clinical directory data spanning pages 1-4
-const DIRECTORY_DOCTORS = [
-  // Page 1
-  {
-    id: 1,
-    name: "Dr. Sarah Mitchell",
-    degrees: "MD, DM (Neurology), FAAN",
-    specialization: "Neurology",
-    rating: 4.9,
-    reviewsCount: 142,
-    hospital: "City Neuro Care Hospital",
-    location: "New York, NY",
-    experienceYears: 15,
-    availability: "Available Today",
-    isAvailableToday: true,
-    photo: "./images/doctor-avatar.jpg",
-    bio: "Dr. Sarah Mitchell is a senior neuro-rehabilitation specialist with over 15 years of experience treating pediatric and adult cerebral palsy, spasticity management, and neuromuscular mobility rehabilitation.",
-    consultationFee: "₹11,400",
-    timing: "Mon - Fri, 9:00 AM - 4:00 PM"
-  },
-  {
-    id: 2,
-    name: "Dr. Robert Chen",
-    degrees: "MPT, PhD (Pediatric Physical Therapy)",
-    specialization: "Physiotherapy",
-    rating: 4.8,
-    reviewsCount: 118,
-    hospital: "Advanced Mobility Spine Center",
-    location: "Boston, MA",
-    experienceYears: 12,
-    availability: "Available Tomorrow",
-    isAvailableToday: false,
-    photo: "",
-    bio: "Dr. Robert Chen specializes in neuromuscular gait training, posture correction, and biomechanical physical therapy for children and adolescents with movement disorders.",
-    consultationFee: "₹9,000",
-    timing: "Tue - Sat, 8:30 AM - 5:00 PM"
-  },
-  {
-    id: 3,
-    name: "Dr. Emily Rodriguez",
-    degrees: "MD (Pediatrics), FAAP",
-    specialization: "Pediatrics",
-    rating: 5.0,
-    reviewsCount: 164,
-    hospital: "Children's Hope Rehabilitation Hospital",
-    location: "Chicago, IL",
-    experienceYears: 16,
-    availability: "Available Today",
-    isAvailableToday: true,
-    photo: "",
-    bio: "Dr. Emily Rodriguez is a dedicated developmental pediatrician focused on early motor milestone screening, comprehensive CP developmental intervention, and family-centered pediatric care.",
-    consultationFee: "₹12,300",
-    timing: "Mon - Thu, 9:00 AM - 3:30 PM"
-  },
-  {
-    id: 4,
-    name: "Dr. Marcus Vance",
-    degrees: "OTD, OTR/L",
-    specialization: "Occupational Therapy",
-    rating: 4.7,
-    reviewsCount: 96,
-    hospital: "St. Jude Integrated Therapy Institute",
-    location: "Philadelphia, PA",
-    experienceYears: 10,
-    availability: "Available Today",
-    isAvailableToday: true,
-    photo: "",
-    bio: "Dr. Marcus Vance helps pediatric patients achieve daily independence through fine motor skill coaching, adaptive sensory integration, and customized assistive equipment guidance.",
-    consultationFee: "₹8,500",
-    timing: "Mon - Fri, 10:00 AM - 6:00 PM"
-  },
-  {
-    id: 5,
-    name: "Dr. Elena Rostova",
-    degrees: "MS, CCC-SLP, PhD",
-    specialization: "Speech Therapy",
-    rating: 4.9,
-    reviewsCount: 88,
-    hospital: "Metropolitan Speech & Motor Center",
-    location: "San Francisco, CA",
-    experienceYears: 11,
-    availability: "Available Tomorrow",
-    isAvailableToday: false,
-    photo: "",
-    bio: "Dr. Elena Rostova leads clinical speech and language pathology programs focusing on dysarthria, oral-motor rehabilitation, swallowing therapy, and AAC device integration.",
-    consultationFee: "₹9,500",
-    timing: "Wed - Sun, 9:00 AM - 4:00 PM"
-  },
-  {
-    id: 6,
-    name: "Dr. David Kumar",
-    degrees: "MS (Orthopedics), DNB",
-    specialization: "Orthopedic Rehabilitation",
-    rating: 4.8,
-    reviewsCount: 132,
-    hospital: "Universal Ortho-Care Medical Hospital",
-    location: "Houston, TX",
-    experienceYears: 18,
-    availability: "Available Today",
-    isAvailableToday: true,
-    photo: "",
-    bio: "Dr. David Kumar specializes in surgical and conservative management of musculoskeletal deformities, joint contracture rehabilitation, and functional mobility restoration in cerebral palsy.",
-    consultationFee: "₹13,300",
-    timing: "Mon - Fri, 8:00 AM - 2:00 PM"
-  },
-
-  // Page 2
-  {
-    id: 7,
-    name: "Dr. Rachel Adams",
-    degrees: "MD, MPH (Pediatric Neurology)",
-    specialization: "Neurology",
-    rating: 4.9,
-    reviewsCount: 104,
-    hospital: "City Neuro Care Hospital",
-    location: "New York, NY",
-    experienceYears: 13,
-    availability: "Available Today",
-    isAvailableToday: true,
-    photo: "",
-    bio: "Dr. Rachel Adams provides cutting-edge neuroplasticity-focused therapy regimens and medical evaluation for pediatric neurological conditions.",
-    consultationFee: "₹11,900",
-    timing: "Mon - Fri, 9:00 AM - 5:00 PM"
-  },
-  {
-    id: 8,
-    name: "Dr. Anthony Brooks",
-    degrees: "DPT, Board-Certified Clinical Specialist",
-    specialization: "Physiotherapy",
-    rating: 4.8,
-    reviewsCount: 92,
-    hospital: "Apex Physical Therapy Clinic",
-    location: "Seattle, WA",
-    experienceYears: 9,
-    availability: "Available Tomorrow",
-    isAvailableToday: false,
-    photo: "",
-    bio: "Dr. Anthony Brooks designs high-intensity functional mobility and robotic-assisted gait therapies that empower patients to take independent steps.",
-    consultationFee: "₹8,100",
-    timing: "Mon - Thu, 8:00 AM - 4:30 PM"
-  },
-  {
-    id: 9,
-    name: "Dr. Clara Higgins",
-    degrees: "MD (Developmental Pediatrics)",
-    specialization: "Pediatrics",
-    rating: 5.0,
-    reviewsCount: 110,
-    hospital: "Lakeside Children's Medical Center",
-    location: "Chicago, IL",
-    experienceYears: 14,
-    availability: "Available Today",
-    isAvailableToday: true,
-    photo: "",
-    bio: "Dr. Clara Higgins is a passionate advocate for multi-disciplinary developmental care and personalized pediatric growth tracking.",
-    consultationFee: "₹10,900",
-    timing: "Tue - Sat, 9:30 AM - 4:00 PM"
-  },
-  {
-    id: 10,
-    name: "Dr. Jonathan Myers",
-    degrees: "MS, OTR/L",
-    specialization: "Occupational Therapy",
-    rating: 4.7,
-    reviewsCount: 79,
-    hospital: "Keystone Rehabilitation Hospital",
-    location: "Philadelphia, PA",
-    experienceYears: 8,
-    availability: "Available Today",
-    isAvailableToday: true,
-    photo: "",
-    bio: "Dr. Jonathan Myers specializes in upper-extremity constraint-induced movement therapy (CIMT) and sensory stimulation therapy.",
-    consultationFee: "₹8,500",
-    timing: "Mon - Fri, 10:00 AM - 5:00 PM"
-  },
-  {
-    id: 11,
-    name: "Dr. Priya Patel",
-    degrees: "SLP.D, CCC-SLP",
-    specialization: "Speech Therapy",
-    rating: 4.9,
-    reviewsCount: 85,
-    hospital: "Bay Area Communication Clinic",
-    location: "San Francisco, CA",
-    experienceYears: 11,
-    availability: "Available Today",
-    isAvailableToday: true,
-    photo: "",
-    bio: "Dr. Priya Patel focuses on augmentative communication systems, speech clarity improvement, and pediatric feeding therapies.",
-    consultationFee: "₹9,900",
-    timing: "Mon - Thu, 9:00 AM - 3:00 PM"
-  },
-  {
-    id: 12,
-    name: "Dr. William Scott",
-    degrees: "MD, Orthopedic Surgeon",
-    specialization: "Orthopedic Rehabilitation",
-    rating: 4.8,
-    reviewsCount: 121,
-    hospital: "Lone Star Orthopedic Institute",
-    location: "Dallas, TX",
-    experienceYears: 19,
-    availability: "Available Tomorrow",
-    isAvailableToday: false,
-    photo: "",
-    bio: "Dr. William Scott provides posture alignment surgery consultations, tendon lengthening assessments, and comprehensive post-op physical rehabilitation.",
-    consultationFee: "₹14,200",
-    timing: "Tue - Fri, 8:30 AM - 2:00 PM"
-  },
-
-  // Page 3
-  {
-    id: 13,
-    name: "Dr. Angela Foster",
-    degrees: "MD, FAAPMR",
-    specialization: "Neurology",
-    rating: 4.8,
-    reviewsCount: 74,
-    hospital: "Beacon Neurological Center",
-    location: "Denver, CO",
-    experienceYears: 11,
-    availability: "Available Today",
-    isAvailableToday: true,
-    photo: "",
-    bio: "Dr. Angela Foster is a physical medicine and rehabilitation (PM&R) specialist offering spasticity control and clinical neuro-muscular evaluation.",
-    consultationFee: "₹10,500",
-    timing: "Mon - Fri, 9:00 AM - 4:00 PM"
-  },
-  {
-    id: 14,
-    name: "Dr. Brian Gallagher",
-    degrees: "DPT, PCS",
-    specialization: "Physiotherapy",
-    rating: 4.9,
-    reviewsCount: 99,
-    hospital: "Rocky Mountain Therapy Pavilion",
-    location: "Denver, CO",
-    experienceYears: 14,
-    availability: "Available Today",
-    isAvailableToday: true,
-    photo: "",
-    bio: "Dr. Brian Gallagher provides dynamic aquatic therapy, treadmill body-weight support gait training, and personalized strength recovery plans.",
-    consultationFee: "₹9,000",
-    timing: "Mon - Fri, 8:00 AM - 5:00 PM"
-  },
-  {
-    id: 15,
-    name: "Dr. Lisa Wong",
-    degrees: "MD, FAAP",
-    specialization: "Pediatrics",
-    rating: 4.9,
-    reviewsCount: 135,
-    hospital: "Pacific Pediatric Wellness",
-    location: "Los Angeles, CA",
-    experienceYears: 15,
-    availability: "Available Tomorrow",
-    isAvailableToday: false,
-    photo: "",
-    bio: "Dr. Lisa Wong evaluates holistic pediatric wellbeing, nutritional support for motor therapy, and integrated multi-specialty care protocols.",
-    consultationFee: "₹11,400",
-    timing: "Tue - Sat, 9:00 AM - 4:00 PM"
-  },
-  {
-    id: 16,
-    name: "Dr. Kevin O'Connor",
-    degrees: "OTD, FAOTA",
-    specialization: "Occupational Therapy",
-    rating: 4.7,
-    reviewsCount: 68,
-    hospital: "Sunrise Rehabilitation Clinic",
-    location: "Phoenix, AZ",
-    experienceYears: 10,
-    availability: "Available Today",
-    isAvailableToday: true,
-    photo: "",
-    bio: "Dr. Kevin O'Connor specializes in school-based adaptive learning programs, sensory processing interventions, and ergonomic assistive aids.",
-    consultationFee: "₹8,100",
-    timing: "Mon - Thu, 9:00 AM - 5:30 PM"
-  },
-  {
-    id: 17,
-    name: "Dr. Hannah Morales",
-    degrees: "MS, CCC-SLP",
-    specialization: "Speech Therapy",
-    rating: 4.8,
-    reviewsCount: 82,
-    hospital: "Desert Valley Therapy Center",
-    location: "Phoenix, AZ",
-    experienceYears: 8,
-    availability: "Available Today",
-    isAvailableToday: true,
-    photo: "",
-    bio: "Dr. Hannah Morales helps children improve articulation, breath support for phonation, and responsive conversational engagement.",
-    consultationFee: "₹8,500",
-    timing: "Mon - Fri, 10:00 AM - 5:00 PM"
-  },
-  {
-    id: 18,
-    name: "Dr. George Peterson",
-    degrees: "MD, Orthopedic Surgery",
-    specialization: "Orthopedic Rehabilitation",
-    rating: 4.9,
-    reviewsCount: 140,
-    hospital: "Atlanta Medical Spine & Joint Institute",
-    location: "Atlanta, GA",
-    experienceYears: 17,
-    availability: "Available Tomorrow",
-    isAvailableToday: false,
-    photo: "",
-    bio: "Dr. George Peterson specializes in lower-extremity alignment, therapeutic splinting, and progressive post-surgical weight-bearing protocols.",
-    consultationFee: "₹13,800",
-    timing: "Mon - Thu, 8:00 AM - 3:00 PM"
-  },
-
-  // Page 4
-  {
-    id: 19,
-    name: "Dr. Stephanie Cole",
-    degrees: "MD, DM (Pediatric Neuro)",
-    specialization: "Neurology",
-    rating: 4.9,
-    reviewsCount: 115,
-    hospital: "Midwest Neurological Health Institute",
-    location: "Columbus, OH",
-    experienceYears: 13,
-    availability: "Available Today",
-    isAvailableToday: true,
-    photo: "",
-    bio: "Dr. Stephanie Cole coordinates medical management of muscular spasticity, botulinum toxin clinical assessments, and ongoing neurological care.",
-    consultationFee: "₹11,900",
-    timing: "Mon - Fri, 9:00 AM - 4:00 PM"
-  },
-  {
-    id: 20,
-    name: "Dr. Benjamin Ross",
-    degrees: "DPT, NCS",
-    specialization: "Physiotherapy",
-    rating: 4.8,
-    reviewsCount: 88,
-    hospital: "Great Lakes Physical Therapy",
-    location: "Detroit, MI",
-    experienceYears: 11,
-    availability: "Available Tomorrow",
-    isAvailableToday: false,
-    photo: "",
-    bio: "Dr. Benjamin Ross applies vestibular rehabilitation, balance equilibrium training, and resistance conditioning for pediatric movement disorders.",
-    consultationFee: "₹8,500",
-    timing: "Mon - Fri, 8:30 AM - 5:00 PM"
-  },
-  {
-    id: 21,
-    name: "Dr. Chloe Martin",
-    degrees: "MD (Pediatrics)",
-    specialization: "Pediatrics",
-    rating: 5.0,
-    reviewsCount: 94,
-    hospital: "Carolinas Children's Hospital",
-    location: "Charlotte, NC",
-    experienceYears: 12,
-    availability: "Available Today",
-    isAvailableToday: true,
-    photo: "",
-    bio: "Dr. Chloe Martin partners with parents to create nurturing, comprehensive clinical growth pathways for children with neuromuscular challenges.",
-    consultationFee: "₹10,500",
-    timing: "Mon - Thu, 9:00 AM - 4:30 PM"
-  },
-  {
-    id: 22,
-    name: "Dr. Nathan Bailey",
-    degrees: "OTD, OTR/L",
-    specialization: "Occupational Therapy",
-    rating: 4.7,
-    reviewsCount: 71,
-    hospital: "Blue Ridge Sensory Rehabilitation",
-    location: "Richmond, VA",
-    experienceYears: 9,
-    availability: "Available Today",
-    isAvailableToday: true,
-    photo: "",
-    bio: "Dr. Nathan Bailey specializes in bimanual training, computer-assisted communication devices, and home accessibility evaluations.",
-    consultationFee: "₹8,100",
-    timing: "Tue - Sat, 9:00 AM - 5:00 PM"
-  },
-  {
-    id: 23,
-    name: "Dr. Samantha Hayes",
-    degrees: "MS, CCC-SLP",
-    specialization: "Speech Therapy",
-    rating: 4.8,
-    reviewsCount: 83,
-    hospital: "Chesapeake Voice & Speech Institute",
-    location: "Baltimore, MD",
-    experienceYears: 10,
-    availability: "Available Tomorrow",
-    isAvailableToday: false,
-    photo: "",
-    bio: "Dr. Samantha Hayes offers targeted phonological therapy, swallowing mechanics assessment, and expressive communication development.",
-    consultationFee: "₹9,000",
-    timing: "Mon - Fri, 9:30 AM - 4:00 PM"
-  },
-  {
-    id: 24,
-    name: "Dr. Arthur Pendelton",
-    degrees: "MD, FAAOS",
-    specialization: "Orthopedic Rehabilitation",
-    rating: 4.9,
-    reviewsCount: 156,
-    hospital: "Northeast Orthopedic & Spine Pavilion",
-    location: "Philadelphia, PA",
-    experienceYears: 21,
-    availability: "Available Today",
-    isAvailableToday: true,
-    photo: "",
-    bio: "Dr. Arthur Pendelton is a nationally acclaimed pediatric orthopedic consultant focusing on hip surveillance, spine alignment, and mobility preservation.",
-    consultationFee: "₹15,200",
-    timing: "Mon - Wed, 8:00 AM - 2:00 PM"
-  }
-];
+const DIRECTORY_DOCTORS = [];
 
 // State
 let allDoctorsList = [...DIRECTORY_DOCTORS];
@@ -593,41 +176,34 @@ document.addEventListener("DOMContentLoaded", async () => {
  * Fetch real doctors from backend /api/doctors if online
  */
 async function fetchBackendDoctors() {
-  if (typeof apiRequest !== "function") return;
-
   try {
-    const res = await apiRequest("/api/doctors");
-    const backendDocs = (res && res.doctors) ? res.doctors : [];
+    const res = (typeof apiRequest === "function")
+      ? await apiRequest(`/api/doctors/public?_t=${Date.now()}`)
+      : await fetch(`/api/doctors/public?_t=${Date.now()}`, { credentials: "include" }).then(r => r.json());
 
-    if (backendDocs && backendDocs.length > 0) {
-      // Map backend database doctors into directory display format
-      const mapped = backendDocs.map((bd, idx) => ({
-        id: `db_${bd.doctor_id || idx}`,
-        name: bd.name.startsWith("Dr.") ? bd.name : `Dr. ${bd.name}`,
-        degrees: bd.specialization || "Clinical Specialist",
-        specialization: normalizeSpecialization(bd.specialization),
-        rating: 4.9,
-        reviewsCount: 50 + (idx * 7) % 60,
-        hospital: bd.hospital_name || bd.clinic_name || "Multi Therapy Clinical Center",
-        location: bd.address || "Medical Plaza",
-        experienceYears: (bd.experience_years !== undefined && bd.experience_years !== null && !isNaN(parseFloat(bd.experience_years)))
-          ? parseFloat(bd.experience_years)
-          : ((bd.experience && !isNaN(parseFloat(bd.experience))) ? parseFloat(bd.experience) : (10 + (idx * 2) % 15)),
-        availability: "Available Today",
-        isAvailableToday: true,
-        photo: bd.photo || bd.profile_photo || "",
-        bio: `Licensed clinical specialist practicing at ${bd.hospital_name || "Multi Therapy Healthcare Center"}. Direct consults for neurological care, motor milestone development, and patient therapy.`,
-        consultationFee: "₹10,500",
-        timing: "Mon - Fri, 9:00 AM - 5:00 PM"
-      }));
-
-      // Prepend real DB doctors to the directory list
-      allDoctorsList = [...mapped, ...DIRECTORY_DOCTORS];
-      filteredDoctors = [...allDoctorsList];
-    }
+    const backendDocs = (res && Array.isArray(res.doctors)) ? res.doctors : [];
+    allDoctorsList = backendDocs.map((bd, idx) => ({
+      id: bd.doctor_id || idx + 1,
+      name: bd.name && bd.name.startsWith("Dr.") ? bd.name : `Dr. ${bd.name || "Specialist"}`,
+      degrees: bd.qualification || "",
+      specialization: normalizeSpecialization(bd.specialization),
+      rating: bd.rating != null ? Number(bd.rating) : 0,
+      reviewsCount: bd.reviews_count != null ? Number(bd.reviews_count) : 0,
+      hospital: bd.hospital_name || "",
+      location: [bd.clinic_address, bd.city].filter(Boolean).join(", "),
+      experienceYears: bd.experience_years != null ? Number(bd.experience_years) : 0,
+      availability: [bd.available_days, bd.available_timings].filter(Boolean).join(" • ") || "Schedule Not Set",
+      isAvailableToday: Boolean(bd.available_days || bd.available_timings),
+      photo: bd.profile_photo || "",
+      bio: bd.bio || "",
+      consultationFee: bd.consultation_fee != null ? formatConsultationFee(bd.consultation_fee) : "Fee Not Available",
+      timing: bd.available_timings || ""
+    }));
+    filteredDoctors = [...allDoctorsList];
   } catch (err) {
-    // Graceful offline fallback: directory continues with verified clinical profiles
-    console.info("Notice: Backend doctors API not reachable; displaying verified clinical directory.");
+    console.warn("[Directory] Unable to load verified doctors:", err.message);
+    allDoctorsList = [];
+    filteredDoctors = [];
   }
 }
 
@@ -709,14 +285,18 @@ function renderDoctorCards() {
   }
 
   if (filteredDoctors.length === 0) {
+    const emptyMsg = allDoctorsList.length === 0
+      ? "No verified doctors available yet."
+      : "No Doctors Found Matching Your Criteria";
+    const emptyDesc = allDoctorsList.length === 0
+      ? "Doctors will appear here once their credentials are verified by Admin."
+      : "Try adjusting your doctor name, specialization, or clinic location search filters.";
     container.innerHTML = `
       <div class="empty-doctors-state">
-        <div class="empty-icon">🔍</div>
-        <h3 class="empty-title">No Doctors Found Matching Your Criteria</h3>
-        <p class="empty-desc">Try adjusting your doctor name, specialization, or clinic location search filters.</p>
-        <button type="button" class="btn-clear-empty" onclick="document.getElementById('btnResetFilters').click()">
-          Clear All Filters
-        </button>
+        <div class="empty-icon">🩺</div>
+        <h3 class="empty-title">${emptyMsg}</h3>
+        <p class="empty-desc">${emptyDesc}</p>
+        ${allDoctorsList.length > 0 ? `<button type="button" class="btn-clear-empty" onclick="document.getElementById('btnResetFilters').click()">Clear All Filters</button>` : ""}
       </div>
     `;
     return;

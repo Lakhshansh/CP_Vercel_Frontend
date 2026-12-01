@@ -287,7 +287,8 @@ module.exports = async function handler(req, res) {
       const specFilter = (query.specialization || "").toString().trim().toLowerCase();
       const cityFilter = (query.city || "").toString().trim().toLowerCase();
 
-      // Strictly exclude d.contact and d.email from public query
+      // Strictly exclude d.contact and d.email from public query.
+      // Return ONLY Admin-verified and active doctor accounts.
       const [rows] = await conn.query(`
         SELECT
           d.doctor_id,
@@ -309,6 +310,8 @@ module.exports = async function handler(req, res) {
           d.otp_verified
         FROM doctors d
         LEFT JOIN users u ON u.user_id = d.user_id
+        WHERE LOWER(COALESCE(d.verification_status, '')) = 'verified'
+          AND COALESCE(d.otp_verified, 0) = 1
         ORDER BY d.doctor_id DESC
       `);
       await conn.end();
@@ -316,21 +319,23 @@ module.exports = async function handler(req, res) {
       let doctors = (rows || []).map((d) => ({
         doctor_id: Number(d.doctor_id),
         name: d.name ? (d.name.startsWith("Dr.") ? d.name : `Dr. ${d.name}`) : "Doctor",
-        profile_photo: d.profile_photo || "./images/doctor-avatar.jpg",
-        qualification: d.qualification || "MBBS, MD / MPT Rehabilitation",
-        specialization: d.specialization || "Pediatric Neurology & Rehabilitation",
-        experience_years: d.experience_years != null ? Number(d.experience_years) : 10,
-        hospital_name: d.hospital_name || "Multi Therapy Rehabilitation Center",
-        clinic_address: d.clinic_address || "A-79, Nemi Nagar, Vaishali Nagar",
-        city: d.city || "Jaipur",
-        bio: d.bio || "Experienced specialist dedicated to comprehensive cerebral palsy rehabilitation and personalized care.",
-        available_days: d.available_days || "Mon – Sat",
-        available_timings: d.available_timings || "09:00 AM – 05:00 PM",
-        consultation_fee: Number(d.consultation_fee || DEFAULT_CONSULTATION_FEE),
-        rating: d.rating != null ? Number(d.rating) : 4.9,
-        reviews_count: d.reviews_count != null ? Number(d.reviews_count) : 24,
-        verification_status: d.verification_status || (d.otp_verified ? "Verified" : "Pending Verification"),
-        is_verified: String(d.verification_status || "").toLowerCase() === "verified" || Boolean(d.otp_verified)
+        profile_photo: d.profile_photo || "",
+        qualification: d.qualification || "",
+        specialization: d.specialization || "",
+        experience_years: d.experience_years != null ? Number(d.experience_years) : null,
+        hospital_name: d.hospital_name || "",
+        clinic_address: d.clinic_address || "",
+        city: d.city || "",
+        bio: d.bio || "",
+        available_days: d.available_days || "",
+        available_timings: d.available_timings || "",
+        consultation_fee: (d.consultation_fee !== null && d.consultation_fee !== undefined && d.consultation_fee !== "" && !isNaN(Number(d.consultation_fee)))
+          ? Number(d.consultation_fee)
+          : null,
+        rating: d.rating != null ? Number(d.rating) : null,
+        reviews_count: d.reviews_count != null ? Number(d.reviews_count) : null,
+        verification_status: "Verified",
+        is_verified: true
       }));
 
       if (search) {

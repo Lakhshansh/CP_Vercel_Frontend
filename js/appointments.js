@@ -53,65 +53,8 @@ let currentFilter = "all";
 let currentSearch = "";
 let currentSpecTab = "all";
 
-// Standard Verified Default Specialists (Guarantees rich roster at all times)
-const DEFAULT_DOCTORS = [
-  {
-    doctor_id: 101,
-    name: "Dr. Sarah Mitchell",
-    specialization: "Pediatric Neurology",
-    phone: "+91 98765 43210",
-    email: "sarah.mitchell@multitherapy.org",
-    city: "Jaipur Main Rehab Center",
-    consultation_fee: "₹10,900",
-    experience: "14+ Years Exp",
-    availability: "Available Today • Mon - Sat (09:00 AM - 05:00 PM)",
-    rating: "4.9 ★ (140+ Reviews)",
-    therapy_type: "Pediatric Neurology",
-    profile_photo: "./images/doctor-avatar.jpg"
-  },
-  {
-    doctor_id: 102,
-    name: "Dr. Rajesh Sharma",
-    specialization: "Orthopedic Rehabilitation",
-    phone: "+91 98234 56789",
-    email: "rajesh.sharma@multitherapy.org",
-    city: "Jaipur Neuro Clinic",
-    consultation_fee: "₹10,900",
-    experience: "12+ Years Exp",
-    availability: "Available Today • Mon - Sat (09:00 AM - 04:30 PM)",
-    rating: "4.8 ★ (98 Reviews)",
-    therapy_type: "Orthopedic Rehabilitation",
-    profile_photo: "./images/doctor-avatar.jpg"
-  },
-  {
-    doctor_id: 103,
-    name: "Dr. Ananya Sen",
-    specialization: "Child Development & Cerebral Palsy",
-    phone: "+91 94123 45678",
-    email: "ananya.sen@multitherapy.org",
-    city: "Pediatric Pavilion",
-    consultation_fee: "₹9,500",
-    experience: "10+ Years Exp",
-    availability: "Available Tomorrow • Tue - Sun (10:00 AM - 06:00 PM)",
-    rating: "4.9 ★ (165 Reviews)",
-    therapy_type: "Child Development & Cerebral Palsy",
-    profile_photo: "./images/doctor-avatar.jpg"
-  },
-  {
-    doctor_id: 104,
-    name: "Dr. Vikram Malhotra",
-    specialization: "Neuromuscular Rehabilitation",
-    phone: "+91 98989 12345",
-    email: "vikram.malhotra@multitherapy.org",
-    city: "Advanced Care Center",
-    consultation_fee: "₹11,500",
-    experience: "16+ Years Exp",
-    availability: "Available Today • Mon - Fri (08:30 AM - 04:00 PM)",
-    rating: "4.9 ★ (210 Reviews)",
-    therapy_type: "Neuromuscular Rehabilitation",
-    profile_photo: "./images/doctor-avatar.jpg"
-  }
-];
+// Verified Doctors come exclusively from the live database API (/api/doctors/public)
+const DEFAULT_DOCTORS = [];
 
 const DEFAULT_THERAPISTS = [
   {
@@ -1315,21 +1258,21 @@ function renderSpecialistsList() {
         id: `doc_${d.doctor_id}`,
         doctor_id: d.doctor_id,
         name: d.name.startsWith("Dr.") ? d.name : `Dr. ${d.name}`,
-        qualification: d.qualification || "MBBS, MD / MPT Rehabilitation",
-        specialization: d.specialization || "Pediatric Neurology",
+        qualification: d.qualification || "",
+        specialization: d.specialization || "Specialist",
         type: "Doctor",
-        hospital_name: d.hospital_name || "Multi Therapy Rehabilitation Center",
-        clinic_address: d.clinic_address || "Vaishali Nagar",
-        location: d.city || "Jaipur",
-        bio: d.bio || "Experienced specialist dedicated to comprehensive cerebral palsy rehabilitation and care.",
+        hospital_name: d.hospital_name || "",
+        clinic_address: d.clinic_address || "",
+        location: d.city || "",
+        bio: d.bio || "",
         defaultType: "Consultation",
         fee: formatConsultationFee(d.consultation_fee).display,
-        experience: d.experience_years ? `${d.experience_years}+ Years Exp` : (d.experience || "12+ Years Exp"),
-        available_days: d.available_days || "Mon – Sat",
-        available_timings: d.available_timings || "09:00 AM – 05:00 PM",
-        availability: `${d.available_days || "Mon – Sat"} • ${d.available_timings || "09:00 AM – 05:00 PM"}`,
-        rating: d.rating ? `${d.rating} ★ (${d.reviews_count || 24} Reviews)` : "4.9 ★ (24 Reviews)",
-        therapy_type: d.therapy_type || d.specialization || "Pediatric Neurology",
+        experience: d.experience_years ? `${d.experience_years}+ Years Exp` : "",
+        available_days: d.available_days || "",
+        available_timings: d.available_timings || "",
+        availability: [d.available_days, d.available_timings].filter(Boolean).join(" • "),
+        rating: d.rating ? `${d.rating} ★${d.reviews_count ? ` (${d.reviews_count} Reviews)` : ""}` : "",
+        therapy_type: d.therapy_type || d.specialization || "",
         profile_photo: d.profile_photo || "./images/doctor-avatar.jpg",
         is_verified: Boolean(d.is_verified) || String(d.verification_status || "").toLowerCase() === "verified"
       });
@@ -1404,11 +1347,12 @@ function renderSpecialistsList() {
   if (countTherEl) countTherEl.textContent = therapistsList.length;
 
   if (specialists.length === 0) {
+    const noVerifiedDocs = (currentSpecTab === "doctor" || currentSpecTab === "doctors") && doctorsList.length === 0;
     listEl.innerHTML = `
       <div class="p-4 text-center text-muted border rounded-3 bg-white" style="border: 1.5px dashed #cbd5e1 !important; width: 100%;">
-        <div style="font-size: 32px; margin-bottom: 6px;">🔍</div>
-        <h5 class="fw-bold text-dark mb-1">No matching doctors or therapists found</h5>
-        <p class="small text-muted mb-0">Try adjusting your keyword or selecting "All Therapy Types".</p>
+        <div style="font-size: 32px; margin-bottom: 6px;">🩺</div>
+        <h5 class="fw-bold text-dark mb-1">${noVerifiedDocs ? "No verified doctors available yet." : "No matching doctors or therapists found"}</h5>
+        <p class="small text-muted mb-0">${noVerifiedDocs ? "Doctors will appear here once their credentials are verified by Admin." : "Try adjusting your keyword or selecting \"All Therapy Types\"."}</p>
       </div>
     `;
     return;
@@ -1428,26 +1372,27 @@ function renderSpecialistsList() {
           </h4>
           <div class="apt-doc-spec">${escapeHtml(s.specialization)}</div>
           <div class="apt-doc-meta-row">
-            <span class="apt-doc-experience-badge">★ ${escapeHtml(s.experience || '12+ Years Exp')}</span>
+            ${s.experience ? `<span class="apt-doc-experience-badge">★ ${escapeHtml(s.experience)}</span>` : ""}
             <span class="badge" style="background:#eff6ff; color:#0875F9; border:1px solid #bfdbfe; font-weight:700;">${escapeHtml(s.type)}</span>
           </div>
         </div>
       </div>
 
       <div class="mb-2 small text-muted" style="line-height: 1.5;">
-        <div><strong>Qualification:</strong> ${escapeHtml(s.qualification || "MBBS, MD / MPT")}</div>
-        <div><strong>Clinic:</strong> ${escapeHtml(s.hospital_name || "Multi Therapy")} • ${escapeHtml(s.location || "Jaipur")}</div>
-        <div><strong>Rating:</strong> <span class="text-warning fw-bold">${escapeHtml(s.rating || "4.9 ★")}</span></div>
-        <div class="text-truncate" title="${escapeHtml(s.bio || "")}">${escapeHtml(s.bio || "")}</div>
+        ${s.qualification ? `<div><strong>Qualification:</strong> ${escapeHtml(s.qualification)}</div>` : ""}
+        ${(s.hospital_name || s.location) ? `<div><strong>Clinic:</strong> ${escapeHtml([s.hospital_name, s.location].filter(Boolean).join(" • "))}</div>` : ""}
+        ${s.rating ? `<div><strong>Rating:</strong> <span class="text-warning fw-bold">${escapeHtml(s.rating)}</span></div>` : ""}
+        ${s.bio ? `<div class="text-truncate" title="${escapeHtml(s.bio)}">${escapeHtml(s.bio)}</div>` : ""}
         <div class="mt-1 text-primary fw-semibold" style="font-size: 11.5px;">🔒 Doctor contact details will be available after successful payment.</div>
       </div>
 
+      ${s.availability ? `
       <div class="mb-2">
         <div class="apt-doc-avail-pill">
           <span>●</span>
-          <span>${escapeHtml(s.availability || 'Mon – Sat • 09:00 AM – 05:00 PM')}</span>
+          <span>${escapeHtml(s.availability)}</span>
         </div>
-      </div>
+      </div>` : ""}
 
       <div class="apt-doc-card-footer">
         <div class="apt-doc-fee">

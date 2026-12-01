@@ -592,9 +592,7 @@ function initQuickSearchModal() {
 
   if (input && resultsBox) {
     const searchableItems = [
-      { title: "Dr. Sarah Mitchell (Neurologist)", link: "./directory.html?specialization=Neurology", category: "Doctor" },
-      { title: "Dr. Robert Chen (Physiotherapist)", link: "./directory.html?specialization=Physiotherapy", category: "Doctor" },
-      { title: "Dr. Emily Rodriguez (Pediatrician)", link: "./directory.html?specialization=Pediatrics", category: "Doctor" },
+      { title: "Available Verified Doctors", link: "./directory.html", category: "Doctors" },
       { title: "Book Therapy Appointment", link: "./patient-appointments.html", category: "Appointments" },
       { title: "Occupational Therapy Services", link: "#services", category: "Services" },
       { title: "Speech & Communication Therapy", link: "#services", category: "Services" },
