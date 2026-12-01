@@ -423,7 +423,7 @@ footer.mt-unified-footer,
 .mt-footer-container {
   max-width: 1360px !important;
   margin: 0 auto !important;
-  padding: 0 28px !important;
+  padding: 0 36px !important;
   box-sizing: border-box !important;
   width: 100% !important;
 }
@@ -454,8 +454,8 @@ footer.mt-unified-footer,
 
 .mt-unified-footer .mt-footer-col.mt-col-divider,
 .mt-footer-col.mt-col-divider {
-  border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
-  padding-right: 20px !important;
+  border-right: 1px solid rgba(255, 255, 255, 0.1) !important;
+  padding-right: 28px !important;
 }
 
 .mt-unified-footer .mt-footer-col:first-child,
@@ -709,7 +709,8 @@ span.mt-footer-brand-tagline,
 /* Bottom Bar */
 .mt-footer-bottom {
   padding-top: 24px !important;
-  border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+  padding-right: 64px !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.12) !important;
   display: flex !important;
   align-items: center !important;
   justify-content: space-between !important;
@@ -827,6 +828,7 @@ span.mt-footer-brand-tagline,
     flex-direction: column !important;
     align-items: center !important;
     text-align: center !important;
+    padding-right: 0 !important;
     gap: 14px !important;
   }
   .mt-unified-footer .mt-footer-social-wrap,
