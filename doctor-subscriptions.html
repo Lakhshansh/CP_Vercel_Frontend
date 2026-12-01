@@ -640,87 +640,108 @@
     </div>
 
     <!-- Pricing Cards Grid -->
-    <div class="pricing-grid">
+    <div class="pricing-grid" style="grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));">
 
-      <!-- Plan 1: Doctor Free -->
+      <!-- Plan 1: 7 Days Free Trial -->
       <div class="pricing-card" data-plan="doc_free">
         <div class="plan-header">
-          <div class="plan-name">Doctor Free</div>
-          <div class="plan-desc">Essential clinical management for new and independent medical practitioners.</div>
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">Free Trial</span>
+          </div>
+          <div class="plan-name">7 Days Free Trial</div>
+          <div class="plan-desc">Full 7-day free trial starting from account activation. No auto-renewal.</div>
           <div class="plan-price-wrap">
             <span class="plan-currency">₹</span>
             <span class="plan-price" id="price_doc_free">0</span>
-            <span class="plan-cycle" id="cycle_doc_free">/ month</span>
+            <span class="plan-cycle" id="cycle_doc_free">/ 7 days</span>
           </div>
-          <div class="small text-muted mt-1" id="subtext_doc_free">free forever</div>
+          <div class="small text-muted mt-1" id="subtext_doc_free">7-day trial • no card required</div>
         </div>
 
         <ul class="features-list">
-          <li class="feature-item"><span class="feature-check">✓</span> <span>Manage up to <b>10 Patients</b></span></li>
-          <li class="feature-item"><span class="feature-check">✓</span> <span>Basic Appointment Booking &amp; Roster</span></li>
-          <li class="feature-item"><span class="feature-check">✓</span> <span>View Standard Therapy Exercise Library</span></li>
-          <li class="feature-item"><span class="feature-check">✓</span> <span>Standard Practitioner Profile in Directory</span></li>
-          <li class="feature-item"><span class="feature-check">✓</span> <span>Community Support</span></li>
+          <li class="feature-item"><span class="feature-check">✓</span> <span>Doctor Profile &amp; Appointments</span></li>
+          <li class="feature-item"><span class="feature-check">✓</span> <span>Patient Records &amp; Clinical Notes</span></li>
+          <li class="feature-item"><span class="feature-check">✓</span> <span>7 Days Full Trial Access</span></li>
         </ul>
 
         <button type="button" class="btn-subscribe btn-subscribe-outline" data-plan="doc_free">
-          <span>Get Started Free</span>
+          <span>Select Plan</span>
         </button>
       </div>
 
-      <!-- Plan 2: Doctor Pro (Recommended) -->
-      <div class="pricing-card popular" data-plan="doc_pro">
-        <div class="popular-ribbon">Recommended</div>
+      <!-- Plan 2: 1 Month -->
+      <div class="pricing-card" data-plan="doc_pro">
         <div class="plan-header">
-          <div class="plan-name">Doctor Pro</div>
-          <div class="plan-desc">Enhanced workflows, exercise prescription builder, and verified directory badge.</div>
+          <div class="plan-name">1 Month</div>
+          <div class="plan-desc">Complete Doctor portal access for 1 month (30 days).</div>
           <div class="plan-price-wrap">
             <span class="plan-currency">₹</span>
-            <span class="plan-price" id="price_doc_pro">299</span>
-            <span class="plan-cycle" id="cycle_doc_pro">/ month</span>
+            <span class="plan-price" id="price_doc_pro">100</span>
+            <span class="plan-cycle" id="cycle_doc_pro">/ 1 month</span>
           </div>
-          <div class="small text-muted mt-1" id="subtext_doc_pro">billed monthly</div>
+          <div class="small text-muted mt-1" id="subtext_doc_pro">30 days validity</div>
         </div>
 
         <ul class="features-list">
-          <li class="feature-item"><span class="feature-check">✓</span> <span>Manage up to <b>50 Patients</b></span></li>
-          <li class="feature-item"><span class="feature-check">✓</span> <span>Custom Exercise Prescription Builder</span></li>
-          <li class="feature-item"><span class="feature-check">✓</span> <span>Clinical Session Progress Notes</span></li>
-          <li class="feature-item"><span class="feature-check">✓</span> <span>Automated Patient Notifications</span></li>
-          <li class="feature-item"><span class="feature-check">✓</span> <span><b>Verified Practitioner Badge</b> in Directory</span></li>
-          <li class="feature-item"><span class="feature-check">✓</span> <span>Standard Email Support</span></li>
+          <li class="feature-item"><span class="feature-check">✓</span> <span>Active Patient Management</span></li>
+          <li class="feature-item"><span class="feature-check">✓</span> <span>Appointments &amp; Clinical Schedule</span></li>
+          <li class="feature-item"><span class="feature-check">✓</span> <span>Digital Prescription &amp; Notes</span></li>
         </ul>
 
-        <button type="button" class="btn-subscribe btn-subscribe-teal" data-plan="doc_pro">
-          <span>Subscribe to Pro</span>
+        <button type="button" class="btn-subscribe btn-subscribe-outline" data-plan="doc_pro">
+          <span>Select Plan</span>
         </button>
       </div>
 
-      <!-- Plan 3: Doctor Premium -->
-      <div class="pricing-card" data-plan="doc_premium">
+      <!-- Plan 3: 6 Months (Popular) -->
+      <div class="pricing-card popular" data-plan="doc_premium">
+        <div class="popular-ribbon">Popular</div>
         <div class="plan-header">
-          <div class="plan-name">Doctor Premium</div>
-          <div class="plan-desc">Full telemedicine suite, unlimited patients, video therapy, and featured directory listing.</div>
+          <div class="plan-name">6 Months</div>
+          <div class="plan-desc">Half-yearly Doctor subscription with priority placement (180 days).</div>
           <div class="plan-price-wrap">
             <span class="plan-currency">₹</span>
-            <span class="plan-price" id="price_doc_premium">499</span>
-            <span class="plan-cycle" id="cycle_doc_premium">/ month</span>
+            <span class="plan-price" id="price_doc_premium">300</span>
+            <span class="plan-cycle" id="cycle_doc_premium">/ 6 months</span>
           </div>
-          <div class="small text-muted mt-1" id="subtext_doc_premium">billed monthly</div>
+          <div class="small text-muted mt-1" id="subtext_doc_premium">180 days validity</div>
         </div>
 
         <ul class="features-list">
-          <li class="feature-item"><span class="feature-check">✓</span> <span><b>Unlimited</b> Patient Capacity</span></li>
-          <li class="feature-item"><span class="feature-check">✓</span> <span>Live Tele-Therapy &amp; HD Video Consultations</span></li>
-          <li class="feature-item"><span class="feature-check">✓</span> <span>Automated Milestone &amp; Clinical PDF Reports</span></li>
-          <li class="feature-item"><span class="feature-check">✓</span> <span>Top Featured Placement in Directory</span></li>
-          <li class="feature-item"><span class="feature-check">✓</span> <span>Direct Messaging with Patients &amp; Caregivers</span></li>
-          <li class="feature-item"><span class="feature-check">✓</span> <span>Custom Exercise Video Demonstrations</span></li>
-          <li class="feature-item"><span class="feature-check">✓</span> <span>24/7 Priority Clinical Support</span></li>
+          <li class="feature-item"><span class="feature-check">✓</span> <span>Unlimited Patient Records</span></li>
+          <li class="feature-item"><span class="feature-check">✓</span> <span>Priority Directory Placement</span></li>
+          <li class="feature-item"><span class="feature-check">✓</span> <span>Clinical Progress Reports</span></li>
         </ul>
 
-        <button type="button" class="btn-subscribe btn-subscribe-outline" data-plan="doc_premium">
-          <span>Subscribe to Premium</span>
+        <button type="button" class="btn-subscribe btn-subscribe-teal" data-plan="doc_premium">
+          <span>Select Plan</span>
+        </button>
+      </div>
+
+      <!-- Plan 4: 12 Months -->
+      <div class="pricing-card" data-plan="doc_annual">
+        <div class="plan-header">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="badge bg-primary-subtle text-primary border border-primary-subtle">Best Value</span>
+          </div>
+          <div class="plan-name">12 Months</div>
+          <div class="plan-desc">Annual Doctor subscription with full features for 365 days.</div>
+          <div class="plan-price-wrap">
+            <span class="plan-currency">₹</span>
+            <span class="plan-price" id="price_doc_annual">999</span>
+            <span class="plan-cycle" id="cycle_doc_annual">/ 12 months</span>
+          </div>
+          <div class="small text-muted mt-1" id="subtext_doc_annual">365 days validity</div>
+        </div>
+
+        <ul class="features-list">
+          <li class="feature-item"><span class="feature-check">✓</span> <span>Unlimited Patients &amp; Reports</span></li>
+          <li class="feature-item"><span class="feature-check">✓</span> <span>Priority Directory &amp; Support</span></li>
+          <li class="feature-item"><span class="feature-check">✓</span> <span>12 Months Full Access</span></li>
+        </ul>
+
+        <button type="button" class="btn-subscribe btn-subscribe-outline" data-plan="doc_annual">
+          <span>Select Plan</span>
         </button>
       </div>
 

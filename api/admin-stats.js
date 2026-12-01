@@ -1,7 +1,7 @@
 // Serverless function for Vercel: /api/admin-stats
 // Dedicated analytics API querying live TiDB Cloud MySQL database
 const crypto = require("crypto");
-const { handleSuperAdminRoutes } = require("../lib/admin-super-api");
+const { handleSuperAdminRoutes, handlePublicSubscriptionRoutes } = require("../lib/admin-super-api");
 let mysql = null;
 try {
   mysql = require("mysql2/promise");
@@ -128,6 +128,9 @@ module.exports = async function handler(req, res) {
   // Allow authenticated Admin, Doctor, or Therapist access for /api/patients
   if (action === "patients" || reqUrl.includes("/api/patients")) {
     return handlePatientsDirectory(req, res);
+  }
+  if (action === "sub-public" || reqUrl.includes("/api/subscriptions/")) {
+    return handlePublicSubscriptionRoutes(req, res, getDbConnection);
   }
   if (action === "my-doctor-docs" || reqUrl.includes("/api/doctor/documents")) {
     if (action === "resubmit-doctor-doc" || reqUrl.includes("/resubmit")) {

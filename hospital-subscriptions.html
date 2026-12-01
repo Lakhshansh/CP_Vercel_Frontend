@@ -643,89 +643,108 @@
     </div>
 
     <!-- Pricing Cards Grid -->
-    <div class="pricing-grid">
+    <div class="pricing-grid" style="grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));">
 
-      <!-- Plan 1: Basic Hospital -->
-      <div class="pricing-card" data-plan="hosp_basic">
+      <!-- Plan 1: 7 Days Free Trial -->
+      <div class="pricing-card" data-plan="hosp_trial">
         <div class="plan-header">
-          <div class="plan-name">Basic Hospital</div>
-          <div class="plan-desc">Essential multi-specialty clinical management for small clinics and therapy centres.</div>
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">Free Trial</span>
+          </div>
+          <div class="plan-name">7 Days Free Trial</div>
+          <div class="plan-desc">7-day free trial for new Hospital &amp; Clinic accounts. No auto-renewal.</div>
           <div class="plan-price-wrap">
             <span class="plan-currency">₹</span>
-            <span class="plan-price" id="price_hosp_basic">499</span>
-            <span class="plan-cycle" id="cycle_hosp_basic">/ month</span>
+            <span class="plan-price" id="price_hosp_trial">0</span>
+            <span class="plan-cycle" id="cycle_hosp_trial">/ 7 days</span>
           </div>
-          <div class="small text-muted mt-1" id="subtext_hosp_basic">billed monthly</div>
+          <div class="small text-muted mt-1" id="subtext_hosp_trial">7-day clinic trial</div>
+        </div>
+
+        <ul class="features-list">
+          <li class="feature-item"><span class="feature-check">✓</span> <span><b>Up to 10</b> Doctor &amp; Therapist Profiles</span></li>
+          <li class="feature-item"><span class="feature-check">✓</span> <span>Patient &amp; Appointment Management</span></li>
+          <li class="feature-item"><span class="feature-check">✓</span> <span>7 Days Full Trial Access</span></li>
+        </ul>
+
+        <button type="button" class="btn-subscribe btn-subscribe-outline" data-plan="hosp_trial">
+          <span>Select Plan</span>
+        </button>
+      </div>
+
+      <!-- Plan 2: 1 Month -->
+      <div class="pricing-card" data-plan="hosp_basic">
+        <div class="plan-header">
+          <div class="plan-name">1 Month</div>
+          <div class="plan-desc">Full Hospital &amp; Clinic clinical management for 1 month (30 days).</div>
+          <div class="plan-price-wrap">
+            <span class="plan-currency">₹</span>
+            <span class="plan-price" id="price_hosp_basic">100</span>
+            <span class="plan-cycle" id="cycle_hosp_basic">/ 1 month</span>
+          </div>
+          <div class="small text-muted mt-1" id="subtext_hosp_basic">30 days validity</div>
         </div>
 
         <ul class="features-list">
           <li class="feature-item"><span class="feature-check">✓</span> <span><b>Up to 5</b> Doctor &amp; Therapist Profiles</span></li>
           <li class="feature-item"><span class="feature-check">✓</span> <span><b>Up to 50</b> Patient Records &amp; Profiles</span></li>
-          <li class="feature-item"><span class="feature-check">✓</span> <span>Basic Multi-Therapy Scheduling</span></li>
-          <li class="feature-item"><span class="feature-check">✓</span> <span>Digital Exercise Directory Access</span></li>
-          <li class="feature-item"><span class="feature-check">✓</span> <span>Automated Email Notifications</span></li>
-          <li class="feature-item"><span class="feature-check">✓</span> <span>Standard Customer Support</span></li>
+          <li class="feature-item"><span class="feature-check">✓</span> <span>Multi-Therapy Scheduling &amp; Reports</span></li>
         </ul>
 
         <button type="button" class="btn-subscribe btn-subscribe-outline" data-plan="hosp_basic">
-          <span>Subscribe Now</span>
+          <span>Select Plan</span>
         </button>
       </div>
 
-      <!-- Plan 2: Professional Clinic (Popular) -->
+      <!-- Plan 3: 6 Months (Popular) -->
       <div class="pricing-card popular" data-plan="hosp_pro">
-        <div class="popular-ribbon">Most Popular</div>
+        <div class="popular-ribbon">Popular</div>
         <div class="plan-header">
-          <div class="plan-name">Professional Clinic</div>
-          <div class="plan-desc">Advanced collaborative therapy practice for growing clinics and rehabilitation centers.</div>
+          <div class="plan-name">6 Months</div>
+          <div class="plan-desc">Half-yearly Hospital &amp; Clinic subscription (180 days).</div>
           <div class="plan-price-wrap">
             <span class="plan-currency">₹</span>
-            <span class="plan-price" id="price_hosp_pro">999</span>
-            <span class="plan-cycle" id="cycle_hosp_pro">/ month</span>
+            <span class="plan-price" id="price_hosp_pro">300</span>
+            <span class="plan-cycle" id="cycle_hosp_pro">/ 6 months</span>
           </div>
-          <div class="small text-muted mt-1" id="subtext_hosp_pro">billed monthly</div>
+          <div class="small text-muted mt-1" id="subtext_hosp_pro">180 days validity</div>
         </div>
 
         <ul class="features-list">
           <li class="feature-item"><span class="feature-check">✓</span> <span><b>Up to 20</b> Doctor &amp; Therapist Profiles</span></li>
-          <li class="feature-item"><span class="feature-check">✓</span> <span><b>Up to 250</b> Patient Records &amp; Clinical Notes</span></li>
-          <li class="feature-item"><span class="feature-check">✓</span> <span>Tele-Therapy &amp; Video Consultations</span></li>
-          <li class="feature-item"><span class="feature-check">✓</span> <span>Advanced Clinical Progress Analytics</span></li>
-          <li class="feature-item"><span class="feature-check">✓</span> <span>Hospital-Sponsored Doctor Access</span></li>
-          <li class="feature-item"><span class="feature-check">✓</span> <span>Automated WhatsApp &amp; SMS Reminders</span></li>
-          <li class="feature-item"><span class="feature-check">✓</span> <span>Priority Support (Email &amp; WhatsApp)</span></li>
+          <li class="feature-item"><span class="feature-check">✓</span> <span><b>Up to 250</b> Patient Records &amp; Notes</span></li>
+          <li class="feature-item"><span class="feature-check">✓</span> <span>Advanced Analytics &amp; Priority Support</span></li>
         </ul>
 
         <button type="button" class="btn-subscribe btn-subscribe-primary" data-plan="hosp_pro">
-          <span>Subscribe Now</span>
+          <span>Select Plan</span>
         </button>
       </div>
 
-      <!-- Plan 3: Enterprise Hospital -->
+      <!-- Plan 4: 12 Months -->
       <div class="pricing-card" data-plan="hosp_enterprise">
         <div class="plan-header">
-          <div class="plan-name">Enterprise Hospital</div>
-          <div class="plan-desc">Full-scale multi-department rehabilitation hospital infrastructure with custom integrations.</div>
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="badge bg-primary-subtle text-primary border border-primary-subtle">Best Value</span>
+          </div>
+          <div class="plan-name">12 Months</div>
+          <div class="plan-desc">Annual Hospital &amp; Clinic infrastructure for 365 days.</div>
           <div class="plan-price-wrap">
             <span class="plan-currency">₹</span>
-            <span class="plan-price" id="price_hosp_enterprise">2,499</span>
-            <span class="plan-cycle" id="cycle_hosp_enterprise">/ month</span>
+            <span class="plan-price" id="price_hosp_enterprise">999</span>
+            <span class="plan-cycle" id="cycle_hosp_enterprise">/ 12 months</span>
           </div>
-          <div class="small text-muted mt-1" id="subtext_hosp_enterprise">billed monthly</div>
+          <div class="small text-muted mt-1" id="subtext_hosp_enterprise">365 days validity</div>
         </div>
 
         <ul class="features-list">
-          <li class="feature-item"><span class="feature-check">✓</span> <span><b>Unlimited</b> Doctor &amp; Therapist Profiles</span></li>
-          <li class="feature-item"><span class="feature-check">✓</span> <span><b>Unlimited</b> Patient Records &amp; History</span></li>
-          <li class="feature-item"><span class="feature-check">✓</span> <span>Multi-Department &amp; Multi-Branch Isolation</span></li>
-          <li class="feature-item"><span class="feature-check">✓</span> <span>Hospital-Sponsored Doctor &amp; Patient Access</span></li>
-          <li class="feature-item"><span class="feature-check">✓</span> <span>Custom Clinical Outcome &amp; Audit Reports</span></li>
-          <li class="feature-item"><span class="feature-check">✓</span> <span>Custom EHR &amp; Hospital API Integration</span></li>
-          <li class="feature-item"><span class="feature-check">✓</span> <span>Dedicated Account Manager &amp; 24/7 SLA</span></li>
+          <li class="feature-item"><span class="feature-check">✓</span> <span><b>Unlimited</b> Doctor &amp; Patient Records</span></li>
+          <li class="feature-item"><span class="feature-check">✓</span> <span>Custom Clinical Reports &amp; Branding</span></li>
+          <li class="feature-item"><span class="feature-check">✓</span> <span>12 Months Full Clinic Access</span></li>
         </ul>
 
         <button type="button" class="btn-subscribe btn-subscribe-outline" data-plan="hosp_enterprise">
-          <span>Subscribe Now</span>
+          <span>Select Plan</span>
         </button>
       </div>
 

@@ -9,9 +9,10 @@ let activeCoupon = null;
 let currentSubData = null;
 
 const HOSPITAL_PRICES = {
-  hosp_basic: { monthly: 499, yearly: 4990 },
-  hosp_pro: { monthly: 999, yearly: 9990 },
-  hosp_enterprise: { monthly: 2499, yearly: 24990 }
+  hosp_trial: { monthly: 0, yearly: 0 },
+  hosp_basic: { monthly: 100, yearly: 100 },
+  hosp_pro: { monthly: 300, yearly: 300 },
+  hosp_enterprise: { monthly: 999, yearly: 999 }
 };
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -195,16 +196,7 @@ async function startSubscriptionCheckout(planCode) {
       });
       rzp.open();
     } else {
-      // Direct mock simulation fallback if Razorpay CDN blocked
-      const confirmSim = confirm(`[Razorpay Test Mode] Confirm simulated payment of ₹${checkoutRes.amount_rupees}?`);
-      if (confirmSim) {
-        await verifySubscriptionPayment({
-          razorpay_order_id: checkoutRes.order_id,
-          razorpay_payment_id: `pay_sim_${Date.now()}`,
-          razorpay_signature: "test_sig_MultiTherapyApproved2026",
-          payment_code: checkoutRes.payment_code
-        });
-      }
+      showSubAlert("Razorpay payment gateway script could not load. Please refresh and try again.", "danger");
     }
 
   } catch (err) {

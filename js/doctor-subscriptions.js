@@ -9,8 +9,9 @@ let activeCoupon = null;
 
 const DOCTOR_PRICES = {
   doc_free: { monthly: 0, yearly: 0 },
-  doc_pro: { monthly: 299, yearly: 2990 },
-  doc_premium: { monthly: 499, yearly: 4990 }
+  doc_pro: { monthly: 100, yearly: 100 },
+  doc_premium: { monthly: 300, yearly: 300 },
+  doc_annual: { monthly: 999, yearly: 999 }
 };
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -196,15 +197,7 @@ async function startDoctorCheckout(planCode) {
       });
       rzp.open();
     } else {
-      const confirmSim = confirm(`[Razorpay Test Mode] Confirm simulated payment of ₹${checkoutRes.amount_rupees}?`);
-      if (confirmSim) {
-        await verifyDoctorPayment({
-          razorpay_order_id: checkoutRes.order_id,
-          razorpay_payment_id: `pay_doc_${Date.now()}`,
-          razorpay_signature: "test_sig_MultiTherapyDoc2026",
-          payment_code: checkoutRes.payment_code
-        });
-      }
+      showSubAlert("Razorpay payment gateway script could not load. Please refresh and try again.", "danger");
     }
 
   } catch (err) {

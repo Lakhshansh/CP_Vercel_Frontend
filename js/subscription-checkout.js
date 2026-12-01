@@ -10,12 +10,14 @@ let appliedCoupon = null; // { code, discount_amount, discount_type }
 let currentUser = null;
 
 const DEFAULT_PLANS_MAP = {
-  1: { plan_id: 1, name: "Hospital Basic", code: "hospital_basic", user_type: "hospital", monthly_price: 499, yearly_price: 4990, desc: "For therapy studios and emerging outpatient clinics." },
-  2: { plan_id: 2, name: "Hospital Professional", code: "hospital_pro", user_type: "hospital", monthly_price: 999, yearly_price: 9990, desc: "For established rehabilitation hospitals and clinical departments." },
-  3: { plan_id: 3, name: "Hospital Enterprise", code: "hospital_enterprise", user_type: "hospital", monthly_price: 2499, yearly_price: 24990, desc: "Unlimited clinic capacity with 100% staff and patient sponsorship." },
-  4: { plan_id: 4, name: "Doctor Free", code: "doctor_free", user_type: "doctor", monthly_price: 0, yearly_price: 0, desc: "Basic profile in doctor specialist directory." },
-  5: { plan_id: 5, name: "Doctor Pro", code: "doctor_pro", user_type: "doctor", monthly_price: 299, yearly_price: 2990, desc: "HD tele-therapy video, digital prescriptions, and 30 active patients." },
-  6: { plan_id: 6, name: "Doctor Premium", code: "doctor_premium", user_type: "doctor", monthly_price: 499, yearly_price: 4990, desc: "Unlimited patients, top specialist badge, and team collaboration." },
+  30001: { plan_id: 30001, name: "7 Days Free Trial (Hospital)", code: "hosp_trial", user_type: "hospital", monthly_price: 0, yearly_price: 0, duration_days: 7, desc: "7-day free trial for new Hospital / Clinic accounts." },
+  1: { plan_id: 1, name: "1 Month (Hospital / Clinic)", code: "hosp_basic", user_type: "hospital", monthly_price: 100, yearly_price: 100, duration_days: 30, desc: "Full hospital & clinic access for 1 month." },
+  2: { plan_id: 2, name: "6 Months (Hospital / Clinic)", code: "hosp_pro", user_type: "hospital", monthly_price: 300, yearly_price: 300, duration_days: 180, desc: "Full hospital & clinic access for 6 months." },
+  3: { plan_id: 3, name: "12 Months (Hospital / Clinic)", code: "hosp_enterprise", user_type: "hospital", monthly_price: 999, yearly_price: 999, duration_days: 365, desc: "Full hospital & clinic access for 12 months." },
+  4: { plan_id: 4, name: "7 Days Free Trial (Doctor)", code: "doc_free", user_type: "doctor", monthly_price: 0, yearly_price: 0, duration_days: 7, desc: "7-day free trial for new Doctor accounts." },
+  5: { plan_id: 5, name: "1 Month (Doctor)", code: "doc_pro", user_type: "doctor", monthly_price: 100, yearly_price: 100, duration_days: 30, desc: "Full Doctor portal access for 1 month." },
+  6: { plan_id: 6, name: "6 Months (Doctor)", code: "doc_premium", user_type: "doctor", monthly_price: 300, yearly_price: 300, duration_days: 180, desc: "Full Doctor portal access for 6 months." },
+  30002: { plan_id: 30002, name: "12 Months (Doctor)", code: "doc_annual", user_type: "doctor", monthly_price: 999, yearly_price: 999, duration_days: 365, desc: "Full Doctor portal access for 12 months." },
   7: { plan_id: 7, name: "Patient Free", code: "patient_free", user_type: "patient", monthly_price: 0, yearly_price: 0, desc: "Essential medical records view and in-clinic appointment booking." },
   8: { plan_id: 8, name: "Patient Premium", code: "patient_premium", user_type: "patient", monthly_price: 99, yearly_price: 990, desc: "50+ HD exercise video regimens, mobility milestones, and 3 family accounts." }
 };

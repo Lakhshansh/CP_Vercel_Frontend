@@ -14,6 +14,10 @@
       "destination": "/api/login?action=session"
     },
     {
+      "source": "/api/subscriptions/:subpath*",
+      "destination": "/api/admin-stats?action=sub-public&subpath=:subpath*"
+    },
+    {
       "source": "/api/admin/doctor-documents/preview",
       "destination": "/api/admin-stats?action=view-doctor-doc"
     },

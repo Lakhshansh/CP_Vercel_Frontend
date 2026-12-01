@@ -11,15 +11,17 @@ let currentUser = null;
 
 // Default plans fallback if remote server is booting
 const DEFAULT_PLANS = [
-  // Hospital
-  { plan_id: 1, code: 'hospital_basic', name: 'Basic', user_type: 'hospital', monthly_price: 499.00, yearly_price: 4990.00, features: ['Up to 5 Doctors & Therapists', 'Up to 50 Patient Profiles', 'Appointments & Therapy Scheduler', 'Standard Email Support'], limits: { doctors: 5, patients: 50 }, is_active: 1 },
-  { plan_id: 2, code: 'hospital_pro', name: 'Professional', user_type: 'hospital', monthly_price: 999.00, yearly_price: 9990.00, features: ['Up to 20 Doctors & Therapists', 'Up to 250 Patient Profiles', 'Priority Tele-Therapy HD Video', 'Digital Prescription & Progress Notes', 'Automated Patient Quota Tracking', 'Priority Support Desk'], limits: { doctors: 20, patients: 250 }, is_active: 1 },
-  { plan_id: 3, code: 'hospital_enterprise', name: 'Enterprise', user_type: 'hospital', monthly_price: 2499.00, yearly_price: 24990.00, features: ['Unlimited Doctors & Specialists', 'Unlimited Patient Profiles', 'Complete Hospital-Sponsored Access', 'Dedicated Account Manager', 'Custom Clinic Branding & Reports', 'Full Tele-Therapy & AI Exercises Suite', '24/7 Dedicated Support'], limits: { doctors: 9999, patients: 9999 }, is_active: 1 },
+  // Hospital / Clinic
+  { plan_id: 30001, code: 'hosp_trial', user_type: 'hospital', name: '7 Days Free Trial', monthly_price: 0.00, yearly_price: 0.00, duration_days: 7, features: ['Up to 10 Doctor Profiles', 'Patient & Appointment Management', '7-Day Full Clinic Trial', 'No Auto-Renewal'], limits: { doctors: 10, patients: 100 }, is_active: 1 },
+  { plan_id: 1, code: 'hosp_basic', user_type: 'hospital', name: '1 Month', monthly_price: 100.00, yearly_price: 100.00, duration_days: 30, features: ['Up to 5 Doctors & Therapists', 'Up to 50 Patient Profiles', 'Appointments & Therapy Scheduler', 'Standard Email Support'], limits: { doctors: 5, patients: 50 }, is_active: 1 },
+  { plan_id: 2, code: 'hosp_pro', user_type: 'hospital', name: '6 Months', monthly_price: 300.00, yearly_price: 300.00, duration_days: 180, features: ['Up to 20 Doctors & Therapists', 'Up to 250 Patient Profiles', 'Priority Tele-Therapy HD Video', 'Digital Prescription & Progress Notes', 'Priority Support Desk'], limits: { doctors: 20, patients: 250 }, is_active: 1 },
+  { plan_id: 3, code: 'hosp_enterprise', user_type: 'hospital', name: '12 Months', monthly_price: 999.00, yearly_price: 999.00, duration_days: 365, features: ['Unlimited Doctors & Specialists', 'Unlimited Patient Profiles', 'Complete Hospital-Sponsored Access', 'Custom Clinic Branding & Reports', '24/7 Dedicated Support'], limits: { doctors: 9999, patients: 9999 }, is_active: 1 },
   // Doctor
-  { plan_id: 4, code: 'doctor_free', name: 'Free', user_type: 'doctor', monthly_price: 0.00, yearly_price: 0.00, features: ['Standard Profile in Doctor Directory', 'Up to 5 Patient Consultations / Month', 'Basic Appointment Logging', 'Community Forum Access'], limits: { patients: 5 }, is_active: 1 },
-  { plan_id: 5, code: 'doctor_pro', name: 'Pro', user_type: 'doctor', monthly_price: 299.00, yearly_price: 2990.00, features: ['Up to 30 Active Patients', 'Priority Directory Placement & Badging', 'Tele-Therapy Video Consultations', 'Digital Prescription Generator', 'Email & SMS Reminders', 'Automated Progress Reports'], limits: { patients: 30 }, is_active: 1 },
-  { plan_id: 6, code: 'doctor_premium', name: 'Premium', user_type: 'doctor', monthly_price: 499.00, yearly_price: 4990.00, features: ['Unlimited Patients & Tele-Therapy', 'Verified Top Doctor Badge', 'Multi-Specialty Care Team Collaboration', 'Custom Clinic Letterhead Export', 'Direct WhatsApp Patient Reminders', 'Dedicated Specialist Concierge Support'], limits: { patients: 9999 }, is_active: 1 },
-  // Patient
+  { plan_id: 4, code: 'doc_free', user_type: 'doctor', name: '7 Days Free Trial', monthly_price: 0.00, yearly_price: 0.00, duration_days: 7, features: ['Full Doctor Profile in Directory', 'Patient & Appointment Management', '7-Day Full Trial Access', 'No Auto-Renewal'], limits: { patients: 50 }, is_active: 1 },
+  { plan_id: 5, code: 'doc_pro', user_type: 'doctor', name: '1 Month', monthly_price: 100.00, yearly_price: 100.00, duration_days: 30, features: ['Active Patient Management', 'Appointments & Clinical Schedule', 'Digital Prescription & Notes', 'Standard Email Support'], limits: { patients: 100 }, is_active: 1 },
+  { plan_id: 6, code: 'doc_premium', user_type: 'doctor', name: '6 Months', monthly_price: 300.00, yearly_price: 300.00, duration_days: 180, features: ['Unlimited Patient Records', 'Priority Directory Placement', 'Clinical Progress Reports', 'Priority Support'], limits: { patients: 9999 }, is_active: 1 },
+  { plan_id: 30002, code: 'doc_annual', user_type: 'doctor', name: '12 Months', monthly_price: 999.00, yearly_price: 999.00, duration_days: 365, features: ['Unlimited Patient Records', 'Appointments & Clinical Reports', 'Priority Directory Listing', '12-Month Full Access'], limits: { patients: 9999 }, is_active: 1 },
+  // Patient (Unchanged)
   { plan_id: 7, code: 'patient_free', name: 'Free', user_type: 'patient', monthly_price: 0.00, yearly_price: 0.00, features: ['Basic Profile & Medical Records View', 'Book Appointments with Doctors', 'Access to 10 Starter Exercise Guides', 'Email Appointment Confirmations'], limits: { family_accounts: 1 }, is_active: 1 },
   { plan_id: 8, code: 'patient_premium', name: 'Premium', user_type: 'patient', monthly_price: 99.00, yearly_price: 990.00, features: ['Full Video Exercise Library (50+ HD Regimens)', 'Daily Therapy Progress Tracker & Milestones', 'Priority Booking with Lead Therapists', 'Up to 3 Family Caregiver Accounts', 'Direct WhatsApp Specialist Notifications', 'Detailed Monthly Rehabilitation PDF Export'], limits: { family_accounts: 3 }, is_active: 1 }
 ];
@@ -172,14 +174,18 @@ function renderPricingCards() {
   }
 
   gridEl.innerHTML = rolePlans.map(plan => {
-    const isPopular = plan.name.toLowerCase().includes("pro") || plan.name.toLowerCase().includes("premium");
-    const price = isYearly ? plan.yearly_price : plan.monthly_price;
+    const isFixedDuration = plan.user_type === "doctor" || plan.user_type === "hospital";
+    const durDays = Number(plan.duration_days || 0);
+    const isPopular = plan.name.toLowerCase().includes("6 months") || plan.name.toLowerCase().includes("pro") || plan.name.toLowerCase().includes("premium");
+    const price = isFixedDuration ? plan.monthly_price : (isYearly ? plan.yearly_price : plan.monthly_price);
     const formattedPrice = Number(price).toLocaleString('en-IN');
-    const cycleText = Number(price) === 0 ? "forever" : (isYearly ? "/ year" : "/ month");
+    const cycleText = isFixedDuration
+      ? (durDays === 7 ? "/ 7 days (Free Trial)" : durDays === 365 ? "/ 12 months" : durDays === 180 ? "/ 6 months" : "/ 1 month")
+      : (Number(price) === 0 ? "forever" : (isYearly ? "/ year" : "/ month"));
 
-    // Savings on yearly
+    // Savings on yearly (Patient plans)
     let savingsHtml = "";
-    if (isYearly && Number(price) > 0) {
+    if (!isFixedDuration && isYearly && Number(price) > 0) {
       const monthlyEquiv = Math.round(price / 12);
       const normalYearly = plan.monthly_price * 12;
       const saved = normalYearly - price;
