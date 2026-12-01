@@ -419,20 +419,27 @@ footer.mt-unified-footer,
   overflow-x: hidden !important;
 }
 
+/* Patient/Doctor/Therapist Dashboard main-content flush layout beside sidebar */
+.page-patient-home .mt-main-content {
+  padding: 0 !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+}
+
 .mt-unified-footer .mt-footer-container,
 .mt-footer-container {
   max-width: 1360px !important;
   margin: 0 auto !important;
-  padding: 0 36px !important;
+  padding: 0 32px !important;
   box-sizing: border-box !important;
   width: 100% !important;
 }
 
-/* 4-Column Grid Layout */
+/* 4-Column Grid Layout (equal balanced minmax(0, 1fr) tracks) */
 .mt-unified-footer .mt-footer-grid,
 .mt-footer-grid {
   display: grid !important;
-  grid-template-columns: 1.4fr 0.8fr 0.9fr 1.2fr !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
   gap: 28px !important;
   margin-bottom: 32px !important;
   align-items: start !important;
@@ -521,16 +528,15 @@ h3.mt-footer-brand-title,
 .doc-footer-brand-title,
 .ph-footer-brand-title,
 .cp-footer-brand-title {
-  font-size: 22px !important;
+  font-size: 21px !important;
   font-weight: 800 !important;
   color: #FFFFFF !important;
-  line-height: 1.15 !important;
+  line-height: 1.2 !important;
   letter-spacing: -0.2px !important;
   margin: 0 !important;
   padding: 0 !important;
-  white-space: nowrap !important;
-  overflow: visible !important;
-  text-overflow: clip !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.35) !important;
 }
 
@@ -757,15 +763,28 @@ span.mt-footer-brand-tagline,
 }
 
 /* Responsive Adaptations Across Breakpoints */
+@media (max-width: 1180px) and (min-width: 992px) {
+  .mt-main-content .mt-unified-footer .mt-footer-grid,
+  .mt-main-content .mt-footer-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 28px !important;
+  }
+  .mt-main-content .mt-unified-footer .mt-footer-col.mt-col-divider,
+  .mt-main-content .mt-footer-col.mt-col-divider {
+    border-right: none !important;
+    padding-right: 0 !important;
+  }
+}
+
 @media (max-width: 1200px) and (min-width: 992px) {
   .mt-unified-footer .mt-footer-grid,
   .mt-footer-grid {
-    grid-template-columns: 1.4fr 0.8fr 0.9fr 1.2fr !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
     gap: 20px !important;
   }
   .mt-unified-footer .mt-footer-col.mt-col-divider,
   .mt-footer-col.mt-col-divider {
-    padding-right: 14px !important;
+    padding-right: 16px !important;
   }
 }
 
@@ -776,7 +795,7 @@ span.mt-footer-brand-tagline,
   }
   .mt-unified-footer .mt-footer-grid,
   .mt-footer-grid {
-    grid-template-columns: 1fr 1fr !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     gap: 32px 28px !important;
   }
   .mt-unified-footer .mt-footer-col.mt-col-divider,
