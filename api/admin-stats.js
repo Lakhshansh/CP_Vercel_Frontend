@@ -1,7 +1,119 @@
 // Serverless function for Vercel: /api/admin-stats
 // Dedicated analytics API querying live TiDB Cloud MySQL database
 const crypto = require("crypto");
+const https = require("https");
 const { handleSuperAdminRoutes, handlePublicSubscriptionRoutes } = require("../lib/admin-super-api");
+
+function sendDoctorVerificationEmail(toEmail, doctorName, statusType, details = {}) {
+  return new Promise((resolve) => {
+    const resendApiKey = process.env.RESEND_API_KEY || "";
+    const sender = process.env.EMAIL_FROM || process.env.RESEND_FROM_EMAIL || "Multi Therapy <onboarding@resend.dev>";
+    if (!toEmail || !resendApiKey) {
+      return resolve({ sent: false, error: !toEmail ? "Missing doctor email" : "Missing RESEND_API_KEY" });
+    }
+
+    const safeName = doctorName ? (String(doctorName).startsWith("Dr.") ? doctorName : `Dr. ${doctorName}`) : "Doctor";
+    const docLabelMap = {
+      degree_certificate: "Doctor Degree / Qualification",
+      medical_registration: "Medical Registration Certificate",
+      identity_proof: "Identity Proof (Aadhaar / PAN / Passport)",
+      hospital_certificate: "Hospital / Clinic Certificate"
+    };
+    const docLabel = docLabelMap[details.docType] || details.docType || "Submitted Document";
+    const remarks = details.remarks ? String(details.remarks) : "Document did not meet verification requirements.";
+
+    let subject = "";
+    let html = "";
+
+    if (statusType === "verified") {
+      subject = "Multi Therapy: Your Doctor Account & Documents are Verified ✓";
+      html = `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
+          <div style="background: linear-gradient(135deg, #06172F 0%, #0875F9 100%); color: #ffffff; padding: 20px 24px;">
+            <h2 style="margin: 0; font-size: 20px;">✓ Doctor Verification Approved</h2>
+            <p style="margin: 4px 0 0; font-size: 13px; color: #cbd5e1;">Multi Therapy Clinical Network</p>
+          </div>
+          <div style="padding: 24px; color: #1e293b; line-height: 1.6;">
+            <p>Dear <strong>${safeName}</strong>,</p>
+            <p>Congratulations! All of your required professional documents have been reviewed and <strong>verified by our Admin team</strong>.</p>
+            <div style="background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; padding: 12px 16px; border-radius: 8px; margin: 16px 0;">
+              <strong>Status:</strong> ✓ Verified Doctor<br>
+              Your profile now displays the <strong>Verified Doctor Tick (✓)</strong> and you can proceed with clinical consultations and appointments.
+            </div>
+            <p><a href="https://www.eidbc.com/doctor-login.html" style="display: inline-block; background: #0875F9; color: #ffffff; text-decoration: none; padding: 10px 20px; border-radius: 8px; font-weight: bold;">Open Doctor Portal</a></p>
+            <p style="font-size: 12px; color: #64748b; margin-top: 20px;">Regards,<br>Multi Therapy Verification Team</p>
+          </div>
+        </div>`;
+    } else if (statusType === "account_removed") {
+      subject = "Multi Therapy: Doctor Verification Failed & Account Removed";
+      html = `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
+          <div style="background: #991b1b; color: #ffffff; padding: 20px 24px;">
+            <h2 style="margin: 0; font-size: 20px;">✕ Doctor Verification Failed</h2>
+            <p style="margin: 4px 0 0; font-size: 13px; color: #fecaca;">Multi Therapy Clinical Network</p>
+          </div>
+          <div style="padding: 24px; color: #1e293b; line-height: 1.6;">
+            <p>Dear <strong>${safeName}</strong>,</p>
+            <p>Your submitted documents could not be verified by our Admin team, and your doctor registration account has been <strong>removed</strong>.</p>
+            <div style="background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; padding: 12px 16px; border-radius: 8px; margin: 16px 0;">
+              <strong>Reason:</strong> ${remarks}
+            </div>
+            <p>If you believe this was in error, please contact Multi Therapy support or re-register with valid credentials.</p>
+            <p style="font-size: 12px; color: #64748b; margin-top: 20px;">Regards,<br>Multi Therapy Verification Team</p>
+          </div>
+        </div>`;
+    } else {
+      subject = `Multi Therapy: Document Verification Not Approved (${docLabel})`;
+      html = `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
+          <div style="background: #b91c1c; color: #ffffff; padding: 20px 24px;">
+            <h2 style="margin: 0; font-size: 20px;">Document Verification Not Approved</h2>
+            <p style="margin: 4px 0 0; font-size: 13px; color: #fecaca;">Multi Therapy Clinical Network</p>
+          </div>
+          <div style="padding: 24px; color: #1e293b; line-height: 1.6;">
+            <p>Dear <strong>${safeName}</strong>,</p>
+            <p>Your verification was <strong>not approved</strong> for the following document:</p>
+            <div style="background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; padding: 12px 16px; border-radius: 8px; margin: 16px 0;">
+              <strong>Document:</strong> ${docLabel}<br>
+              <strong>Admin Remarks:</strong> ${remarks}
+            </div>
+            <p>Please log in to the Doctor Portal to upload a valid replacement document. Accounts with invalid or unverified credentials may be removed by Admin.</p>
+            <p><a href="https://www.eidbc.com/doctor-home.html#doctorDocVerificationSection" style="display: inline-block; background: #0875F9; color: #ffffff; text-decoration: none; padding: 10px 20px; border-radius: 8px; font-weight: bold;">Review Verification Status</a></p>
+            <p style="font-size: 12px; color: #64748b; margin-top: 20px;">Regards,<br>Multi Therapy Verification Team</p>
+          </div>
+        </div>`;
+    }
+
+    const postData = JSON.stringify({ from: sender, to: [toEmail], subject, html });
+    const req = https.request(
+      "https://api.resend.com/emails",
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${resendApiKey}`,
+          "Content-Type": "application/json",
+          "Content-Length": Buffer.byteLength(postData)
+        },
+        timeout: 10000
+      },
+      (res) => {
+        let data = "";
+        res.on("data", (c) => (data += c));
+        res.on("end", () => {
+          if (res.statusCode >= 200 && res.statusCode < 300) {
+            resolve({ sent: true, error: null });
+          } else {
+            resolve({ sent: false, error: data || `HTTP ${res.statusCode}` });
+          }
+        });
+      }
+    );
+    req.on("error", (err) => resolve({ sent: false, error: err.message }));
+    req.on("timeout", () => { req.destroy(); resolve({ sent: false, error: "Email request timed out" }); });
+    req.write(postData);
+    req.end();
+  });
+}
 let mysql = null;
 try {
   mysql = require("mysql2/promise");
@@ -854,19 +966,54 @@ async function handleAdminDoctors(req, res) {
 
   try {
     if (req.method === "DELETE") {
-      const doctorId = parseInt((req.query && req.query.doctor_id) || (req.url || "").split("/").pop(), 10);
+      const doctorId = parseInt((req.query && req.query.doctor_id) || (req.url || "").split("?")[0].split("/").pop(), 10);
       if (!doctorId) {
         await conn.end();
         return res.status(400).json({ success: false, message: "Valid doctor_id is required." });
       }
-      const [existing] = await conn.execute("SELECT doctor_id, user_id FROM doctors WHERE doctor_id = ? LIMIT 1", [doctorId]);
+      let body = req.body || {};
+      if (typeof body === "string") {
+        try { body = JSON.parse(body); } catch (_) { body = {}; }
+      }
+      const removeReason = (body.reason || (req.query && req.query.reason) || "").toString().trim();
+      const sendEmailFlag = body.send_email !== false && (req.query && req.query.send_email !== "false");
+
+      const [existing] = await conn.execute(
+        "SELECT doctor_id, user_id, name, email FROM doctors WHERE doctor_id = ? LIMIT 1",
+        [doctorId]
+      );
       if (!existing || existing.length === 0) {
         await conn.end();
         return res.status(404).json({ success: false, message: "Doctor not found." });
       }
+      const docRow = existing[0];
+
+      try { await conn.execute("DELETE FROM doctor_documents WHERE doctor_id = ?", [doctorId]); } catch (_) {}
       await conn.execute("DELETE FROM doctors WHERE doctor_id = ?", [doctorId]);
+      if (docRow.user_id) {
+        try {
+          await conn.execute(
+            "DELETE FROM users WHERE user_id = ? AND LOWER(COALESCE(role, '')) IN ('doctor', 'practitioner')",
+            [docRow.user_id]
+          );
+        } catch (_) {}
+      }
       await conn.end();
-      return res.status(200).json({ success: true, message: "Doctor deleted successfully." });
+
+      let emailResult = { sent: false, error: null };
+      if (sendEmailFlag && docRow.email && removeReason) {
+        emailResult = await sendDoctorVerificationEmail(docRow.email, docRow.name, "account_removed", {
+          remarks: removeReason
+        });
+      }
+
+      return res.status(200).json({
+        success: true,
+        email_sent: emailResult.sent,
+        message: emailResult.sent
+          ? "Doctor account removed and notification email sent."
+          : "Doctor account removed successfully."
+      });
     }
 
     // GET: Fetch all doctors from TiDB
@@ -882,6 +1029,7 @@ async function handleAdminDoctors(req, res) {
          registration_number,
          experience_years,
          otp_verified,
+         verification_status,
          created_at
        FROM doctors
        ORDER BY doctor_id DESC`
@@ -899,6 +1047,7 @@ async function handleAdminDoctors(req, res) {
       registration_number: d.registration_number || "",
       experience_years: d.experience_years != null ? Number(d.experience_years) : null,
       otp_verified: Number(d.otp_verified) === 1 ? 1 : 0,
+      verification_status: d.verification_status || (Number(d.otp_verified) === 1 ? "Verified" : "Pending Verification"),
       created_at: d.created_at || null
     }));
 
@@ -1320,12 +1469,21 @@ async function handleVerifyDoctorDoc(req, res) {
   if (!conn) return res.status(503).json({ success: false, message: "Database unavailable." });
   try {
     await ensureDoctorDocsSchema(conn);
-    const [rows] = await conn.query("SELECT doctor_id FROM doctor_documents WHERE doc_id = ? LIMIT 1", [docId]);
+    const [rows] = await conn.query(
+      `SELECT dd.doctor_id, dd.doc_type, d.name AS doctor_name, d.email AS doctor_email
+       FROM doctor_documents dd
+       LEFT JOIN doctors d ON d.doctor_id = dd.doctor_id
+       WHERE dd.doc_id = ? LIMIT 1`,
+      [docId]
+    );
     if (!rows || rows.length === 0) {
       await conn.end();
       return res.status(404).json({ success: false, message: "Document not found." });
     }
     const doctorId = rows[0].doctor_id;
+    const docType = rows[0].doc_type;
+    const doctorName = rows[0].doctor_name;
+    const doctorEmail = rows[0].doctor_email;
 
     await conn.query(
       `UPDATE doctor_documents
@@ -1337,13 +1495,29 @@ async function handleVerifyDoctorDoc(req, res) {
     const doctorOverallStatus = await recomputeDoctorVerificationStatus(conn, doctorId);
     await conn.end();
 
+    let emailResult = { sent: false, error: null };
+    if (doctorEmail) {
+      if (newStatus === "Rejected" || newStatus === "Resubmission Required") {
+        emailResult = await sendDoctorVerificationEmail(doctorEmail, doctorName, "rejected", {
+          docType,
+          remarks
+        });
+      } else if (doctorOverallStatus === "Verified") {
+        emailResult = await sendDoctorVerificationEmail(doctorEmail, doctorName, "verified", {
+          docType
+        });
+      }
+    }
+
     return res.status(200).json({
       success: true,
       doc_id: docId,
       doctor_id: doctorId,
       document_status: newStatus,
       doctor_verification_status: doctorOverallStatus,
-      message: `Document marked as ${newStatus}. Doctor overall status: ${doctorOverallStatus}.`
+      email_sent: emailResult.sent,
+      email_error: emailResult.error,
+      message: `Document marked as ${newStatus}. Doctor overall status: ${doctorOverallStatus}.${emailResult.sent ? " Notification email sent to doctor." : ""}`
     });
   } catch (err) {
     if (conn) try { await conn.end(); } catch (_) {}

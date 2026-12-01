@@ -1330,7 +1330,8 @@ function renderSpecialistsList() {
         availability: `${d.available_days || "Mon – Sat"} • ${d.available_timings || "09:00 AM – 05:00 PM"}`,
         rating: d.rating ? `${d.rating} ★ (${d.reviews_count || 24} Reviews)` : "4.9 ★ (24 Reviews)",
         therapy_type: d.therapy_type || d.specialization || "Pediatric Neurology",
-        profile_photo: d.profile_photo || "./images/doctor-avatar.jpg"
+        profile_photo: d.profile_photo || "./images/doctor-avatar.jpg",
+        is_verified: Boolean(d.is_verified) || String(d.verification_status || "").toLowerCase() === "verified"
       });
     });
   }
@@ -1421,7 +1422,10 @@ function renderSpecialistsList() {
           <span class="apt-doc-status-dot" title="Active on Clinical Roster"></span>
         </div>
         <div class="apt-doc-info">
-          <h4 class="apt-doc-name">${escapeHtml(s.name)}</h4>
+          <h4 class="apt-doc-name">
+            ${escapeHtml(s.name)}
+            ${s.is_verified ? `<span title="Verified Doctor" style="display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:#0875F9;color:#fff;font-size:11px;font-weight:800;vertical-align:middle;margin-left:4px;">✓</span>` : ""}
+          </h4>
           <div class="apt-doc-spec">${escapeHtml(s.specialization)}</div>
           <div class="apt-doc-meta-row">
             <span class="apt-doc-experience-badge">★ ${escapeHtml(s.experience || '12+ Years Exp')}</span>

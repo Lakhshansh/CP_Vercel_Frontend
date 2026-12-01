@@ -314,7 +314,12 @@
                 : `<div class="doc-cell-avatar">${initial}</div>`
               }
               <div>
-                <strong style="color: var(--doc-navy-dark); font-size: 14.5px;">${escapeHtml(d.name || '-')}</strong>
+                <strong style="color: var(--doc-navy-dark); font-size: 14.5px;">
+                  ${escapeHtml(d.name || '-')}
+                  ${(String(d.verification_status || '').toLowerCase() === 'verified' || d.otp_verified)
+                    ? `<span title="Verified Doctor" style="display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:#0875F9;color:#fff;font-size:11px;font-weight:800;margin-left:4px;vertical-align:middle;">✓</span>`
+                    : ''}
+                </strong>
                 <div style="font-size: 12px; color: #64748b;">ID: #DOC-${escapeHtml(String(d.doctor_id || '').padStart(3, '0'))}</div>
               </div>
             </div>
@@ -676,9 +681,34 @@
     }
   };
 
-  /**
-   * Toast / Alert banner helper
-   */
+  window.removeUnverifiedDoctorAccount = async function (doctorId, doctorName, defaultReason = "") {
+    const reason = prompt(
+      `Remove ${doctorName || "this doctor"}'s account?\n\nEnter the rejection / removal reason (this will be emailed to the doctor and their account will be permanently deleted):`,
+      defaultReason || "Submitted documents could not be verified by Admin."
+    );
+    if (reason === null) return;
+    const trimmed = reason.trim();
+    if (!trimmed) {
+      alert("A reason is required to remove the doctor's account.");
+      return;
+    }
+    try {
+      const res = await apiRequest(`/api/doctors/${doctorId}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json", ...getAdminHeaders() },
+        body: JSON.stringify({ reason: trimmed, send_email: true })
+      });
+      showPageAlert(res.message || "Doctor account removed and email sent.", "warning");
+      const modalEl = document.getElementById("docPreviewModal");
+      if (modalEl && window.bootstrap && window.bootstrap.Modal) {
+        const inst = window.bootstrap.Modal.getInstance(modalEl);
+        if (inst) inst.hide();
+      }
+      await Promise.all([loadAdminDoctorDocuments(), loadDoctors()]);
+    } catch (err) {
+      alert(err.message || "Failed to remove doctor account.");
+    }
+  };
   function showPageAlert(message, type = "success") {
     const alertEl = document.getElementById("doctorAlert");
     if (!alertEl) return;
@@ -795,13 +825,21 @@
           <div class="border rounded-4 p-3 mb-3 bg-white shadow-sm">
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 pb-2 border-bottom">
               <div>
-                <strong class="text-dark fs-6">${escapeHtml(doc.name)}</strong>
+                <strong class="text-dark fs-6">
+                  ${escapeHtml(doc.name)}
+                  ${doc.verification_status === "Verified"
+                    ? `<span title="Verified Doctor" style="display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:#0875F9;color:#fff;font-size:11px;font-weight:800;margin-left:4px;vertical-align:middle;">✓</span>`
+                    : ""}
+                </strong>
                 <span class="text-muted small ms-2">${escapeHtml(doc.specialization || "")} • ${escapeHtml(doc.email || "")}</span>
               </div>
-              <div>
+              <div class="d-flex flex-wrap align-items-center gap-2">
                 ${doc.verification_status === "Verified"
                   ? `<span class="badge bg-success px-3 py-2">✓ Verified Doctor (3/3 Docs Approved)</span>`
                   : `<span class="badge bg-warning text-dark px-3 py-2">${escapeHtml(doc.verification_status || "Pending Verification")}</span>`}
+                <button type="button" class="btn btn-sm btn-outline-danger fw-bold" onclick="window.removeUnverifiedDoctorAccount(${doc.doctor_id}, '${escapeHtml(doc.name).replace(/'/g, "\\'")}')">
+                  🗑️ Remove Account
+                </button>
               </div>
             </div>
             <div class="d-flex flex-column gap-2">${rowsHtml}</div>
@@ -906,9 +944,18 @@
     const btnApprove = document.getElementById("btnDocApprove");
     const btnReject = document.getElementById("btnDocReject");
     const btnResubmit = document.getElementById("btnDocRequestResubmit");
+    const btnRemoveAcc = document.getElementById("btnDocRemoveAccount");
     if (btnApprove) btnApprove.addEventListener("click", () => submitDocDecision("approve"));
     if (btnReject) btnReject.addEventListener("click", () => submitDocDecision("reject"));
     if (btnResubmit) btnResubmit.addEventListener("click", () => submitDocDecision("resubmit"));
+    if (btnRemoveAcc) {
+      btnRemoveAcc.addEventListener("click", () => {
+        if (!activePreviewDoc) return;
+        const remEl = document.getElementById("docDecisionRemarks");
+        const reason = remEl ? remEl.value.trim() : "";
+        window.removeUnverifiedDoctorAccount(activePreviewDoc.doctor_id, "", reason);
+      });
+    }
     if (typeof window.loadAdminDoctorDocuments === "function") {
       window.loadAdminDoctorDocuments();
     }

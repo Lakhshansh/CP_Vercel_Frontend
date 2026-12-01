@@ -230,9 +230,12 @@
     const cardAvail = document.getElementById("docCardAvailability");
     const heroAvatar = document.getElementById("heroDocAvatar");
 
-    if (heroName) heroName.textContent = docName;
-    if (navName) navName.textContent = docName;
-    if (cardName) cardName.textContent = docName;
+    const verifiedTick = isVerified
+      ? ' <span title="Verified Doctor" style="display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:#0875F9;color:#fff;font-size:11px;font-weight:800;vertical-align:middle;margin-left:4px;">✓</span>'
+      : '';
+    if (heroName) heroName.innerHTML = escapeHtml(docName) + verifiedTick;
+    if (navName) navName.innerHTML = escapeHtml(docName) + verifiedTick;
+    if (cardName) cardName.innerHTML = escapeHtml(docName) + verifiedTick;
     if (cardSpec) cardSpec.textContent = spec;
     if (navRole) navRole.textContent = spec;
     if (cardQual) cardQual.textContent = qual ? qual : "";

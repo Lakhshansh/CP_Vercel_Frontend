@@ -225,7 +225,9 @@ module.exports = async function handler(req, res) {
           d.available_timings,
           d.consultation_fee,
           d.rating,
-          d.reviews_count
+          d.reviews_count,
+          d.verification_status,
+          d.otp_verified
         FROM doctors d
         LEFT JOIN users u ON u.user_id = d.user_id
         ORDER BY d.doctor_id DESC
@@ -247,7 +249,9 @@ module.exports = async function handler(req, res) {
         available_timings: d.available_timings || "09:00 AM – 05:00 PM",
         consultation_fee: Number(d.consultation_fee || DEFAULT_CONSULTATION_FEE),
         rating: d.rating != null ? Number(d.rating) : 4.9,
-        reviews_count: d.reviews_count != null ? Number(d.reviews_count) : 24
+        reviews_count: d.reviews_count != null ? Number(d.reviews_count) : 24,
+        verification_status: d.verification_status || (d.otp_verified ? "Verified" : "Pending Verification"),
+        is_verified: String(d.verification_status || "").toLowerCase() === "verified" || Boolean(d.otp_verified)
       }));
 
       if (search) {
