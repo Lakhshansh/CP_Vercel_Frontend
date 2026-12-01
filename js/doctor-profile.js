@@ -233,31 +233,36 @@ function setupPhotoControls() {
 
       // 3. Compress image on client-side & display instant high-res preview
       try {
-        if (previewBadge) {
-          previewBadge.style.display = "inline-block";
-          previewBadge.style.background = "#0284c7";
-          previewBadge.textContent = "Optimizing...";
+        if (window._doctorPreviewObjectUrl) {
+          try { URL.revokeObjectURL(window._doctorPreviewObjectUrl); } catch (_) {}
         }
+        const objectUrl = URL.createObjectURL(file);
+        window._doctorPreviewObjectUrl = objectUrl;
 
-        const compressedDataUrl = await compressDoctorPhoto(file, 500, 0.85);
-        pendingPhotoData = compressedDataUrl;
-        pendingPhotoFile = file;
-
-        // Display preview image immediately
         if (avatarImg) {
-          avatarImg.src = compressedDataUrl;
+          avatarImg.src = objectUrl;
           avatarImg.style.display = "block";
         }
         if (avatarEl) avatarEl.style.display = "none";
 
         if (previewBadge) {
           previewBadge.style.display = "inline-block";
+          previewBadge.style.background = "#0284c7";
+          previewBadge.textContent = `Optimizing: ${file.name}...`;
+        }
+
+        const compressedDataUrl = await compressDoctorPhoto(file, 500, 0.85);
+        pendingPhotoData = compressedDataUrl;
+        pendingPhotoFile = file;
+
+        if (previewBadge) {
+          previewBadge.style.display = "inline-block";
           previewBadge.style.background = "#f59e0b";
-          previewBadge.textContent = "Preview (Unsaved)";
+          previewBadge.textContent = `Preview: ${file.name}`;
         }
 
         updatePhotoButtons(true, true);
-        showToast("Photo preview ready. Click 'Save Photo' to update in database.");
+        showToast(`Selected "${file.name}". Click 'Save Photo' to update in database.`);
       } catch (err) {
         showProfileAlert(`Failed to process photo: ${err.message}`, "danger");
       }

@@ -145,28 +145,31 @@ function setupPhotoControls() {
         return;
       }
 
-      // 3. Read image and display instant client-side preview
+      // 3. Instant preview via URL.createObjectURL() + display filename, then read base64 for upload
+      if (window._patientPreviewObjectUrl) {
+        try { URL.revokeObjectURL(window._patientPreviewObjectUrl); } catch (_) {}
+      }
+      const objectUrl = URL.createObjectURL(file);
+      window._patientPreviewObjectUrl = objectUrl;
+
+      if (avatarImg) {
+        avatarImg.src = objectUrl;
+        avatarImg.style.display = "block";
+      }
+      if (avatarEl) avatarEl.style.display = "none";
+
+      if (previewBadge) {
+        previewBadge.style.display = "inline-block";
+        previewBadge.style.background = "#f59e0b";
+        previewBadge.textContent = `Preview: ${file.name}`;
+      }
+
       const reader = new FileReader();
       reader.onload = (event) => {
-        const dataUrl = event.target.result;
-        pendingPhotoData = dataUrl;
+        pendingPhotoData = event.target.result;
         pendingPhotoFile = file;
-
-        // Display preview image
-        if (avatarImg) {
-          avatarImg.src = dataUrl;
-          avatarImg.style.display = "block";
-        }
-        if (avatarEl) avatarEl.style.display = "none";
-
-        if (previewBadge) {
-          previewBadge.style.display = "inline-block";
-          previewBadge.style.background = "#f59e0b";
-          previewBadge.textContent = "Preview (Unsaved)";
-        }
-
         updatePhotoButtons(true, true);
-        showToast("Photo preview ready. Click 'Save Photo' or 'Save Changes' to update in database.");
+        showToast(`Selected "${file.name}". Click 'Save Photo' to update in database.`);
       };
 
       reader.onerror = () => {
