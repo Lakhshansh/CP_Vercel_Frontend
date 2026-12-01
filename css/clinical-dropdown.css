@@ -432,12 +432,13 @@ footer.mt-unified-footer,
 .mt-unified-footer .mt-footer-grid,
 .mt-footer-grid {
   display: grid !important;
-  grid-template-columns: minmax(260px, 1.6fr) minmax(150px, 1fr) minmax(160px, 1fr) minmax(240px, 1.4fr) !important;
-  gap: 32px !important;
+  grid-template-columns: 1.4fr 0.8fr 0.9fr 1.2fr !important;
+  gap: 28px !important;
   margin-bottom: 32px !important;
   align-items: start !important;
   box-sizing: border-box !important;
   width: 100% !important;
+  max-width: 100% !important;
 }
 
 /* Subtle Vertical Dividers on Desktop */
@@ -445,6 +446,8 @@ footer.mt-unified-footer,
 .mt-footer-col {
   box-sizing: border-box !important;
   min-width: 0 !important;
+  width: 100% !important;
+  max-width: 100% !important;
   display: flex !important;
   flex-direction: column !important;
 }
@@ -452,7 +455,7 @@ footer.mt-unified-footer,
 .mt-unified-footer .mt-footer-col.mt-col-divider,
 .mt-footer-col.mt-col-divider {
   border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
-  padding-right: 24px !important;
+  padding-right: 20px !important;
 }
 
 .mt-unified-footer .mt-footer-col:first-child,
@@ -531,7 +534,7 @@ h3.mt-footer-brand-title,
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.35) !important;
 }
 
-/* 2. Tagline: Bright Cyan (#00D9FF), fully visible on a single line */
+/* 2. Tagline: Bright Cyan (#00D9FF), wraps safely on narrow widths */
 .mt-unified-footer .mt-footer-brand-tagline,
 .mt-footer-brand-tagline,
 div.mt-footer-brand-tagline,
@@ -547,9 +550,8 @@ span.mt-footer-brand-tagline,
   margin: 0 !important;
   padding: 0 !important;
   line-height: 1.3 !important;
-  white-space: nowrap !important;
-  overflow: visible !important;
-  text-overflow: clip !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
   display: block !important;
 }
 
@@ -642,6 +644,17 @@ span.mt-footer-brand-tagline,
   font-size: 13.5px !important;
   color: #cbd5e1 !important;
   line-height: 1.5 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+.mt-footer-contact-item > div:last-child {
+  min-width: 0 !important;
+  flex: 1 1 0% !important;
+  max-width: 100% !important;
+  overflow-wrap: anywhere !important;
+  word-break: break-word !important;
 }
 
 .mt-footer-org-name {
@@ -651,12 +664,16 @@ span.mt-footer-brand-tagline,
   line-height: 1.35 !important;
   margin-bottom: 3px !important;
   letter-spacing: 0.2px !important;
+  overflow-wrap: anywhere !important;
 }
 
 .mt-footer-address-text {
   font-size: 13px !important;
   color: #cbd5e1 !important;
   line-height: 1.55 !important;
+  overflow-wrap: anywhere !important;
+  word-break: break-word !important;
+  max-width: 100% !important;
 }
 
 .mt-footer-icon-box {
@@ -742,12 +759,12 @@ span.mt-footer-brand-tagline,
 @media (max-width: 1200px) and (min-width: 992px) {
   .mt-unified-footer .mt-footer-grid,
   .mt-footer-grid {
-    grid-template-columns: 1.4fr 1fr 1fr 1.3fr !important;
-    gap: 24px !important;
+    grid-template-columns: 1.4fr 0.8fr 0.9fr 1.2fr !important;
+    gap: 20px !important;
   }
   .mt-unified-footer .mt-footer-col.mt-col-divider,
   .mt-footer-col.mt-col-divider {
-    padding-right: 18px !important;
+    padding-right: 14px !important;
   }
 }
 
