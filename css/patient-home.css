@@ -945,14 +945,8 @@ body {
 
 .ph-search-grid.ph-search-grid-single .ph-form-row {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-}
-
-@media (max-width: 900px) {
-  .ph-search-grid.ph-search-grid-single .ph-form-row {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
 }
 
 @media (max-width: 600px) {

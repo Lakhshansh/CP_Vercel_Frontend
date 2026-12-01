@@ -469,14 +469,12 @@ function initTherapistSearch() {
     const loc = document.getElementById("therapistLocation")?.value || "";
     const state = document.getElementById("therapistState")?.value || "";
     const city = document.getElementById("therapistCity")?.value || "";
-    const schedule = document.getElementById("therapistAvailability")?.value || "";
 
     const params = new URLSearchParams();
     if (type) params.set("therapy_type", type);
     if (loc) params.set("location", loc);
     if (city) params.set("city", city);
     if (state) params.set("state", state);
-    if (schedule) params.set("schedule", schedule);
 
     const modal = document.getElementById("therapistModal");
     const resultsContainer = document.getElementById("therapistResultsList");
