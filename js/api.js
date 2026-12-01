@@ -330,6 +330,18 @@ function renderNavbarUser(user) {
     };
   }
 
+  const rawPhoto = (user && (user.profile_photo || user.photo || user.profile_photo_url)) || "";
+  const hasValidPhoto = Boolean(
+    rawPhoto &&
+    typeof rawPhoto === "string" &&
+    rawPhoto.trim() !== "" &&
+    rawPhoto !== "REMOVE" &&
+    !rawPhoto.includes("doctor-avatar.svg") &&
+    !rawPhoto.includes("patient-avatar.svg") &&
+    !rawPhoto.includes("undefined") &&
+    !rawPhoto.includes("null")
+  );
+
   if (hasValidPhoto) {
     let photoSrc = rawPhoto;
     if (typeof CdnManager !== "undefined" && CdnManager.buildCdnUrl) {
