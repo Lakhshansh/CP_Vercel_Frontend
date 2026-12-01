@@ -303,7 +303,9 @@ async function handleSessionCheck(req, res) {
 // ---------------------------------------------------------------------------
 async function handleDoctorHome(req, res) {
   const query = req.query || {};
-  const userId = query.user_id || req.headers["x-user-id"];
+  const cookies = parseCookies(req);
+  const cookiePayload = verifySessionToken(cookies.mt_session);
+  const userId = query.user_id || req.headers["x-user-id"] || (cookiePayload ? cookiePayload.user_id : null);
   if (!userId) {
     return res.status(401).json({
       success: false,
@@ -313,17 +315,15 @@ async function handleDoctorHome(req, res) {
 
   const conn = await getDbConnection();
   if (!conn) {
-    return res.status(200).json({
-      success: true,
-      stats: { total_patients: 12, today_appointments: 4, active_therapists: 3, progress_reports: 8 },
-      schedule: [],
-      patient_overview: []
+    return res.status(503).json({
+      success: false,
+      error: "Database temporarily unavailable. Please try again."
     });
   }
 
   try {
     const [userRows] = await conn.execute(
-      "SELECT user_id, username, email, role FROM users WHERE user_id = ? LIMIT 1",
+      "SELECT user_id, username, email, role, profile_photo FROM users WHERE user_id = ? LIMIT 1",
       [userId]
     );
 
@@ -332,7 +332,8 @@ async function handleDoctorHome(req, res) {
       return res.status(404).json({ success: false, error: "Doctor user not found." });
     }
 
-    const role = (userRows[0].role || "").toLowerCase();
+    const u = userRows[0];
+    const role = (u.role || "").toLowerCase();
     if (role !== "doctor" && role !== "practitioner") {
       await conn.end();
       return res.status(403).json({
@@ -341,45 +342,156 @@ async function handleDoctorHome(req, res) {
       });
     }
 
-    const [docRows] = await conn.execute(
+    let [docRows] = await conn.execute(
       "SELECT * FROM doctors WHERE user_id = ? LIMIT 1",
       [userId]
     );
-    const doctor = docRows[0] || null;
+    if ((!docRows || docRows.length === 0) && u.email) {
+      [docRows] = await conn.execute(
+        "SELECT * FROM doctors WHERE LOWER(email) = LOWER(?) LIMIT 1",
+        [u.email]
+      );
+    }
+    const doctor = docRows && docRows[0] ? { ...docRows[0] } : null;
+    if (doctor && !doctor.profile_photo && u.profile_photo) {
+      doctor.profile_photo = u.profile_photo;
+    }
+
+    const docId = doctor ? doctor.doctor_id : null;
 
     let totalPatients = 0;
     let todayAppointments = 0;
-    try {
-      const [ptCount] = await conn.execute("SELECT COUNT(*) AS c FROM patients");
-      if (ptCount && ptCount[0]) totalPatients = ptCount[0].c;
-    } catch (_) {}
-
-    try {
-      const [aptCount] = await conn.execute(
-        "SELECT COUNT(*) AS c FROM appointments WHERE appointment_date = CURDATE() OR appointment_date = CURRENT_DATE()"
-      );
-      if (aptCount && aptCount[0]) todayAppointments = aptCount[0].c;
-    } catch (_) {}
-
+    let pendingAppointments = 0;
+    let completedAppointments = 0;
+    let activeTherapists = 0;
+    let progressReports = 0;
     let schedule = [];
-    try {
-      const [schedRows] = await conn.execute(
-        `SELECT a.appointment_id, a.patient_id, a.appointment_date, a.appointment_time, a.status,
-                p.name AS patient_name, p.condition_type, p.phone
-         FROM appointments a
-         LEFT JOIN patients p ON p.patient_id = a.patient_id
-         ORDER BY a.appointment_date DESC, a.appointment_time ASC
-         LIMIT 10`
-      );
-      schedule = schedRows || [];
-    } catch (_) {}
-
+    let pendingRequests = [];
     let patientOverview = [];
+
+    if (docId) {
+      try {
+        const [ptCount] = await conn.execute(
+          "SELECT COUNT(DISTINCT patient_id) AS c FROM appointments WHERE doctor_id = ? AND patient_id IS NOT NULL",
+          [docId]
+        );
+        if (ptCount && ptCount[0]) totalPatients = Number(ptCount[0].c || 0);
+      } catch (_) {}
+
+      try {
+        const [todayCount] = await conn.execute(
+          `SELECT COUNT(*) AS c FROM appointments
+           WHERE doctor_id = ?
+             AND DATE(appointment_date) = CURDATE()
+             AND LOWER(COALESCE(status, '')) NOT LIKE '%cancel%'
+             AND LOWER(COALESCE(status, '')) NOT LIKE '%reject%'`,
+          [docId]
+        );
+        if (todayCount && todayCount[0]) todayAppointments = Number(todayCount[0].c || 0);
+      } catch (_) {}
+
+      try {
+        const [pendCount] = await conn.execute(
+          `SELECT COUNT(*) AS c FROM appointments
+           WHERE doctor_id = ?
+             AND (
+               LOWER(COALESCE(status, '')) LIKE '%pending%'
+               OR LOWER(COALESCE(status, '')) LIKE '%awaiting%'
+               OR LOWER(COALESCE(status, '')) LIKE '%request%'
+             )
+             AND LOWER(COALESCE(status, '')) NOT LIKE '%cancel%'
+             AND LOWER(COALESCE(status, '')) NOT LIKE '%reject%'
+             AND LOWER(COALESCE(status, '')) NOT LIKE '%refund%'`,
+          [docId]
+        );
+        if (pendCount && pendCount[0]) pendingAppointments = Number(pendCount[0].c || 0);
+      } catch (_) {}
+
+      try {
+        const [compCount] = await conn.execute(
+          `SELECT COUNT(*) AS c FROM appointments
+           WHERE doctor_id = ?
+             AND LOWER(COALESCE(status, '')) LIKE '%complet%'`,
+          [docId]
+        );
+        if (compCount && compCount[0]) completedAppointments = Number(compCount[0].c || 0);
+      } catch (_) {}
+
+      try {
+        const [prCount] = await conn.execute(
+          `SELECT COUNT(DISTINCT pr.report_id) AS c
+           FROM progress_reports pr
+           INNER JOIN appointments a ON a.patient_id = pr.patient_id
+           WHERE a.doctor_id = ?`,
+          [docId]
+        );
+        if (prCount && prCount[0]) progressReports = Number(prCount[0].c || 0);
+      } catch (_) {}
+
+      try {
+        const [schedRows] = await conn.execute(
+          `SELECT a.appointment_id, a.patient_id, a.doctor_id, a.appointment_date, a.appointment_time,
+                  a.reason, a.status, a.payment_status, a.consultation_fee,
+                  COALESCE(p.name, 'Patient') AS patient_name, p.condition_type,
+                  COALESCE(p.contact, p.phone, '') AS patient_phone
+           FROM appointments a
+           LEFT JOIN patients p ON p.patient_id = a.patient_id
+           WHERE a.doctor_id = ?
+             AND DATE(a.appointment_date) = CURDATE()
+             AND LOWER(COALESCE(a.status, '')) NOT LIKE '%cancel%'
+             AND LOWER(COALESCE(a.status, '')) NOT LIKE '%reject%'
+           ORDER BY a.appointment_time ASC
+           LIMIT 20`,
+          [docId]
+        );
+        schedule = schedRows || [];
+      } catch (_) {}
+
+      try {
+        const [reqRows] = await conn.execute(
+          `SELECT a.appointment_id, a.patient_id, a.doctor_id, a.appointment_date, a.appointment_time,
+                  a.reason, a.notes, a.status, a.payment_status, a.consultation_fee,
+                  COALESCE(p.name, 'Patient') AS patient_name, p.condition_type,
+                  COALESCE(p.contact, p.phone, '') AS patient_phone
+           FROM appointments a
+           LEFT JOIN patients p ON p.patient_id = a.patient_id
+           WHERE a.doctor_id = ?
+             AND (
+               LOWER(COALESCE(a.status, '')) LIKE '%pending%'
+               OR LOWER(COALESCE(a.status, '')) LIKE '%awaiting%'
+               OR LOWER(COALESCE(a.status, '')) LIKE '%request%'
+             )
+             AND LOWER(COALESCE(a.status, '')) NOT LIKE '%cancel%'
+             AND LOWER(COALESCE(a.status, '')) NOT LIKE '%reject%'
+             AND LOWER(COALESCE(a.status, '')) NOT LIKE '%refund%'
+           ORDER BY a.appointment_date ASC, a.appointment_time ASC
+           LIMIT 30`,
+          [docId]
+        );
+        pendingRequests = reqRows || [];
+      } catch (_) {}
+
+      try {
+        const [pts] = await conn.execute(
+          `SELECT DISTINCT p.patient_id, p.user_id,
+                  COALESCE(p.name, 'Patient') AS patient_name,
+                  p.age, p.gender,
+                  p.condition_type AS condition_details,
+                  COALESCE(p.contact, p.phone, '') AS phone
+           FROM patients p
+           INNER JOIN appointments a ON a.patient_id = p.patient_id
+           WHERE a.doctor_id = ?
+           ORDER BY p.patient_id DESC
+           LIMIT 20`,
+          [docId]
+        );
+        patientOverview = pts || [];
+      } catch (_) {}
+    }
+
     try {
-      const [pts] = await conn.execute(
-        "SELECT patient_id, user_id, name, age, gender, condition_type, contact_number, phone FROM patients LIMIT 20"
-      );
-      patientOverview = pts || [];
+      const [thCount] = await conn.execute("SELECT COUNT(*) AS c FROM therapists");
+      if (thCount && thCount[0]) activeTherapists = Number(thCount[0].c || 0);
     } catch (_) {}
 
     await conn.end();
@@ -388,12 +500,15 @@ async function handleDoctorHome(req, res) {
       success: true,
       doctor,
       stats: {
-        total_patients: totalPatients || 12,
-        today_appointments: todayAppointments || 3,
-        active_therapists: 4,
-        progress_reports: 9
+        total_patients: Number(totalPatients || 0),
+        today_appointments: Number(todayAppointments || 0),
+        pending_appointments: Number(pendingAppointments || 0),
+        completed_appointments: Number(completedAppointments || 0),
+        active_therapists: Number(activeTherapists || 0),
+        progress_reports: Number(progressReports || 0)
       },
       schedule,
+      pending_requests: pendingRequests,
       patient_overview: patientOverview
     });
   } catch (err) {

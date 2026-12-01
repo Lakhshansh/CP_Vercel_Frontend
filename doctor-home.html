@@ -210,10 +210,15 @@
               <span class="doc-hero-status-dot" title="Available for Consultations"></span>
             </div>
             <div class="doc-card-name" id="docIllustrationName">Dr. Practitioner</div>
-            <div class="doc-card-spec" id="docIllustrationSpec">Senior Neurologist &amp; Specialist</div>
-            <div class="doc-card-badge">● Available for Consultations</div>
-            <div class="doc-card-meta">
+            <div class="doc-card-spec" id="docIllustrationSpec">Specialist</div>
+            <div id="docCardQualification" style="font-size: 12px; color: #cbd5e1; margin-top: 2px;"></div>
+            <div id="docCardRegNo" style="font-size: 11.5px; color: #94a3b8; margin-top: 2px;"></div>
+            <div class="doc-card-badge" id="docCardVerifyBadge">● Checking Status...</div>
+            <div id="docCardFee" style="font-size: 12px; color: #e2e8f0; font-weight: 700; margin-top: 6px;"></div>
+            <div id="docCardAvailability" style="font-size: 11.5px; color: #cbd5e1; margin-top: 2px;"></div>
+            <div class="doc-card-meta" style="display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; margin-top: 8px;">
               <span id="docHeroDate">Today</span>
+              <a href="./doctor-profile.html" style="color: #38bdf8; font-size: 11.5px; font-weight: 700; text-decoration: none;">My Profile &rarr;</a>
             </div>
           </div>
         </div>
@@ -227,13 +232,17 @@
        ====================================================================== -->
   <section class="doc-stats-section" aria-label="Clinical Metrics Overview">
     <div class="doc-container">
+      <div id="docStatsErrorBanner" style="display: none; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; padding: 10px 14px; border-radius: 10px; margin-bottom: 14px; font-size: 13px; align-items: center; justify-content: space-between; gap: 10px;">
+        <span id="docStatsErrorText">Unable to load latest clinical statistics from database.</span>
+        <button type="button" id="docStatsRetryBtn" class="btn btn-sm btn-outline-danger" style="font-weight: 700;">Retry</button>
+      </div>
       <div class="doc-stats-grid">
         
         <!-- 1. Total Patients -->
         <div class="doc-stat-card">
           <div class="doc-stat-info">
             <span class="doc-stat-label">Total Patients</span>
-            <span class="doc-stat-number" id="statTotalPatients">—</span>
+            <span class="doc-stat-number" id="statTotalPatients">...</span>
             <span class="doc-stat-sub">Active Records</span>
           </div>
           <div class="doc-stat-icon-wrap c-blue" aria-hidden="true">
@@ -250,7 +259,7 @@
         <div class="doc-stat-card">
           <div class="doc-stat-info">
             <span class="doc-stat-label">Today's Appointments</span>
-            <span class="doc-stat-number" id="statTodayAppointments">—</span>
+            <span class="doc-stat-number" id="statTodayAppointments">...</span>
             <span class="doc-stat-sub">Consultations Scheduled</span>
           </div>
           <div class="doc-stat-icon-wrap c-teal" aria-hidden="true">
@@ -267,9 +276,9 @@
         <div class="doc-stat-card">
           <div class="doc-stat-info">
             <span class="doc-stat-label">Pending Appointments</span>
-            <span class="doc-stat-number" id="statPendingAppointments">2</span>
+            <span class="doc-stat-number" id="statPendingAppointments">...</span>
             <span class="doc-stat-sub">Awaiting Review</span>
-            <span id="statActiveTherapists" style="display:none;">18</span>
+            <span id="statActiveTherapists" style="display:none;">0</span>
           </div>
           <div class="doc-stat-icon-wrap c-amber" aria-hidden="true">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
@@ -283,9 +292,9 @@
         <div class="doc-stat-card">
           <div class="doc-stat-info">
             <span class="doc-stat-label">Completed Appointments</span>
-            <span class="doc-stat-number" id="statCompletedAppointments">28</span>
+            <span class="doc-stat-number" id="statCompletedAppointments">...</span>
             <span class="doc-stat-sub">Finished Consultations</span>
-            <span id="statProgressReports" style="display:none;">14</span>
+            <span id="statProgressReports" style="display:none;">0</span>
           </div>
           <div class="doc-stat-icon-wrap c-purple" aria-hidden="true">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
@@ -483,12 +492,15 @@
 
         <!-- Right Panel: Patient Overview -->
         <div class="doc-panel-card" id="patients">
-          <div class="doc-panel-header">
+          <div class="doc-panel-header" style="flex-wrap: wrap; gap: 10px;">
             <div>
-              <h3 class="doc-panel-title">Patient Overview</h3>
+              <h3 class="doc-panel-title">Patient Overview <span id="patientOverviewCountBadge" class="badge bg-light text-primary border" style="font-size: 11px; margin-left: 6px;">0</span></h3>
               <span style="font-size: 13px; color: #64748b;">Authorized patient records</span>
             </div>
-            <a href="./patients.html" class="doc-panel-link">View All &rarr;</a>
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <input type="search" id="patientOverviewSearch" placeholder="Search patients..." aria-label="Search assigned patients" style="padding: 5px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 12.5px; width: 165px;">
+              <a href="./patients.html" class="doc-panel-link">View All &rarr;</a>
+            </div>
           </div>
 
           <!-- Patient Overview List -->
@@ -814,7 +826,7 @@
   <script src="./js/api.js?v=2.2"></script>
   <script src="./js/cdn.js"></script>
   <script src="./js/notifications.js"></script>
-  <script src="./js/doctor-home.js?v=2.4"></script>
+  <script src="./js/doctor-home.js?v=2.5"></script>
   <script src="./js/clinical-dropdown.js"></script>
   <script src="./js/sidebar.js"></script>
   <script src="./js/footer.js"></script>

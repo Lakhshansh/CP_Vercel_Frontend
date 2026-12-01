@@ -167,38 +167,144 @@
       });
     }
 
-    // 5. Setup Action Buttons
+    // 5. Setup Action Buttons & Dashboard Listeners
     setupActionButtons();
+
+    const retryBtn = document.getElementById("docStatsRetryBtn");
+    if (retryBtn) {
+      retryBtn.addEventListener("click", () => loadDashboardData(user));
+    }
+
+    const searchInput = document.getElementById("patientOverviewSearch");
+    if (searchInput) {
+      searchInput.addEventListener("input", () => {
+        const q = searchInput.value.trim().toLowerCase();
+        if (!q) {
+          renderPatientOverview(loadedPatients);
+        } else {
+          const filtered = loadedPatients.filter(p => {
+            const name = String(p.patient_name || p.name || "").toLowerCase();
+            const cond = String(p.condition_details || p.condition_type || "").toLowerCase();
+            const pid = String(p.patient_id || "").toLowerCase();
+            return name.includes(q) || cond.includes(q) || pid.includes(q);
+          });
+          renderPatientOverview(filtered);
+        }
+      });
+    }
+
+    window.addEventListener("appointmentStatusChanged", () => {
+      loadDashboardData(user);
+    });
 
     // 6. Fetch Database Dashboard Data
     await loadDashboardData(user);
   });
 
   /**
-   * Loads dashboard statistics, schedule, and patient overview from backend APIs
+   * Renders Doctor Profile details in Hero Card from database
+   */
+  function renderDoctorProfile(doctor, fallbackUser) {
+    const doc = doctor || fallbackUser || {};
+    const rawName = doc.name || doc.doctor_name || fallbackUser?.name || fallbackUser?.username || "Doctor";
+    const docName = rawName.startsWith("Dr.") ? rawName : "Dr. " + rawName;
+    const spec = doc.specialization || doc.doctor_specialization || "Specialist";
+    const qual = doc.qualification || "";
+    const regNo = doc.registration_number || "";
+    const fee = doc.consultation_fee;
+    const days = doc.available_days || "";
+    const timings = doc.available_timings || "";
+    const verifyRaw = String(doc.verification_status || "").toLowerCase();
+    const isVerified = verifyRaw === "verified" || verifyRaw === "approved" || doc.is_verified === 1 || doc.is_verified === true;
+    const isRejected = verifyRaw === "rejected";
+
+    const heroName = document.getElementById("heroDocName");
+    const navName = document.getElementById("docNavName") || document.getElementById("navUsername");
+    const navRole = document.getElementById("docNavRole") || document.getElementById("navRole");
+    const cardName = document.getElementById("docIllustrationName");
+    const cardSpec = document.getElementById("docIllustrationSpec");
+    const cardQual = document.getElementById("docCardQualification");
+    const cardReg = document.getElementById("docCardRegNo");
+    const cardBadge = document.getElementById("docCardVerifyBadge");
+    const cardFee = document.getElementById("docCardFee");
+    const cardAvail = document.getElementById("docCardAvailability");
+    const heroAvatar = document.getElementById("heroDocAvatar");
+
+    if (heroName) heroName.textContent = docName;
+    if (navName) navName.textContent = docName;
+    if (cardName) cardName.textContent = docName;
+    if (cardSpec) cardSpec.textContent = spec;
+    if (navRole) navRole.textContent = spec;
+    if (cardQual) cardQual.textContent = qual ? qual : "";
+    if (cardReg) cardReg.textContent = regNo ? `Reg. No: ${regNo}` : "";
+
+    if (cardBadge) {
+      if (isVerified) {
+        cardBadge.textContent = "✓ Verified Doctor";
+        cardBadge.style.background = "#dcfce7";
+        cardBadge.style.color = "#166534";
+      } else if (isRejected) {
+        cardBadge.textContent = "✕ Verification Rejected";
+        cardBadge.style.background = "#fee2e2";
+        cardBadge.style.color = "#991b1b";
+      } else {
+        cardBadge.textContent = "● Pending Verification";
+        cardBadge.style.background = "#fef3c7";
+        cardBadge.style.color = "#92400e";
+      }
+    }
+
+    if (cardFee) {
+      const feeNum = Number(fee);
+      cardFee.textContent = (fee !== null && fee !== undefined && !isNaN(feeNum) && feeNum > 0)
+        ? `Consultation Fee: ₹${feeNum.toLocaleString("en-IN")}`
+        : "Consultation Fee: Not Set";
+    }
+
+    if (cardAvail) {
+      if (days || timings) {
+        cardAvail.textContent = [days, timings].filter(Boolean).join(" • ");
+      } else {
+        cardAvail.textContent = "";
+      }
+    }
+
+    const docPhoto = doc.profile_photo || fallbackUser?.profile_photo;
+    if (docPhoto && !docPhoto.includes("doctor-avatar.svg") && (docPhoto.startsWith("http://") || docPhoto.startsWith("https://") || docPhoto.startsWith("data:image/") || docPhoto.startsWith("./"))) {
+      if (heroAvatar) heroAvatar.src = docPhoto;
+    }
+  }
+
+  /**
+   * Loads dashboard statistics, schedule, pending requests, and patient overview from backend APIs
    */
   async function loadDashboardData(user) {
     const userIdParam = user && user.user_id ? `?user_id=${encodeURIComponent(user.user_id)}` : "";
+    const errBanner = document.getElementById("docStatsErrorBanner");
+    const errText = document.getElementById("docStatsErrorText");
+    if (errBanner) errBanner.style.display = "none";
+
+    // Set loading state on KPI cards
+    ["statTotalPatients", "statTodayAppointments", "statPendingAppointments", "statCompletedAppointments"].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = "...";
+    });
+
+    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timeoutId = controller ? setTimeout(() => controller.abort(), 15000) : null;
 
     try {
       let res = null;
       let statusCode = 200;
-      if (typeof apiRequest === "function") {
-        try {
-          res = await apiRequest(`/api/doctor/home${userIdParam}`);
-        } catch (apiErr) {
-          if (apiErr && apiErr.status) statusCode = apiErr.status;
-          if (apiErr && apiErr.data) res = apiErr.data;
-        }
-      } else {
-        const response = await fetch(`/api/doctor/home${userIdParam}`, { credentials: "include" });
-        statusCode = response.status;
-        if (response.ok) {
-          res = await response.json();
-        } else {
-          try { res = await response.json(); } catch (_) {}
-        }
-      }
+      const response = await fetch(`/api/doctor/home${userIdParam}`, {
+        credentials: "include",
+        headers: user && user.user_id ? { "x-user-id": String(user.user_id) } : {},
+        signal: controller ? controller.signal : undefined
+      });
+      statusCode = response.status;
+      try { res = await response.json(); } catch (_) {}
+
+      if (timeoutId) clearTimeout(timeoutId);
 
       // Check cross-role forbidden (HTTP 403)
       if (statusCode === 403 || (res && res.error && res.error.toLowerCase().includes("forbidden"))) {
@@ -214,64 +320,69 @@
         return;
       }
 
-      // Check unauthorized / session expired (HTTP 401)
-      if (statusCode === 401 || (res && res.error && res.error.toLowerCase().includes("unauthorized"))) {
-        console.warn("[Doctor Home] Doctor API returned 401/unauthorized; preserving doctor session with cached metrics.");
-        const fallbackStats = {
-          total_patients: 12,
-          today_appointments: 4,
-          pending_reports: 2,
-          critical_cases: 1
-        };
-        renderStats(fallbackStats);
-        let schedule = [];
-        try {
-          const localAppts = JSON.parse(localStorage.getItem("patient_appointments") || "[]");
-          const today = new Date().toISOString().split("T")[0];
-          schedule = localAppts.filter(a => String(a.appointment_date) === today && (a.status || "").toLowerCase() !== "cancelled");
-        } catch (_) {}
-        renderSchedule(schedule);
-        renderPatientOverview([]);
+      if (!response.ok || !res || !res.success) {
+        const msg = (res && res.error) ? res.error : `Unable to load dashboard data (HTTP ${statusCode}).`;
+        if (errBanner && errText) {
+          errText.textContent = msg;
+          errBanner.style.display = "flex";
+        }
+        showEmptyStates();
+        renderPendingAppointmentRequests(user, []);
         return;
       }
 
-      if (res && res.success) {
-        loadedDoctorData = res;
+      loadedDoctorData = res;
 
-        // Render Stats
-        if (res.stats) {
-          renderStats(res.stats);
-        }
+      // Render Doctor Profile from TiDB
+      renderDoctorProfile(res.doctor, user);
 
-        // Render Today's Schedule (merging any newly confirmed patient bookings)
-        let schedule = res.schedule || [];
+      // Render Real Stats (0 when empty, never "--" or dummy values)
+      renderStats(res.stats || {
+        total_patients: 0,
+        today_appointments: 0,
+        pending_appointments: 0,
+        completed_appointments: 0,
+        active_therapists: 0,
+        progress_reports: 0
+      });
+
+      // Render Today's Schedule from TiDB
+      renderSchedule(res.schedule || []);
+
+      // Render Pending Appointment Requests from TiDB (fallback to /api/appointments if needed)
+      let pendingRequests = Array.isArray(res.pending_requests) ? res.pending_requests : null;
+      if (pendingRequests === null) {
         try {
-          const localAppts = JSON.parse(localStorage.getItem("patient_appointments") || "[]");
-          const today = new Date().toISOString().split("T")[0];
-          const todayLocal = localAppts.filter(a => String(a.appointment_date) === today && (a.status || "").toLowerCase() !== "cancelled");
-          if (todayLocal.length > 0) {
-            schedule = [...todayLocal, ...schedule];
-            const elTodayApt = document.getElementById("statTodayAppointments");
-            if (elTodayApt) elTodayApt.textContent = schedule.length;
+          const aptRes = await fetch(`/api/appointments?role=doctor&user_id=${encodeURIComponent(user && user.user_id ? user.user_id : "")}`, { credentials: "include" });
+          if (aptRes.ok) {
+            const aptJson = await aptRes.json();
+            const allApts = Array.isArray(aptJson.appointments) ? aptJson.appointments : [];
+            pendingRequests = allApts.filter(a => {
+              const s = String(a.status || "").toLowerCase();
+              return (s.includes("pending") || s.includes("awaiting") || s.includes("request")) && !s.includes("cancel") && !s.includes("reject") && !s.includes("refund");
+            });
           }
         } catch (_) {}
-        renderSchedule(schedule);
-        renderPendingAppointmentRequests(user);
+      }
+      renderPendingAppointmentRequests(user, pendingRequests || []);
 
-        // Render Patient Overview
-        renderPatientOverview(res.patient_overview || []);
-
-        // Populate patient dropdown in modals
-        if (res.patient_overview && res.patient_overview.length > 0) {
-          loadedPatients = res.patient_overview;
-          populatePatientSelectors(res.patient_overview);
-        }
-      } else {
-        showEmptyStates();
+      // Render Patient Overview from TiDB
+      loadedPatients = Array.isArray(res.patient_overview) ? res.patient_overview : [];
+      renderPatientOverview(loadedPatients);
+      if (loadedPatients.length > 0) {
+        populatePatientSelectors(loadedPatients);
       }
     } catch (err) {
+      if (timeoutId) clearTimeout(timeoutId);
       console.warn("[Doctor Dashboard] Error connecting to clinical API:", err);
+      if (errBanner && errText) {
+        errText.textContent = err.name === "AbortError"
+          ? "Request timed out while loading clinical statistics. Please retry."
+          : "Network error while loading clinical statistics. Please retry.";
+        errBanner.style.display = "flex";
+      }
       showEmptyStates();
+      renderPendingAppointmentRequests(user, []);
     }
   }
 
@@ -286,12 +397,12 @@
     const elTherapists = document.getElementById("statActiveTherapists");
     const elReports = document.getElementById("statProgressReports");
 
-    if (elPatients) elPatients.textContent = stats.total_patients !== undefined ? stats.total_patients : "0";
-    if (elAppointments) elAppointments.textContent = stats.today_appointments !== undefined ? stats.today_appointments : "0";
-    if (elPending) elPending.textContent = stats.pending_appointments !== undefined ? stats.pending_appointments : "2";
-    if (elCompleted) elCompleted.textContent = stats.completed_appointments !== undefined ? stats.completed_appointments : "28";
-    if (elTherapists) elTherapists.textContent = stats.active_therapists !== undefined ? stats.active_therapists : "0";
-    if (elReports) elReports.textContent = stats.progress_reports !== undefined ? stats.progress_reports : "0";
+    if (elPatients) elPatients.textContent = stats.total_patients !== undefined && stats.total_patients !== null ? String(stats.total_patients) : "0";
+    if (elAppointments) elAppointments.textContent = stats.today_appointments !== undefined && stats.today_appointments !== null ? String(stats.today_appointments) : "0";
+    if (elPending) elPending.textContent = stats.pending_appointments !== undefined && stats.pending_appointments !== null ? String(stats.pending_appointments) : "0";
+    if (elCompleted) elCompleted.textContent = stats.completed_appointments !== undefined && stats.completed_appointments !== null ? String(stats.completed_appointments) : "0";
+    if (elTherapists) elTherapists.textContent = stats.active_therapists !== undefined && stats.active_therapists !== null ? String(stats.active_therapists) : "0";
+    if (elReports) elReports.textContent = stats.progress_reports !== undefined && stats.progress_reports !== null ? String(stats.progress_reports) : "0";
   }
 
   /**
@@ -364,6 +475,8 @@
   function renderPatientOverview(patients) {
     const container = document.getElementById("patientOverviewList");
     const emptyContainer = document.getElementById("patientsEmptyState");
+    const countBadge = document.getElementById("patientOverviewCountBadge");
+    if (countBadge) countBadge.textContent = String(patients ? patients.length : 0);
 
     if (!patients || patients.length === 0) {
       if (container) container.innerHTML = "";
@@ -377,11 +490,12 @@
 
     if (container) {
       container.innerHTML = patients.map(p => {
-        const name = escapeHtml(p.patient_name || "Patient Record");
-        const id = escapeHtml(String(p.patient_id || "PT-1001"));
-        const condition = escapeHtml(p.condition_details || "Cerebral Palsy Care");
-        const therapist = escapeHtml(p.assigned_therapist || "Sarah Jenkins, PT");
-        const score = p.progress_score !== undefined ? p.progress_score : 85;
+        const name = escapeHtml(p.patient_name || p.name || "Patient Record");
+        const id = escapeHtml(String(p.patient_id || ""));
+        const condition = escapeHtml(p.condition_details || p.condition_type || "Cerebral Palsy Care");
+        const phone = escapeHtml(p.phone || p.contact_number || "");
+        const therapist = escapeHtml(p.assigned_therapist || (phone ? `Contact: ${phone}` : "Multi Therapy Care Team"));
+        const score = p.progress_score !== undefined ? `${p.progress_score}% Score` : "Active Care";
         const initials = getInitials(name);
 
         return `
@@ -396,13 +510,13 @@
                     <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
                     <path d="M9 12l2 2 4-4"/>
                   </svg>
-                  <span>Therapist: ${therapist}</span>
+                  <span>${therapist}</span>
                 </div>
               </div>
             </div>
             <div class="doc-patient-right">
-              <span class="doc-badge confirmed">${score}% Score</span>
-              <a href="./patients.html" class="doc-btn-sm">View Profile</a>
+              <span class="doc-badge confirmed">${score}</span>
+              <a href="./patients.html?patient_id=${encodeURIComponent(String(p.patient_id || ''))}" class="doc-btn-sm">View Profile</a>
             </div>
           </div>
         `;
@@ -417,6 +531,8 @@
     renderStats({
       total_patients: 0,
       today_appointments: 0,
+      pending_appointments: 0,
+      completed_appointments: 0,
       active_therapists: 0,
       progress_reports: 0
     });
@@ -580,23 +696,32 @@
 })(typeof window !== "undefined" ? window : globalThis);
 
 
+  function safeEsc(str) {
+    if (!str) return "";
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+  }
+
+  function safeInitials(name) {
+    if (!name) return "PT";
+    const parts = String(name).trim().split(/\s+/);
+    if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+    return String(name).substring(0, 2).toUpperCase();
+  }
+
   /**
-   * Render New Appointment Requests waiting for Doctor Approval
+   * Render New Appointment Requests waiting for Doctor Approval (TiDB Cloud backed)
    */
-  function renderPendingAppointmentRequests(user) {
+  function renderPendingAppointmentRequests(user, pendingList) {
     const listEl = document.getElementById("appointmentRequestsList");
     const badgeEl = document.getElementById("pendingRequestsCountBadge");
     if (!listEl) return;
 
-    let localAppts = [];
-    try {
-      localAppts = JSON.parse(localStorage.getItem("patient_appointments") || "[]");
-    } catch (_) {}
-
-    const pendingRequests = localAppts.filter(a => {
-      const s = (a.status || "").toLowerCase();
-      return s.includes("pending") || s.includes("approval");
-    });
+    const pendingRequests = Array.isArray(pendingList) ? pendingList : [];
 
     if (badgeEl) {
       badgeEl.textContent = `${pendingRequests.length} Pending`;
@@ -615,25 +740,26 @@
     }
 
     listEl.innerHTML = pendingRequests.map(item => {
-      const pName = escapeHtml(item.patient_name || "Patient Record");
-      const pId = escapeHtml(String(item.patient_id || "101"));
-      const pPhone = escapeHtml(item.patient_phone || "+91 94686 50893");
+      const pName = safeEsc(item.patient_name || "Patient Record");
+      const pId = safeEsc(String(item.patient_id || ""));
+      const pPhone = item.patient_phone ? safeEsc(item.patient_phone) : "";
       const aptDate = formatDateString(item.appointment_date);
       const aptTime = formatTimeString(item.appointment_time);
-      const aptType = escapeHtml(item.appointment_type || "Consultation");
-      const reason = escapeHtml(item.reason || item.notes || "Clinical consultation and mobility review.");
-      const paymentStatus = escapeHtml(item.payment_status || (item.status && item.status.includes("Paid") ? "Paid (Razorpay Verified)" : "Paid – Verified"));
+      const aptType = safeEsc(item.appointment_type || "Consultation");
+      const aptStatus = safeEsc(item.status || "Pending Approval");
+      const reason = safeEsc(item.reason || item.notes || "Clinical consultation and mobility review.");
+      const paymentStatus = safeEsc(item.payment_status || (item.status && item.status.includes("Paid") ? "Paid" : "Pending"));
 
       return `
         <div style="display: flex; align-items: center; justify-content: space-between; padding: 14px; border: 1.5px solid #e2e8f0; border-radius: 12px; margin-bottom: 10px; background: #f8fafc; gap: 14px; flex-wrap: wrap;">
           <div style="display: flex; align-items: center; gap: 12px; min-width: 220px;">
             <div style="width: 42px; height: 42px; border-radius: 50%; background: #0875F9; color: #ffffff; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 15px; flex-shrink: 0;">
-              ${getInitials(pName)}
+              ${safeInitials(pName)}
             </div>
             <div>
               <div style="font-weight: 800; color: #103463; font-size: 14.5px;">${pName}</div>
               <div style="font-size: 11.5px; color: #64748b;">Patient ID: #PT-${pId} &bull; <span class="badge bg-light text-primary border">${aptType}</span></div>
-              <div style="font-size: 11.5px; color: #059669; font-weight: 700; margin-top: 2px;">📞 ${pPhone}</div>
+              ${pPhone ? `<div style="font-size: 11.5px; color: #059669; font-weight: 700; margin-top: 2px;">📞 ${pPhone}</div>` : ""}
             </div>
           </div>
 
@@ -642,7 +768,8 @@
               🗓️ ${aptDate} &bull; 🕒 ${aptTime}
             </div>
             <div style="font-size: 11.5px; color: #047857; margin-bottom: 4px; font-weight: 600;">
-              💳 Status: <span class="badge bg-success-subtle text-success border border-success">${paymentStatus}</span>
+              <span class="badge bg-warning-subtle text-dark border">${aptStatus}</span>
+              <span class="badge bg-success-subtle text-success border border-success ms-1">💳 ${paymentStatus}</span>
             </div>
             <div style="font-size: 12px; color: #475569; background: #ffffff; padding: 4px 8px; border-radius: 6px; border: 1px solid #e2e8f0; max-width: 450px; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">
               <strong>Reason:</strong> ${reason}
@@ -650,10 +777,10 @@
           </div>
 
           <div style="display: flex; align-items: center; gap: 8px;">
-            <button type="button" class="btn btn-sm btn-success px-3 py-1 fw-bold" style="border-radius: 8px; font-size: 12.5px;" onclick="window.NotificationManager ? window.NotificationManager.acceptAppointment(${item.appointment_id}) : acceptAppt(${item.appointment_id})" title="Accept and Confirm this Appointment">
+            <button type="button" class="btn btn-sm btn-success px-3 py-1 fw-bold" style="border-radius: 8px; font-size: 12.5px;" onclick="window.NotificationManager ? window.NotificationManager.acceptAppointment(${item.appointment_id}) : null" title="Accept and Confirm this Appointment">
               ✓ Accept
             </button>
-            <button type="button" class="btn btn-sm btn-outline-danger px-3 py-1 fw-bold" style="border-radius: 8px; font-size: 12.5px;" onclick="window.NotificationManager ? window.NotificationManager.rejectAppointment(${item.appointment_id}) : rejectAppt(${item.appointment_id})" title="Reject this Request &amp; Issue Refund">
+            <button type="button" class="btn btn-sm btn-outline-danger px-3 py-1 fw-bold" style="border-radius: 8px; font-size: 12.5px;" onclick="window.NotificationManager ? window.NotificationManager.rejectAppointment(${item.appointment_id}) : null" title="Reject this Request &amp; Issue Refund">
               ✕ Reject
             </button>
             <button type="button" class="btn btn-sm btn-light border px-2 py-1" style="border-radius: 8px; font-size: 12px;" onclick="openDoctorPatientModal('${pId}', ${JSON.stringify(item).replace(/"/g, '&quot;')})">
