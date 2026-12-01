@@ -287,14 +287,16 @@ module.exports = async function handler(req, res) {
     }
 
     try {
-      const [uRes] = await safeUpdatePhotoRow(db, "users", finalPhotoUrl, finalCloudinaryPid, targetUid);
-      if (!uRes || uRes.affectedRows === 0) {
+      const [uExists] = await db.execute("SELECT user_id FROM users WHERE user_id = ? LIMIT 1", [targetUid]);
+      if (!uExists || uExists.length === 0) {
         await db.end();
         return res.status(404).json({
           success: false,
           message: "Database update failed: Authenticated user record not found."
         });
       }
+
+      await safeUpdatePhotoRow(db, "users", finalPhotoUrl, finalCloudinaryPid, targetUid);
 
       if (isDoctorRole) {
         await safeUpdatePhotoRow(db, "doctors", finalPhotoUrl, finalCloudinaryPid, targetUid);
