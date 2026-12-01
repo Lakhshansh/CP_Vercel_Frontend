@@ -273,75 +273,28 @@ async function executePhotoPersistence() {
         newPhotoUrl = null;
         newCloudinaryPid = null;
       } else {
-        // Upload photo via JSON (base64) or FormData
-        let uploadRes = null;
-        let lastUploadErr = null;
-
-        // Attempt 1: JSON payload with base64 data URL
-        try {
-          const jsonResp = await fetch(`${apiBase}/api/upload-profile-photo`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              profile_photo: pendingPhotoData,
-              user_id: currentUserState.user_id,
-              username: currentUserState.username,
-              role: "patient"
-            })
-          });
-          const jData = await jsonResp.json().catch(() => null);
-          if (jsonResp.ok && jData && jData.success) {
-            uploadRes = jData;
-          } else if (jData && !jData.success) {
-            lastUploadErr = jData.message;
-          }
-        } catch (e) {
-          lastUploadErr = e.message;
-        }
-
-        // Attempt 2: FormData multipart if JSON not processed
-        if (!uploadRes && pendingPhotoFile) {
-          try {
-            const fd = new FormData();
-            fd.append("profile_photo", pendingPhotoFile);
-            fd.append("user_id", currentUserState.user_id || "");
-            fd.append("username", currentUserState.username || "");
-            fd.append("role", "patient");
-
-            const fdResp = await fetch(`${apiBase}/api/upload-profile-photo`, {
-              method: "POST",
-              body: fd
-            });
-            const fdData = await fdResp.json().catch(() => null);
-            if (fdResp.ok && fdData && fdData.success) {
-              uploadRes = fdData;
-            }
-          } catch (e) {}
-        }
-
-        if (uploadRes && uploadRes.success) {
-          newPhotoUrl = uploadRes.photo_url || uploadRes.profile_photo;
-          newCloudinaryPid = uploadRes.cloudinary_public_id || null;
-        } else {
-          // Fallback: save local data URL directly into database and localStorage
-          newPhotoUrl = pendingPhotoData;
-          newCloudinaryPid = null;
-        }
-      }
-
-      // Persist in MySQL via /api/profile
-      try {
-        await fetch(`${apiBase}/api/profile`, {
+        // Upload photo via authenticated /api/upload-profile-photo
+        const jsonResp = await fetch(`${apiBase}/api/upload-profile-photo`, {
           method: "POST",
+          credentials: "include",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            user_id: currentUserState.user_id,
-            username: currentUserState.username,
-            profile_photo: newPhotoUrl,
-            cloudinary_public_id: newCloudinaryPid
+            profile_photo: pendingPhotoData,
+            role: "patient"
           })
         });
-      } catch (e) {}
+        const jData = await jsonResp.json().catch(() => null);
+        if (!jsonResp.ok || !jData || !jData.success) {
+          const errMsg = (jData && jData.message) ? jData.message : `Upload failed (HTTP ${jsonResp.status})`;
+          throw new Error(errMsg);
+        }
+
+        newPhotoUrl = jData.photo_url || jData.profile_photo;
+        if (!newPhotoUrl || String(newPhotoUrl).startsWith("blob:")) {
+          throw new Error("Server did not return a valid permanent image URL.");
+        }
+        newCloudinaryPid = jData.cloudinary_public_id || null;
+      }
 
       // Update local state
       currentUserState = {
@@ -357,11 +310,15 @@ async function executePhotoPersistence() {
       const previewBadge = document.getElementById("patientPhotoPreviewBadge");
       if (previewBadge) previewBadge.style.display = "none";
 
-      // Refresh view
+      // Refresh profile view & synchronize global header/dashboard avatar immediately
       populatePatientProfile(currentUserState);
+      if (typeof window.renderNavbarUser === "function") {
+        window.renderNavbarUser(currentUserState);
+      }
+      window.dispatchEvent(new CustomEvent("userProfileUpdated", { detail: currentUserState }));
 
       const successMsg = newPhotoUrl
-        ? "Profile photo updated and saved successfully in database!"
+        ? "Upload successful! Profile photo saved in database."
         : "Profile photo removed successfully from database!";
       showProfileAlert(successMsg, "success");
       showToast("✓ " + successMsg);

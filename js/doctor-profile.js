@@ -387,78 +387,31 @@ async function executeDocPhotoPersistence() {
         localStorage.removeItem(persistentKey);
 
       } else {
-        // Upload photo via API
-        let uploadRes = null;
-        let lastUploadErr = null;
-
-        try {
-          const resp = await fetch(`${apiBase}/api/upload-photo`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              profile_photo: pendingPhotoData,
-              user_id: currentUserState.user_id,
-              username: currentUserState.username,
-              role: "doctor"
-            })
-          });
-          const data = await resp.json().catch(() => null);
-          if (resp.ok && data && data.success) {
-            uploadRes = data;
-          } else if (data && !data.success) {
-            lastUploadErr = data.message;
-          }
-        } catch (e) {
-          lastUploadErr = e.message;
+        // Upload photo via authenticated /api/upload-photo
+        const resp = await fetch(`${apiBase}/api/upload-photo`, {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            profile_photo: pendingPhotoData,
+            role: "doctor"
+          })
+        });
+        const data = await resp.json().catch(() => null);
+        if (!resp.ok || !data || !data.success) {
+          const errMsg = (data && data.message) ? data.message : `Upload failed (HTTP ${resp.status})`;
+          throw new Error(errMsg);
         }
 
-        // Fallback to /api/upload-profile-photo rewrite
-        if (!uploadRes) {
-          try {
-            const resp2 = await fetch(`${apiBase}/api/upload-profile-photo`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                profile_photo: pendingPhotoData,
-                user_id: currentUserState.user_id,
-                username: currentUserState.username,
-                role: "doctor"
-              })
-            });
-            const data2 = await resp2.json().catch(() => null);
-            if (resp2.ok && data2 && data2.success) {
-              uploadRes = data2;
-            }
-          } catch (e) {}
+        newPhotoUrl = data.photo_url || data.profile_photo;
+        if (!newPhotoUrl || String(newPhotoUrl).startsWith("blob:")) {
+          throw new Error("Server did not return a valid permanent image URL.");
         }
+        newCloudinaryPid = data.cloudinary_public_id || null;
 
-        if (uploadRes && uploadRes.success) {
-          newPhotoUrl = uploadRes.photo_url || uploadRes.profile_photo || pendingPhotoData;
-          newCloudinaryPid = uploadRes.cloudinary_public_id || null;
-        } else {
-          // If upload endpoint had a transient failure, use compressed data URL directly
-          newPhotoUrl = pendingPhotoData;
-          newCloudinaryPid = null;
-        }
-
-        // Persist in MySQL via /api/profile
-        try {
-          await fetch(`${apiBase}/api/profile`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              user_id: currentUserState.user_id,
-              username: currentUserState.username,
-              doctor_name: currentUserState.doctor_name || currentUserState.name,
-              profile_photo: newPhotoUrl,
-              cloudinary_public_id: newCloudinaryPid
-            })
-          });
-        } catch (e) {}
-
-        // Save in persistent key
-        if (newPhotoUrl) {
-          localStorage.setItem(persistentKey, newPhotoUrl);
+        // Save in user-scoped persistent key
+        if (newPhotoUrl && (currentUserState.user_id || currentUserState.username)) {
+          localStorage.setItem(`mt_doc_photo_${currentUserState.user_id || currentUserState.username}`, newPhotoUrl);
         }
       }
 
@@ -474,8 +427,12 @@ async function executeDocPhotoPersistence() {
       pendingPhotoData = null;
       pendingPhotoFile = null;
 
-      // Refresh view
+      // Refresh profile view & synchronize global header/dashboard avatar immediately
       populateDoctorProfile(currentUserState);
+      if (typeof window.renderNavbarUser === "function") {
+        window.renderNavbarUser(currentUserState);
+      }
+      window.dispatchEvent(new CustomEvent("userProfileUpdated", { detail: currentUserState }));
 
       if (previewBadge) {
         previewBadge.style.display = "inline-block";
@@ -487,7 +444,7 @@ async function executeDocPhotoPersistence() {
       }
 
       const successMsg = newPhotoUrl
-        ? "Doctor profile photo updated and saved successfully in database!"
+        ? "Upload successful! Doctor profile photo saved in database."
         : "Doctor profile photo removed successfully from database!";
       showProfileAlert(successMsg, "success");
       showToast("✓ " + successMsg);

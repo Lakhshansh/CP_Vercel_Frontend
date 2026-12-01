@@ -1,6 +1,27 @@
 // Serverless function for Vercel: /api/profile
 const https = require("https");
 const http = require("http");
+const crypto = require("crypto");
+
+function verifyMtSessionCookie(req) {
+  try {
+    const cookieHeader = (req && req.headers && req.headers.cookie) || "";
+    const match = cookieHeader.match(/(?:^|;\s*)mt_session=([^;]+)/);
+    if (!match || !match[1]) return null;
+    const token = decodeURIComponent(match[1].trim());
+    if (!token.includes(".")) return null;
+    const [encoded, sig] = token.split(".");
+    const secret = process.env.SESSION_SECRET || process.env.RAZORPAY_KEY_SECRET || "mt_session_hmac_key_2026";
+    const expected = crypto.createHmac("sha256", secret).update(encoded).digest("base64url");
+    if (sig.length !== expected.length) return null;
+    if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
+    const parsed = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8"));
+    if (!parsed || !parsed.user_id || (parsed.exp && Date.now() > parsed.exp)) return null;
+    return parsed;
+  } catch (_) {
+    return null;
+  }
+}
 
 let mysql = null;
 try {
@@ -191,22 +212,26 @@ module.exports = async function handler(req, res) {
   // POST / PUT: Update credentials and profile photo in database
   // -------------------------------------------------------------
   if (req.method === "POST" || req.method === "PUT") {
+    const sessionUser = verifyMtSessionCookie(req);
+    if (!sessionUser || !sessionUser.user_id) {
+      return res.status(401).json({
+        success: false,
+        error: "unauthorized",
+        message: "Authentication required. Please log in."
+      });
+    }
+    if (body.profile_photo && typeof body.profile_photo === "string" && body.profile_photo.startsWith("blob:")) {
+      return res.status(400).json({
+        success: false,
+        message: "Temporary browser blob URLs cannot be saved as profile photos."
+      });
+    }
+
     const db = await getDbConnection();
     if (db) {
       try {
-        let targetUid = userId ? parseInt(userId, 10) : null;
-        let role = body.role || "doctor";
-
-        if (!targetUid && username) {
-          const [uRows] = await db.execute(
-            "SELECT user_id, role FROM users WHERE LOWER(username) = LOWER(?) LIMIT 1",
-            [username]
-          );
-          if (uRows && uRows.length > 0) {
-            targetUid = uRows[0].user_id;
-            role = uRows[0].role || role;
-          }
-        }
+        const targetUid = Number(sessionUser.user_id);
+        let role = sessionUser.role || body.role || "patient";
 
         if (targetUid) {
           const docName = safeVal(body.doctor_name || body.name);
@@ -259,8 +284,50 @@ module.exports = async function handler(req, res) {
             );
           }
 
-          // Update doctors table if applicable
-          if (photoProvided) {
+          // Update doctors or patients table if applicable
+          const roleLower = String(role || "").toLowerCase();
+          if (roleLower === "patient") {
+            if (photoProvided) {
+              try {
+                await db.execute(
+                  `UPDATE patients SET
+                     name = COALESCE(?, name),
+                     email = COALESCE(?, email),
+                     contact = COALESCE(?, contact),
+                     address = COALESCE(?, address),
+                     profile_photo = ?,
+                     cloudinary_public_id = ?
+                   WHERE user_id = ?`,
+                  [docName, email, phone, address, photoUrl, cloudPid, targetUid]
+                );
+              } catch (patErr) {
+                if (String(patErr.message || "").includes("Unknown column 'cloudinary_public_id'")) {
+                  await db.execute(
+                    `UPDATE patients SET
+                       name = COALESCE(?, name),
+                       email = COALESCE(?, email),
+                       contact = COALESCE(?, contact),
+                       address = COALESCE(?, address),
+                       profile_photo = ?
+                     WHERE user_id = ?`,
+                    [docName, email, phone, address, photoUrl, targetUid]
+                  );
+                } else {
+                  throw patErr;
+                }
+              }
+            } else {
+              await db.execute(
+                `UPDATE patients SET
+                   name = COALESCE(?, name),
+                   email = COALESCE(?, email),
+                   contact = COALESCE(?, contact),
+                   address = COALESCE(?, address)
+                 WHERE user_id = ?`,
+                [docName, email, phone, address, targetUid]
+              );
+            }
+          } else if (photoProvided) {
             await db.execute(
               `UPDATE doctors SET
                  name = COALESCE(?, name),
@@ -289,7 +356,9 @@ module.exports = async function handler(req, res) {
           await db.end();
           return res.status(200).json({
             success: true,
-            message: "Doctor profile credentials and photo updated successfully in database!",
+            message: roleLower === "patient"
+              ? "Patient profile and photo updated successfully in database!"
+              : "Doctor profile credentials and photo updated successfully in database!",
             user: {
               ...body,
               user_id: targetUid,

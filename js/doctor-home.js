@@ -275,6 +275,17 @@
     const docPhoto = doc.profile_photo || fallbackUser?.profile_photo;
     if (docPhoto && !docPhoto.includes("doctor-avatar.svg") && (docPhoto.startsWith("http://") || docPhoto.startsWith("https://") || docPhoto.startsWith("data:image/") || docPhoto.startsWith("./"))) {
       if (heroAvatar) heroAvatar.src = docPhoto;
+      try {
+        const rawCur = localStorage.getItem("currentUser");
+        if (rawCur) {
+          const cur = JSON.parse(rawCur);
+          if (cur && cur.profile_photo !== docPhoto) {
+            cur.profile_photo = docPhoto;
+            localStorage.setItem("currentUser", JSON.stringify(cur));
+            if (typeof window.renderMultiTherapyHeader === "function") window.renderMultiTherapyHeader();
+          }
+        }
+      } catch (_) {}
     }
   }
 

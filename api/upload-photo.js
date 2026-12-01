@@ -113,6 +113,45 @@ async function uploadToCloudinary(fileData, options = {}) {
   });
 }
 
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
+
+function verifyMtSessionCookie(req) {
+  try {
+    const cookieHeader = (req && req.headers && req.headers.cookie) || "";
+    const match = cookieHeader.match(/(?:^|;\s*)mt_session=([^;]+)/);
+    if (!match || !match[1]) return null;
+    const token = decodeURIComponent(match[1].trim());
+    if (!token.includes(".")) return null;
+    const [encoded, sig] = token.split(".");
+    const secret = process.env.SESSION_SECRET || process.env.RAZORPAY_KEY_SECRET || "mt_session_hmac_key_2026";
+    const expected = crypto.createHmac("sha256", secret).update(encoded).digest("base64url");
+    if (sig.length !== expected.length) return null;
+    if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
+    const parsed = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8"));
+    if (!parsed || !parsed.user_id || (parsed.exp && Date.now() > parsed.exp)) return null;
+    return parsed;
+  } catch (_) {
+    return null;
+  }
+}
+
+async function safeUpdatePhotoRow(db, table, photoUrl, cloudPid, userId) {
+  try {
+    return await db.execute(
+      `UPDATE ${table} SET profile_photo = ?, cloudinary_public_id = ? WHERE user_id = ?`,
+      [photoUrl, cloudPid, userId]
+    );
+  } catch (err) {
+    if (String(err.message || "").includes("Unknown column 'cloudinary_public_id'")) {
+      return await db.execute(
+        `UPDATE ${table} SET profile_photo = ? WHERE user_id = ?`,
+        [photoUrl, userId]
+      );
+    }
+    throw err;
+  }
+}
+
 module.exports = async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Credentials", "true");
   res.setHeader("Access-Control-Allow-Origin", "*");
@@ -126,6 +165,34 @@ module.exports = async function handler(req, res) {
     return res.status(200).end();
   }
 
+  if (req.method !== "POST" && req.method !== "PUT" && req.method !== "DELETE") {
+    return res.status(405).json({ success: false, message: "Method not allowed." });
+  }
+
+  // 1. Require authenticated session cookie (never trust client-supplied user_id)
+  const sessionUser = verifyMtSessionCookie(req);
+  if (!sessionUser || !sessionUser.user_id) {
+    return res.status(401).json({
+      success: false,
+      error: "unauthorized",
+      message: "Authentication required. Please log in to update your profile photo."
+    });
+  }
+
+  const targetUid = Number(sessionUser.user_id);
+  const sessionRole = String(sessionUser.role || "").toLowerCase();
+  const isDoctorRole = ["doctor", "practitioner", "therapist", "physiotherapist"].includes(sessionRole);
+  const isPatientRole = sessionRole === "patient";
+  const isAdminRole = ["admin", "superadmin"].includes(sessionRole);
+
+  if (!isDoctorRole && !isPatientRole && !isAdminRole) {
+    return res.status(403).json({
+      success: false,
+      error: "forbidden",
+      message: "Insufficient permissions to update profile photo."
+    });
+  }
+
   try {
     let body = req.body;
     if (typeof body === "string") {
@@ -136,85 +203,125 @@ module.exports = async function handler(req, res) {
 
     const action = body.action || query.action;
     if (req.method === "DELETE" || action === "remove") {
-      return res.status(200).json({
-        success: true,
-        message: "Profile photo marked for removal.",
-        profile_photo: null
-      });
+      const db = await getDbConnection();
+      if (!db) {
+        return res.status(503).json({ success: false, message: "Database unavailable." });
+      }
+      try {
+        await safeUpdatePhotoRow(db, "users", null, null, targetUid);
+        if (isDoctorRole) await safeUpdatePhotoRow(db, "doctors", null, null, targetUid);
+        if (isPatientRole) await safeUpdatePhotoRow(db, "patients", null, null, targetUid);
+        await db.end();
+        return res.status(200).json({
+          success: true,
+          message: "Profile photo removed successfully.",
+          profile_photo: null
+        });
+      } catch (dbErr) {
+        if (db) try { await db.end(); } catch (_) {}
+        return res.status(500).json({ success: false, message: "Database update failed: " + dbErr.message });
+      }
     }
 
     const photoData = body.profile_photo || body.photo || body.image || body.file;
-    if (!photoData) {
+    if (!photoData || typeof photoData !== "string") {
       return res.status(400).json({
         success: false,
         message: "No photo data provided."
       });
     }
 
-    const userId = body.user_id || query.user_id;
-    const username = body.username || query.username;
-    const role = (body.role || "doctor").toLowerCase();
+    if (photoData.startsWith("blob:")) {
+      return res.status(400).json({
+        success: false,
+        message: "Temporary browser blob URLs cannot be saved. Please select an image file."
+      });
+    }
 
-    // 1. Attempt Cloudinary signed upload
-    const folder = `multi_therapy/${role}`;
+    // 2. Server-side image format & size validation (JPG, JPEG, PNG, WEBP, <= 5 MB)
+    const mimeMatch = photoData.match(/^data:image\/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=]+)$/i);
+    if (!mimeMatch) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid image format. Only JPG, JPEG, PNG, and WEBP images are allowed."
+      });
+    }
+
+    const decodedSize = Buffer.byteLength(mimeMatch[2], "base64");
+    if (decodedSize > MAX_IMAGE_BYTES) {
+      return res.status(413).json({
+        success: false,
+        message: "File size exceeds the 5 MB limit."
+      });
+    }
+
+    // 3. Upload to Cloudinary CDN
+    const roleFolder = isDoctorRole ? "doctor" : isPatientRole ? "patient" : "admin";
+    const folder = `multi_therapy/${roleFolder}`;
+    const hasCloudinaryCreds = Boolean(
+      process.env.CLOUDINARY_API_KEY &&
+      process.env.CLOUDINARY_API_SECRET &&
+      process.env.CLOUDINARY_API_KEY !== "your_api_key_here" &&
+      process.env.CLOUDINARY_API_SECRET !== "your_api_secret_here"
+    );
+
     const cdnResult = await uploadToCloudinary(photoData, { folder });
-
-    let finalPhotoUrl = photoData;
-    let finalCloudinaryPid = null;
-    let isCdn = false;
-
-    if (cdnResult.success) {
-      finalPhotoUrl = cdnResult.url;
-      finalCloudinaryPid = cdnResult.public_id || null;
-      isCdn = true;
+    if (hasCloudinaryCreds && !cdnResult.success) {
+      return res.status(502).json({
+        success: false,
+        message: "Upload failed: " + (cdnResult.error || "Cloudinary image upload failed.")
+      });
     }
 
-    // 2. Persist in MySQL database directly if user is identified
+    const finalPhotoUrl = cdnResult.success ? cdnResult.url : photoData;
+    const finalCloudinaryPid = cdnResult.success ? (cdnResult.public_id || null) : null;
+    const isCdn = Boolean(cdnResult.success);
+
+    // 4. Persist in TiDB MySQL against authenticated session user_id ONLY
     const db = await getDbConnection();
-    if (db) {
-      try {
-        let targetUid = userId ? parseInt(userId, 10) : null;
-        if (!targetUid && username) {
-          const [uRows] = await db.execute("SELECT user_id FROM users WHERE LOWER(username) = LOWER(?) LIMIT 1", [username]);
-          if (uRows && uRows.length > 0) {
-            targetUid = uRows[0].user_id;
-          }
-        }
-
-        if (targetUid) {
-          await db.execute(
-            "UPDATE users SET profile_photo = ?, cloudinary_public_id = ? WHERE user_id = ?",
-            [finalPhotoUrl, finalCloudinaryPid, targetUid]
-          );
-
-          if (role.includes("doctor")) {
-            await db.execute(
-              "UPDATE doctors SET profile_photo = ?, cloudinary_public_id = ? WHERE user_id = ?",
-              [finalPhotoUrl, finalCloudinaryPid, targetUid]
-            );
-          } else if (role.includes("patient")) {
-            await db.execute(
-              "UPDATE patients SET profile_photo = ?, cloudinary_public_id = ? WHERE user_id = ?",
-              [finalPhotoUrl, finalCloudinaryPid, targetUid]
-            );
-          }
-        }
-        await db.end();
-      } catch (dbErr) {
-        console.warn("MySQL photo persist error in upload-photo:", dbErr.message);
-        if (db) { try { await db.end(); } catch (e) {} }
-      }
+    if (!db) {
+      return res.status(503).json({
+        success: false,
+        message: "Database update failed: Database connection unavailable."
+      });
     }
 
+    try {
+      const [uRes] = await safeUpdatePhotoRow(db, "users", finalPhotoUrl, finalCloudinaryPid, targetUid);
+      if (!uRes || uRes.affectedRows === 0) {
+        await db.end();
+        return res.status(404).json({
+          success: false,
+          message: "Database update failed: Authenticated user record not found."
+        });
+      }
+
+      if (isDoctorRole) {
+        await safeUpdatePhotoRow(db, "doctors", finalPhotoUrl, finalCloudinaryPid, targetUid);
+      } else if (isPatientRole) {
+        await safeUpdatePhotoRow(db, "patients", finalPhotoUrl, finalCloudinaryPid, targetUid);
+      }
+
+      await db.end();
+    } catch (dbErr) {
+      if (db) { try { await db.end(); } catch (e) {} }
+      return res.status(500).json({
+        success: false,
+        message: "Database update failed: " + dbErr.message
+      });
+    }
+
+    const roleLabel = isDoctorRole ? "Doctor" : isPatientRole ? "Patient" : "Profile";
     return res.status(200).json({
       success: true,
       message: isCdn
-        ? "Doctor profile photo uploaded and CDN-optimized successfully!"
-        : "Doctor profile photo saved successfully in MySQL database!",
+        ? `${roleLabel} profile photo uploaded and saved successfully!`
+        : `${roleLabel} profile photo saved successfully in database!`,
       profile_photo: finalPhotoUrl,
       photo_url: finalPhotoUrl,
       cloudinary_public_id: finalCloudinaryPid,
-      is_cdn: isCdn
+      is_cdn: isCdn,
+      user_id: targetUid
     });
   } catch (err) {
     return res.status(500).json({

@@ -215,8 +215,9 @@
     const cleanName = displayName.replace(/^Dr\.?\s*/i, '').trim();
     const initial = (normalizedRole === 'admin' ? 'A' : (cleanName.charAt(0) || displayName.charAt(0) || 'U')).toUpperCase();
 
-    // Admin accounts NEVER display doctor profile photos
-    const rawPhoto = (normalizedRole === 'admin') ? null : (user && (user.profile_photo || user.photo || user.profile_photo_url || (storage ? storage.getItem('mt_doc_photo_' + (user.username || 'doctor')) : null)));
+    // Admin accounts NEVER display doctor/patient profile photos; never use a generic shared fallback key
+    const docKey = (user && (user.user_id || user.username)) ? ('mt_doc_photo_' + (user.user_id || user.username)) : null;
+    const rawPhoto = (normalizedRole === 'admin') ? null : (user && (user.profile_photo || user.photo || user.profile_photo_url || ((normalizedRole === 'doctor' && storage && docKey) ? storage.getItem(docKey) : null)));
     const hasPhoto = !!(rawPhoto && typeof rawPhoto === 'string' && rawPhoto.trim() !== '' &&
       !rawPhoto.includes('doctor-avatar.svg') && !rawPhoto.includes('patient-avatar.svg') &&
       !rawPhoto.includes('undefined') && !rawPhoto.includes('null'));
@@ -1472,6 +1473,10 @@
   window.getAuthUser = getAuthUser;
   window.getCurrentUser = getAuthUser;
   window.handleGlobalLogout = handleGlobalLogout;
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener('userProfileUpdated', initHeader);
+  }
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', initHeader);

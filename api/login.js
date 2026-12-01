@@ -234,23 +234,25 @@ async function handleSessionCheck(req, res) {
     if (roleLower === "doctor" || roleLower === "practitioner") {
       try {
         const [dRows] = await db.execute(
-          "SELECT doctor_id, name, specialization FROM doctors WHERE user_id = ? LIMIT 1",
+          "SELECT doctor_id, name, specialization, profile_photo FROM doctors WHERE user_id = ? LIMIT 1",
           [u.user_id]
         );
         if (dRows && dRows.length > 0) {
           doctorId = dRows[0].doctor_id;
           displayName = dRows[0].name || displayName;
+          if (!u.profile_photo && dRows[0].profile_photo) u.profile_photo = dRows[0].profile_photo;
         }
       } catch (_) {}
     } else if (roleLower === "patient" || roleLower === "") {
       try {
         const [pRows] = await db.execute(
-          "SELECT patient_id, name FROM patients WHERE user_id = ? LIMIT 1",
+          "SELECT patient_id, name, profile_photo FROM patients WHERE user_id = ? LIMIT 1",
           [u.user_id]
         );
         if (pRows && pRows.length > 0) {
           patientId = pRows[0].patient_id;
           displayName = pRows[0].name || displayName;
+          if (!u.profile_photo && pRows[0].profile_photo) u.profile_photo = pRows[0].profile_photo;
         }
       } catch (_) {}
     }
