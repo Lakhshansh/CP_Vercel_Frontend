@@ -365,11 +365,21 @@ html, body {
 /* Responsive adjustments for mobile/tablet */
 @media (max-width: 768px) {
   .floating-whatsapp-btn {
-    bottom: 18px !important;
-    right: 18px !important;
+    bottom: 14px !important;
+    right: 14px !important;
   }
   .floating-whatsapp-btn img {
-    height: 42px !important;
+    height: 38px !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .floating-whatsapp-btn {
+    bottom: 12px !important;
+    right: 12px !important;
+  }
+  .floating-whatsapp-btn img {
+    height: 34px !important;
   }
 }
 
@@ -397,7 +407,7 @@ footer.mt-unified-footer,
   background: linear-gradient(180deg, #0B1930 0%, #071224 100%) !important;
   color: #cbd5e1 !important;
   border-top: 1.5px solid rgba(0, 217, 255, 0.28) !important;
-  padding: 56px 0 28px !important;
+  padding: 44px 0 24px !important;
   margin-top: auto !important;
   width: 100% !important;
   max-width: 100% !important;
@@ -418,13 +428,13 @@ footer.mt-unified-footer,
   width: 100% !important;
 }
 
-/* 4-Column Grid Layout: Ample 1.7fr for Col 1 so tagline and branding never clip */
+/* 4-Column Grid Layout */
 .mt-unified-footer .mt-footer-grid,
 .mt-footer-grid {
   display: grid !important;
-  grid-template-columns: minmax(310px, 1.8fr) 1fr 1fr 1.3fr !important;
-  gap: 36px !important;
-  margin-bottom: 44px !important;
+  grid-template-columns: minmax(260px, 1.6fr) minmax(150px, 1fr) minmax(160px, 1fr) minmax(240px, 1.4fr) !important;
+  gap: 32px !important;
+  margin-bottom: 32px !important;
   align-items: start !important;
   box-sizing: border-box !important;
   width: 100% !important;
@@ -442,12 +452,12 @@ footer.mt-unified-footer,
 .mt-unified-footer .mt-footer-col.mt-col-divider,
 .mt-footer-col.mt-col-divider {
   border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
-  padding-right: 28px !important;
+  padding-right: 24px !important;
 }
 
 .mt-unified-footer .mt-footer-col:first-child,
 .mt-footer-col:first-child {
-  min-width: 290px !important;
+  min-width: 0 !important;
 }
 
 /* Column 1: Multi Therapy Branding (Horizontal Flexbox Alignment) */
@@ -672,6 +682,7 @@ span.mt-footer-brand-tagline,
   color: #ffffff !important;
   text-decoration: none !important;
   transition: color 0.2s ease !important;
+  overflow-wrap: anywhere !important;
 }
 
 .mt-footer-contact-item a:hover {
@@ -731,20 +742,24 @@ span.mt-footer-brand-tagline,
 @media (max-width: 1200px) and (min-width: 992px) {
   .mt-unified-footer .mt-footer-grid,
   .mt-footer-grid {
-    grid-template-columns: 1.5fr 1fr 1fr 1.2fr !important;
-    gap: 28px !important;
+    grid-template-columns: 1.4fr 1fr 1fr 1.3fr !important;
+    gap: 24px !important;
   }
   .mt-unified-footer .mt-footer-col.mt-col-divider,
   .mt-footer-col.mt-col-divider {
-    padding-right: 22px !important;
+    padding-right: 18px !important;
   }
 }
 
 @media (max-width: 991px) and (min-width: 641px) {
+  .mt-unified-footer,
+  footer.mt-unified-footer {
+    padding: 40px 0 68px !important;
+  }
   .mt-unified-footer .mt-footer-grid,
   .mt-footer-grid {
     grid-template-columns: 1fr 1fr !important;
-    gap: 36px 32px !important;
+    gap: 32px 28px !important;
   }
   .mt-unified-footer .mt-footer-col.mt-col-divider,
   .mt-footer-col.mt-col-divider {
@@ -756,16 +771,17 @@ span.mt-footer-brand-tagline,
 @media (max-width: 640px) {
   .mt-unified-footer,
   footer.mt-unified-footer {
-    padding: 44px 0 24px !important;
+    padding: 36px 0 72px !important;
   }
   .mt-unified-footer .mt-footer-container,
   .mt-footer-container {
-    padding: 0 20px !important;
+    padding: 0 18px !important;
   }
   .mt-unified-footer .mt-footer-grid,
   .mt-footer-grid {
     grid-template-columns: 1fr !important;
-    gap: 32px !important;
+    gap: 26px !important;
+    margin-bottom: 26px !important;
   }
   .mt-unified-footer .mt-footer-col.mt-col-divider,
   .mt-footer-col.mt-col-divider {
@@ -777,22 +793,24 @@ span.mt-footer-brand-tagline,
     display: flex !important;
     flex-direction: row !important;
     align-items: center !important;
-    gap: 14px !important;
+    gap: 12px !important;
   }
   .mt-unified-footer .mt-footer-brand-title,
   .mt-footer-brand-title {
-    font-size: 21px !important;
+    font-size: 20px !important;
   }
   .mt-unified-footer .mt-footer-brand-tagline,
   .mt-footer-brand-tagline {
-    font-size: 10px !important;
+    font-size: 9.5px !important;
+    letter-spacing: 0.25px !important;
+    white-space: normal !important;
   }
   .mt-unified-footer .mt-footer-bottom,
   .mt-footer-bottom {
     flex-direction: column !important;
     align-items: center !important;
     text-align: center !important;
-    gap: 16px !important;
+    gap: 14px !important;
   }
   .mt-unified-footer .mt-footer-social-wrap,
   .mt-footer-social-wrap {
