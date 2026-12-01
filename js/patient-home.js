@@ -469,30 +469,38 @@ function initTherapistSearch() {
     const loc = document.getElementById("therapistLocation")?.value || "";
     const state = document.getElementById("therapistState")?.value || "";
     const city = document.getElementById("therapistCity")?.value || "";
+    const aiEnabled = Boolean(document.getElementById("enableAiTherapistSearch")?.checked);
 
     const params = new URLSearchParams();
     if (type) params.set("therapy_type", type);
     if (loc) params.set("location", loc);
     if (city) params.set("city", city);
     if (state) params.set("state", state);
+    if (aiEnabled) params.set("ai", "1");
 
     const modal = document.getElementById("therapistModal");
     const resultsContainer = document.getElementById("therapistResultsList");
     const titleEl = document.getElementById("therapistModalTitle");
 
     if (modal && resultsContainer) {
-      if (titleEl) titleEl.textContent = "Searching Therapists...";
-      resultsContainer.innerHTML = `<div style="padding: 24px; text-align: center; color: #64748b;">Loading therapists from database...</div>`;
+      if (titleEl) titleEl.textContent = aiEnabled ? "AI Analyzing Therapists..." : "Searching Therapists...";
+      resultsContainer.innerHTML = `<div style="padding: 24px; text-align: center; color: #64748b;">${aiEnabled ? "Finding AI-recommended verified therapists..." : "Loading verified therapists from database..."}</div>`;
       modal.classList.add("open");
     }
 
     try {
-      const resp = await fetch(`/api/therapists?${params.toString()}`, { credentials: "include" });
-      const data = await resp.json();
-      if (!resp.ok || !data.success) {
+      let resp = await fetch(`/api/therapists?${params.toString()}`, { credentials: "include" });
+      let data = await resp.json().catch(() => null);
+      if ((!resp.ok || !data || !data.success) && aiEnabled) {
+        // Fallback cleanly to normal search if AI service is unavailable
+        params.delete("ai");
+        resp = await fetch(`/api/therapists?${params.toString()}`, { credentials: "include" });
+        data = await resp.json().catch(() => null);
+      }
+      if (!resp.ok || !data || !data.success) {
         throw new Error((data && data.message) || "Unable to fetch therapists.");
       }
-      displayTherapistResults(Array.isArray(data.therapists) ? data.therapists : [], type, loc || "All Locations");
+      displayTherapistResults(Array.isArray(data.therapists) ? data.therapists : [], type, loc || "All Locations", Boolean(data.ai_enabled));
     } catch (err) {
       if (resultsContainer) {
         if (titleEl) titleEl.textContent = "Search Error";
@@ -508,7 +516,7 @@ function initTherapistSearch() {
 /**
  * Display Therapist Search Results in Interactive Modal (Database-backed)
  */
-function displayTherapistResults(therapists, selectedType, selectedLoc) {
+function displayTherapistResults(therapists, selectedType, selectedLoc, aiEnabled = false) {
   const modal = document.getElementById("therapistModal");
   const resultsContainer = document.getElementById("therapistResultsList");
   const titleEl = document.getElementById("therapistModalTitle");
@@ -521,15 +529,15 @@ function displayTherapistResults(therapists, selectedType, selectedLoc) {
   }
 
   if (titleEl) {
-    titleEl.textContent = `Therapists Found (${therapists.length})${selectedLoc && selectedLoc !== "All Locations" ? ` — ${selectedLoc}` : ""}`;
+    titleEl.textContent = `${aiEnabled ? "🤖 AI-Recommended Therapists" : "Verified Therapists Found"} (${therapists.length})${selectedLoc && selectedLoc !== "All Locations" ? ` — ${selectedLoc}` : ""}`;
   }
 
   if (!therapists || therapists.length === 0) {
     resultsContainer.innerHTML = `
       <div style="text-align: center; padding: 28px 16px; color: #475569;">
         <div style="font-size: 30px; margin-bottom: 8px;">📍</div>
-        <div style="font-weight: 800; color: #103463; font-size: 15px; margin-bottom: 6px;">No Therapists Found in ${selectedLoc || "Selected Location"}</div>
-        <p style="font-size: 13px; color: #64748b; margin-bottom: 14px;">No registered therapists currently match your selected city/state or therapy filter.</p>
+        <div style="font-weight: 800; color: #103463; font-size: 15px; margin-bottom: 6px;">No Verified Therapists Found in ${selectedLoc || "Selected Location"}</div>
+        <p style="font-size: 13px; color: #64748b; margin-bottom: 14px;">No admin-verified therapists currently match your selected city/state or therapy filter.</p>
         <button type="button" onclick="if(window.resetTherapistLocationFilter) window.resetTherapistLocationFilter(); document.getElementById('therapistSearchForm').dispatchEvent(new Event('submit', {cancelable:true}));" style="background: #059669; color: #ffffff; border: none; border-radius: 8px; padding: 9px 18px; font-weight: 700; font-size: 13px; cursor: pointer;">
           Show All Locations
         </button>
@@ -540,18 +548,27 @@ function displayTherapistResults(therapists, selectedType, selectedLoc) {
   }
 
   resultsContainer.innerHTML = therapists.map(t => `
-    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px 18px; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; box-shadow: 0 2px 6px rgba(0,0,0,0.03);">
-      <div>
-        <div style="font-weight: 800; font-size: 15px; color: #103463;">${t.name}</div>
-        <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; font-size: 12px; color: #64748b;">
-          <span style="background: #ecfdf5; color: #059669; font-weight: 700; padding: 2px 8px; border-radius: 4px;">${t.specialization || "Rehabilitation Therapy"}</span>
-          <span>📍 ${t.location || "India"}</span>
-          <span>⭐ ${t.rating || "4.9"}</span>
+    <div style="background: #ffffff; border: ${t.ai_recommended ? "1.5px solid #059669" : "1px solid #e2e8f0"}; border-radius: 12px; padding: 14px 18px; margin-bottom: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.03);">
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;">
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span style="font-weight: 800; font-size: 15px; color: #103463;">${t.name}</span>
+            <span style="background: #eff6ff; color: #0875F9; border: 1px solid #bfdbfe; font-weight: 700; padding: 2px 8px; border-radius: 999px; font-size: 11px;">✓ Verified</span>
+            ${t.ai_recommended ? `<span style="background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; font-weight: 800; padding: 2px 8px; border-radius: 999px; font-size: 11px;">🤖 AI Recommendation</span>` : ""}
+          </div>
+          <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; font-size: 12px; color: #64748b;">
+            ${t.specialization ? `<span style="background: #ecfdf5; color: #059669; font-weight: 700; padding: 2px 8px; border-radius: 4px;">${t.specialization}</span>` : ""}
+            ${t.qualification ? `<span>🎓 ${t.qualification}</span>` : ""}
+            ${t.location ? `<span>📍 ${t.location}</span>` : ""}
+            ${t.availability ? `<span>🕒 ${t.availability}</span>` : ""}
+            ${t.rating != null ? `<span>⭐ ${t.rating}</span>` : ""}
+          </div>
         </div>
+        <a href="./patient-appointments.html" style="background: #059669; color: #ffffff; text-decoration: none; padding: 8px 16px; font-size: 13px; font-weight: 700; border-radius: 8px; white-space: nowrap;">
+          Book Session
+        </a>
       </div>
-      <a href="./patient-appointments.html" style="background: #059669; color: #ffffff; text-decoration: none; padding: 8px 16px; font-size: 13px; font-weight: 700; border-radius: 8px; white-space: nowrap;">
-        Book Session
-      </a>
+      ${t.ai_reason ? `<div style="margin-top: 8px; padding: 8px 10px; background: #f0fdf4; border-radius: 8px; font-size: 12px; color: #065f46;"><strong>Why recommended:</strong> ${t.ai_reason}</div>` : ""}
     </div>
   `).join("");
 

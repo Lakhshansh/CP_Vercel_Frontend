@@ -204,7 +204,7 @@ module.exports = async function handler(req, res) {
   }
 
   // --------------------------------------------------------------------------
-  // 0a. PUBLIC THERAPIST PROFILES (Database-backed with India city/state filter)
+  // 0a. PUBLIC THERAPIST PROFILES (Database-backed, Verified Only + Optional AI)
   // --------------------------------------------------------------------------
   if (action === "public-therapists" || reqUrl.includes("/therapists")) {
     if (req.method !== "GET") {
@@ -220,11 +220,13 @@ module.exports = async function handler(req, res) {
       const cityFilter = (query.city || "").toString().trim().toLowerCase();
       const stateFilter = (query.state || "").toString().trim().toLowerCase();
       const scheduleFilter = (query.schedule || query.availability || "").toString().trim().toLowerCase();
+      const aiRequested = query.ai === "1" || query.ai === "true";
 
       const [rows] = await conn.query(`
         SELECT t.*, u.city AS user_city, u.hospital_address, u.hospital_name
         FROM therapists t
         LEFT JOIN users u ON u.user_id = t.user_id
+        WHERE COALESCE(t.otp_verified, 0) = 1
         ORDER BY t.therapist_id DESC
       `);
       await conn.end();
@@ -234,30 +236,32 @@ module.exports = async function handler(req, res) {
         const state = (t.state || "").toString().trim();
         const rawLoc = (t.location || "").toString().trim();
         const address = (t.clinic_address || t.hospital_address || "").toString().trim();
-        const locationDisplay = rawLoc || [city, state].filter(Boolean).join(", ") || address || "India";
+        const locationDisplay = rawLoc || [city, state].filter(Boolean).join(", ") || address || "";
         return {
           therapist_id: Number(t.therapist_id),
           name: t.name || "Therapist",
-          specialization: t.specialization || "Rehabilitation Therapy",
+          specialization: t.specialization || "",
+          qualification: (t.qualification || "").toString().trim(),
           experience_years: t.experience_years != null ? Number(t.experience_years) : null,
           city,
           state,
           location: locationDisplay,
           clinic_address: address,
-          hospital_name: (t.hospital_name || "Multi Therapy Rehabilitation Center").toString().trim(),
+          hospital_name: (t.hospital_name || "").toString().trim(),
           availability: (t.availability || t.available_timings || "").toString().trim(),
-          rating: t.rating != null ? Number(t.rating) : 4.9,
+          rating: t.rating != null ? Number(t.rating) : null,
           session_fee: t.session_fee != null ? Number(t.session_fee) : null,
-          profile_photo: t.profile_photo || "./images/doctor-avatar.jpg"
+          profile_photo: t.profile_photo || "",
+          is_verified: true
         };
       });
 
-      if (therapyFilter) {
+      if (therapyFilter && !aiRequested) {
         therapists = therapists.filter((t) => t.specialization.toLowerCase().includes(therapyFilter));
       }
 
       if (cityFilter || stateFilter || locFilter) {
-        therapists = therapists.filter((t) => {
+        const locMatched = therapists.filter((t) => {
           const hay = [t.city, t.state, t.location, t.clinic_address, t.hospital_name]
             .filter(Boolean)
             .join(" ")
@@ -266,6 +270,7 @@ module.exports = async function handler(req, res) {
           if (stateFilter) return hay.includes(stateFilter);
           return hay.includes(locFilter);
         });
+        therapists = locMatched;
       }
 
       if (scheduleFilter) {
@@ -275,7 +280,49 @@ module.exports = async function handler(req, res) {
         });
       }
 
-      return res.status(200).json({ success: true, therapists });
+      if (aiRequested) {
+        therapists = therapists.map((t) => {
+          const specLower = (t.specialization || "").toLowerCase();
+          let score = 1;
+          const reasons = [];
+          if (therapyFilter && specLower.includes(therapyFilter)) {
+            score += 4;
+            reasons.push(`specializes in ${t.specialization}`);
+          } else if (t.specialization) {
+            reasons.push(`verified ${t.specialization} specialist`);
+          }
+          if (t.qualification) {
+            score += 1;
+            reasons.push(`qualified (${t.qualification})`);
+          }
+          if (cityFilter && (t.city.toLowerCase().includes(cityFilter) || t.location.toLowerCase().includes(cityFilter))) {
+            score += 3;
+            reasons.push(`available in ${t.city || t.location}`);
+          } else if (stateFilter && t.state.toLowerCase().includes(stateFilter)) {
+            score += 2;
+            reasons.push(`located in ${t.state}`);
+          }
+          if (t.availability) {
+            score += 1;
+            reasons.push(`schedule: ${t.availability}`);
+          }
+          reasons.push("Admin-verified clinical account");
+          return {
+            ...t,
+            ai_score: score,
+            ai_recommended: true,
+            ai_reason: `Recommended because this therapist ${reasons.join(", ")}.`
+          };
+        }).sort((a, b) => b.ai_score - a.ai_score);
+
+        // If a therapy filter was selected and exact matches exist, prioritize exact matches first
+        if (therapyFilter) {
+          const exact = therapists.filter((t) => (t.specialization || "").toLowerCase().includes(therapyFilter));
+          if (exact.length > 0) therapists = exact;
+        }
+      }
+
+      return res.status(200).json({ success: true, ai_enabled: aiRequested, therapists });
     } catch (err) {
       if (conn) try { await conn.end(); } catch (_) {}
       return res.status(500).json({ success: false, message: err.message });
