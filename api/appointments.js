@@ -9,6 +9,7 @@
 
 const crypto = require("crypto");
 const https = require("https");
+const { handleReviewsRoutes } = require("../lib/reviews-api");
 let mysql = null;
 try { mysql = require("mysql2/promise"); } catch (e) { mysql = null; }
 
@@ -191,6 +192,16 @@ module.exports = async function handler(req, res) {
   const reqUrl = (req.url || "").toLowerCase();
   const conn = await getDbConnection();
   if (conn) await ensureSchemaColumns(conn);
+
+  if (
+    reqUrl.includes("/reviews") ||
+    action === "reviews" ||
+    action === "report" ||
+    action === "admin-reviews" ||
+    action === "admin-moderate"
+  ) {
+    return handleReviewsRoutes(req, res, conn, verifyMtSessionCookie);
+  }
 
   // --------------------------------------------------------------------------
   // 0a. PUBLIC THERAPIST PROFILES (Database-backed with India city/state filter)

@@ -138,6 +138,22 @@
       "destination": "/api/appointments?action=public-therapists"
     },
     {
+      "source": "/api/reviews",
+      "destination": "/api/appointments?action=reviews"
+    },
+    {
+      "source": "/api/reviews/report",
+      "destination": "/api/appointments?action=report"
+    },
+    {
+      "source": "/api/admin/reviews",
+      "destination": "/api/appointments?action=admin-reviews"
+    },
+    {
+      "source": "/api/admin/reviews/moderate",
+      "destination": "/api/appointments?action=admin-moderate"
+    },
+    {
       "source": "/api/logout",
       "destination": "/api/login?action=logout"
     },

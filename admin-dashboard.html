@@ -530,6 +530,20 @@
 
     </section>
 
+    <!-- Patient Doctor Reviews Moderation Section -->
+    <section id="adminReviewsModerationSection" class="mt-4 mb-4" style="background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;padding:20px 24px;box-shadow:0 6px 20px rgba(16,52,99,0.05);">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 pb-2 border-bottom">
+        <div>
+          <h3 style="font-size:18px;font-weight:800;color:#103463;margin:0;">⭐ Doctor Reviews &amp; Ratings Moderation</h3>
+          <p class="text-muted small mb-0">Approve, reject, or remove patient reviews and inspect moderation audit logs.</p>
+        </div>
+        <button type="button" class="btn btn-sm btn-outline-primary fw-bold" onclick="window.loadAdminReviewModeration && window.loadAdminReviewModeration()">↻ Refresh Reviews</button>
+      </div>
+      <div id="adminReviewsModerationBody">
+        <div class="text-muted small py-3">Loading review moderation queue...</div>
+      </div>
+    </section>
+
   </main>
   </div> <!-- /.mt-app-wrapper -->
 
@@ -729,6 +743,7 @@
   <script src="./js/api.js"></script>
   <script src="./js/clinical-dropdown.js"></script>
   <script src="./js/admin-dashboard.js"></script>
+  <script src="./js/reviews.js?v=1.0"></script>
   <script src="./js/sidebar.js"></script>
   <script src="./js/footer.js"></script>
   <script src="./js/header.js" defer></script>

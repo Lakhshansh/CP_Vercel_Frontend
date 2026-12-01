@@ -596,6 +596,36 @@
   </section>
 
   <!-- ======================================================================
+       6B. MY REVIEWS & RATINGS (PATIENT PORTAL)
+       ====================================================================== -->
+  <section class="ph-search-section" id="patientReviewsSection" aria-label="My Reviews and Ratings" style="padding-top: 20px;">
+    <div class="ph-container">
+      <div class="ph-section-header">
+        <span class="ph-section-badge blue">DOCTOR FEEDBACK</span>
+        <h2 class="ph-section-title">My Reviews &amp; Ratings</h2>
+        <p class="ph-section-desc">
+          Share verified feedback for doctors with whom you have completed a consultation.
+        </p>
+      </div>
+      <div id="patientReviewMsg" hidden style="padding:10px 14px;border-radius:10px;margin-bottom:14px;font-size:13.5px;font-weight:600;"></div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:24px;align-items:start;">
+        <div style="background:#ffffff;border:1.5px solid #bfdbfe;border-radius:16px;padding:22px;box-shadow:0 6px 20px rgba(16,52,99,0.05);">
+          <h3 style="font-size:17px;font-weight:800;color:#103463;margin:0 0 14px;">Submit Doctor Review</h3>
+          <div id="patientReviewFormWrap">
+            <div style="color:#64748b;font-size:13px;">Loading eligible consultations...</div>
+          </div>
+        </div>
+        <div style="background:#ffffff;border:1.5px solid #e2e8f0;border-radius:16px;padding:22px;box-shadow:0 6px 20px rgba(16,52,99,0.05);">
+          <h3 style="font-size:17px;font-weight:800;color:#103463;margin:0 0 14px;">My Submitted Reviews</h3>
+          <div id="patientMyReviewsList">
+            <div style="color:#64748b;font-size:13px;">Loading your reviews...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================
        7. PROFESSIONAL DARK-BLUE FOOTER
        ====================================================================== -->
     <!-- Unified Multi Therapy 4-Column Professional Healthcare Footer -->
@@ -757,6 +787,7 @@
   <script src="./js/cdn.js"></script>
   <script src="./js/india-locations.js"></script>
   <script src="./js/patient-home.js?v=2.3"></script>
+  <script src="./js/reviews.js?v=1.0"></script>
   <script>
     // Authentication & Demo Mode Controller for Patient Portal
     document.addEventListener("DOMContentLoaded", async () => {
