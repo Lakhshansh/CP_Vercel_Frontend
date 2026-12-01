@@ -772,6 +772,35 @@ body {
   gap: 32px;
 }
 
+/* Single Centered Wide Search Card */
+.ph-search-grid.ph-search-grid-single {
+  grid-template-columns: minmax(0, 880px);
+  justify-content: center;
+}
+
+.ph-search-grid.ph-search-grid-single .ph-search-card-green {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.ph-search-grid.ph-search-grid-single .ph-form-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+@media (max-width: 900px) {
+  .ph-search-grid.ph-search-grid-single .ph-form-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .ph-search-grid.ph-search-grid-single .ph-form-row {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Blue Doctor Search Card */
 .ph-search-card-blue {
   background: #ffffff;
