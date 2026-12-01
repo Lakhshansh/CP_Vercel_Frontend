@@ -544,14 +544,28 @@
               </div>
 
               <div class="ph-form-group">
-                <label class="ph-form-label" for="therapistLocation">Location</label>
-                <select class="ph-select" id="therapistLocation" name="location">
-                  <option value="">All Locations</option>
-                  <option value="Jaipur, Rajasthan">Jaipur, Rajasthan</option>
-                  <option value="New York, NY">New York, NY</option>
-                  <option value="Boston, MA">Boston, MA</option>
-                  <option value="Chicago, IL">Chicago, IL</option>
-                </select>
+                <label class="ph-form-label" for="therapistLocationTrigger">Location (India)</label>
+                <div class="ph-loc-picker" id="therapistLocationPicker">
+                  <input type="hidden" id="therapistLocation" name="location" value="">
+                  <input type="hidden" id="therapistState" name="state" value="">
+                  <input type="hidden" id="therapistCity" name="city" value="">
+                  <div class="ph-loc-control">
+                    <button type="button" class="ph-loc-trigger" id="therapistLocationTrigger" aria-haspopup="listbox" aria-expanded="false">
+                      <span class="ph-loc-trigger-text" id="therapistLocationDisplay">All Locations</span>
+                      <span class="ph-loc-chevron" aria-hidden="true">▾</span>
+                    </button>
+                    <button type="button" class="ph-loc-clear" id="btnClearTherapistLocation" title="Clear selected location" aria-label="Clear selected location" hidden>&times;</button>
+                  </div>
+                  <div class="ph-loc-dropdown" id="therapistLocationDropdown" hidden>
+                    <div class="ph-loc-search-wrap">
+                      <input type="search" class="ph-loc-search" id="therapistLocationSearch" placeholder="Search city or state (e.g. Jaipur, Rajasthan)..." autocomplete="off" aria-label="Search Indian state or city">
+                      <select class="ph-loc-state-select" id="therapistStateFilter" aria-label="Filter by Indian State or Union Territory">
+                        <option value="">All States &amp; UTs (36)</option>
+                      </select>
+                    </div>
+                    <div class="ph-loc-list" id="therapistLocationList" role="listbox" aria-label="India Locations"></div>
+                  </div>
+                </div>
               </div>
 
               <div class="ph-form-group">
@@ -739,7 +753,8 @@
   <script src="./js/api.js?v=2.2"></script>
   <script src="./js/notifications.js"></script>
   <script src="./js/cdn.js"></script>
-  <script src="./js/patient-home.js?v=2.2"></script>
+  <script src="./js/india-locations.js"></script>
+  <script src="./js/patient-home.js?v=2.3"></script>
   <script>
     // Authentication & Demo Mode Controller for Patient Portal
     document.addEventListener("DOMContentLoaded", async () => {

@@ -134,6 +134,10 @@
       "destination": "/api/login?action=patient-home"
     },
     {
+      "source": "/api/therapists",
+      "destination": "/api/appointments?action=public-therapists"
+    },
+    {
       "source": "/api/logout",
       "destination": "/api/login?action=logout"
     },

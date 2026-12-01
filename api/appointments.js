@@ -193,6 +193,85 @@ module.exports = async function handler(req, res) {
   if (conn) await ensureSchemaColumns(conn);
 
   // --------------------------------------------------------------------------
+  // 0a. PUBLIC THERAPIST PROFILES (Database-backed with India city/state filter)
+  // --------------------------------------------------------------------------
+  if (action === "public-therapists" || reqUrl.includes("/therapists")) {
+    if (req.method !== "GET") {
+      if (conn) try { await conn.end(); } catch (_) {}
+      return res.status(405).json({ success: false, message: "Method not allowed. Use GET." });
+    }
+    if (!conn) {
+      return res.status(503).json({ success: false, message: "Database unavailable." });
+    }
+    try {
+      const therapyFilter = (query.therapy_type || query.specialization || "").toString().trim().toLowerCase();
+      const locFilter = (query.location || "").toString().trim().toLowerCase();
+      const cityFilter = (query.city || "").toString().trim().toLowerCase();
+      const stateFilter = (query.state || "").toString().trim().toLowerCase();
+      const scheduleFilter = (query.schedule || query.availability || "").toString().trim().toLowerCase();
+
+      const [rows] = await conn.query(`
+        SELECT t.*, u.city AS user_city, u.hospital_address, u.hospital_name
+        FROM therapists t
+        LEFT JOIN users u ON u.user_id = t.user_id
+        ORDER BY t.therapist_id DESC
+      `);
+      await conn.end();
+
+      let therapists = (rows || []).map((t) => {
+        const city = (t.city || t.user_city || "").toString().trim();
+        const state = (t.state || "").toString().trim();
+        const rawLoc = (t.location || "").toString().trim();
+        const address = (t.clinic_address || t.hospital_address || "").toString().trim();
+        const locationDisplay = rawLoc || [city, state].filter(Boolean).join(", ") || address || "India";
+        return {
+          therapist_id: Number(t.therapist_id),
+          name: t.name || "Therapist",
+          specialization: t.specialization || "Rehabilitation Therapy",
+          experience_years: t.experience_years != null ? Number(t.experience_years) : null,
+          city,
+          state,
+          location: locationDisplay,
+          clinic_address: address,
+          hospital_name: (t.hospital_name || "Multi Therapy Rehabilitation Center").toString().trim(),
+          availability: (t.availability || t.available_timings || "").toString().trim(),
+          rating: t.rating != null ? Number(t.rating) : 4.9,
+          session_fee: t.session_fee != null ? Number(t.session_fee) : null,
+          profile_photo: t.profile_photo || "./images/doctor-avatar.jpg"
+        };
+      });
+
+      if (therapyFilter) {
+        therapists = therapists.filter((t) => t.specialization.toLowerCase().includes(therapyFilter));
+      }
+
+      if (cityFilter || stateFilter || locFilter) {
+        therapists = therapists.filter((t) => {
+          const hay = [t.city, t.state, t.location, t.clinic_address, t.hospital_name]
+            .filter(Boolean)
+            .join(" ")
+            .toLowerCase();
+          if (cityFilter) return hay.includes(cityFilter);
+          if (stateFilter) return hay.includes(stateFilter);
+          return hay.includes(locFilter);
+        });
+      }
+
+      if (scheduleFilter) {
+        therapists = therapists.filter((t) => {
+          const avail = (t.availability || "").toLowerCase();
+          return !avail || avail.includes(scheduleFilter);
+        });
+      }
+
+      return res.status(200).json({ success: true, therapists });
+    } catch (err) {
+      if (conn) try { await conn.end(); } catch (_) {}
+      return res.status(500).json({ success: false, message: err.message });
+    }
+  }
+
+  // --------------------------------------------------------------------------
   // 0. PUBLIC DOCTOR PROFILES (NEVER exposes personal mobile number / email)
   // --------------------------------------------------------------------------
   if (action === "public-doctors" || reqUrl.includes("/doctors/public")) {

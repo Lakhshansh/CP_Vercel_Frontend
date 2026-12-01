@@ -781,6 +781,166 @@ body {
 .ph-search-grid.ph-search-grid-single .ph-search-card-green {
   width: 100%;
   box-sizing: border-box;
+  overflow: visible;
+}
+
+/* Searchable India Location Picker */
+.ph-loc-picker {
+  position: relative;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.ph-loc-control {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+
+.ph-loc-trigger {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 12px 14px;
+  background: #ffffff;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #0f172a;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.ph-loc-trigger:hover,
+.ph-loc-trigger:focus-visible {
+  border-color: #059669;
+  box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.14);
+  outline: none;
+}
+
+.ph-loc-trigger-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ph-loc-chevron {
+  color: #059669;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+
+.ph-loc-clear {
+  flex-shrink: 0;
+  width: 34px;
+  height: 42px;
+  border-radius: 10px;
+  border: 1.5px solid #a7f3d0;
+  background: #ecfdf5;
+  color: #047857;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ph-loc-clear:hover {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.ph-loc-dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  min-width: 280px;
+  background: #ffffff;
+  border: 1.5px solid #a7f3d0;
+  border-radius: 12px;
+  box-shadow: 0 18px 40px rgba(6, 78, 59, 0.16);
+  z-index: 90;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.ph-loc-search-wrap {
+  padding: 10px;
+  background: #ecfdf5;
+  border-bottom: 1px solid #d1fae5;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ph-loc-search,
+.ph-loc-state-select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1.5px solid #a7f3d0;
+  border-radius: 8px;
+  font-size: 13px;
+  color: #0f172a;
+  background: #ffffff;
+}
+
+.ph-loc-search:focus,
+.ph-loc-state-select:focus {
+  border-color: #059669;
+  outline: none;
+}
+
+.ph-loc-list {
+  max-height: 240px;
+  overflow-y: auto;
+  padding: 6px;
+}
+
+.ph-loc-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: none;
+  background: transparent;
+  border-radius: 8px;
+  font-size: 13px;
+  color: #1e293b;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ph-loc-item:hover,
+.ph-loc-item.active {
+  background: #ecfdf5;
+  color: #047857;
+  font-weight: 700;
+}
+
+.ph-loc-item-sub {
+  font-size: 11px;
+  color: #64748b;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+@media (max-width: 600px) {
+  .ph-loc-dropdown {
+    min-width: 100%;
+  }
 }
 
 .ph-search-grid.ph-search-grid-single .ph-form-row {

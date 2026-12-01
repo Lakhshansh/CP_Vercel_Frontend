@@ -271,65 +271,236 @@ function initDoctorSearch() {
 }
 
 /**
- * 4. Therapist Search Card Controller
+ * 4. Searchable India Location Picker & Therapist Search Card Controller
  */
+function initIndiaLocationPicker() {
+  const picker = document.getElementById("therapistLocationPicker");
+  if (!picker) return;
+
+  const trigger = document.getElementById("therapistLocationTrigger");
+  const display = document.getElementById("therapistLocationDisplay");
+  const clearBtn = document.getElementById("btnClearTherapistLocation");
+  const dropdown = document.getElementById("therapistLocationDropdown");
+  const searchInput = document.getElementById("therapistLocationSearch");
+  const stateFilter = document.getElementById("therapistStateFilter");
+  const listEl = document.getElementById("therapistLocationList");
+  const hiddenLoc = document.getElementById("therapistLocation");
+  const hiddenState = document.getElementById("therapistState");
+  const hiddenCity = document.getElementById("therapistCity");
+
+  const dataset = (typeof window !== "undefined" && window.INDIA_LOCATIONS) ? window.INDIA_LOCATIONS : {};
+  const stateNames = Object.keys(dataset).sort((a, b) => a.localeCompare(b));
+
+  if (stateFilter && stateNames.length > 0) {
+    stateFilter.innerHTML = `<option value="">All States &amp; UTs (${stateNames.length})</option>` +
+      stateNames.map(s => `<option value="${s.replace(/"/g, "&quot;")}">${s}</option>`).join("");
+  }
+
+  function setSelection(label, locVal, stateVal, cityVal) {
+    if (display) display.textContent = label || "All Locations";
+    if (hiddenLoc) hiddenLoc.value = locVal || "";
+    if (hiddenState) hiddenState.value = stateVal || "";
+    if (hiddenCity) hiddenCity.value = cityVal || "";
+    if (clearBtn) clearBtn.hidden = !(locVal || stateVal || cityVal);
+    if (dropdown) dropdown.hidden = true;
+    if (trigger) trigger.setAttribute("aria-expanded", "false");
+  }
+
+  function renderLocationList() {
+    if (!listEl) return;
+    const q = (searchInput ? searchInput.value : "").trim().toLowerCase();
+    const selState = stateFilter ? stateFilter.value : "";
+    const items = [];
+
+    items.push({
+      label: "All Locations",
+      sub: "All India",
+      locVal: "",
+      stateVal: "",
+      cityVal: "",
+      isActive: !hiddenLoc?.value && !hiddenState?.value && !hiddenCity?.value
+    });
+
+    if (q) {
+      // Search states & cities across India (or within selected state)
+      const targetStates = selState ? [selState] : stateNames;
+      for (const st of targetStates) {
+        if (st.toLowerCase().includes(q)) {
+          items.push({
+            label: `${st} (All Cities)`,
+            sub: "State / UT",
+            locVal: st,
+            stateVal: st,
+            cityVal: "",
+            isActive: hiddenState?.value === st && !hiddenCity?.value
+          });
+        }
+        const cities = dataset[st] || [];
+        for (const c of cities) {
+          if (c.toLowerCase().includes(q)) {
+            items.push({
+              label: `${c}, ${st}`,
+              sub: st,
+              locVal: `${c}, ${st}`,
+              stateVal: st,
+              cityVal: c,
+              isActive: hiddenCity?.value === c && hiddenState?.value === st
+            });
+            if (items.length >= 90) break;
+          }
+        }
+        if (items.length >= 90) break;
+      }
+    } else if (selState) {
+      items.push({
+        label: `All of ${selState}`,
+        sub: "Entire State / UT",
+        locVal: selState,
+        stateVal: selState,
+        cityVal: "",
+        isActive: hiddenState?.value === selState && !hiddenCity?.value
+      });
+      const cities = dataset[selState] || [];
+      cities.forEach(c => {
+        items.push({
+          label: `${c}, ${selState}`,
+          sub: selState,
+          locVal: `${c}, ${selState}`,
+          stateVal: selState,
+          cityVal: c,
+          isActive: hiddenCity?.value === c && hiddenState?.value === selState
+        });
+      });
+    } else {
+      stateNames.forEach(st => {
+        const count = (dataset[st] || []).length;
+        items.push({
+          label: st,
+          sub: `${count} cities`,
+          locVal: st,
+          stateVal: st,
+          cityVal: "",
+          drillState: true,
+          isActive: hiddenState?.value === st && !hiddenCity?.value
+        });
+      });
+    }
+
+    if (items.length === 1 && q) {
+      listEl.innerHTML = `<div style="padding: 14px; text-align: center; font-size: 12.5px; color: #64748b;">No Indian state or city matching "<strong>${q.replace(/</g, "&lt;")}</strong>".</div>`;
+      return;
+    }
+
+    listEl.innerHTML = "";
+    items.forEach(it => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `ph-loc-item${it.isActive ? " active" : ""}`;
+      btn.setAttribute("role", "option");
+      btn.innerHTML = `<span>${it.label}</span><span class="ph-loc-item-sub">${it.sub}</span>`;
+      btn.addEventListener("click", () => {
+        if (it.drillState && stateFilter) {
+          stateFilter.value = it.stateVal;
+          setSelection(`${it.stateVal} (All Cities)`, it.locVal, it.stateVal, "");
+          // Keep dropdown open if user clicked a state so they can pick a city or keep state
+          if (dropdown) dropdown.hidden = false;
+          if (trigger) trigger.setAttribute("aria-expanded", "true");
+          renderLocationList();
+        } else {
+          setSelection(it.label, it.locVal, it.stateVal, it.cityVal);
+        }
+      });
+      listEl.appendChild(btn);
+    });
+  }
+
+  if (trigger && dropdown) {
+    trigger.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const willOpen = dropdown.hidden;
+      dropdown.hidden = !willOpen;
+      trigger.setAttribute("aria-expanded", String(willOpen));
+      if (willOpen) {
+        renderLocationList();
+        if (searchInput) setTimeout(() => searchInput.focus(), 20);
+      }
+    });
+  }
+
+  if (clearBtn) {
+    clearBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (searchInput) searchInput.value = "";
+      if (stateFilter) stateFilter.value = "";
+      setSelection("All Locations", "", "", "");
+      renderLocationList();
+    });
+  }
+
+  if (searchInput) searchInput.addEventListener("input", renderLocationList);
+  if (stateFilter) stateFilter.addEventListener("change", renderLocationList);
+
+  document.addEventListener("click", (e) => {
+    if (!picker.contains(e.target) && dropdown && !dropdown.hidden) {
+      dropdown.hidden = true;
+      if (trigger) trigger.setAttribute("aria-expanded", "false");
+    }
+  });
+
+  window.resetTherapistLocationFilter = () => {
+    if (searchInput) searchInput.value = "";
+    if (stateFilter) stateFilter.value = "";
+    setSelection("All Locations", "", "", "");
+  };
+
+  renderLocationList();
+}
+
 function initTherapistSearch() {
+  initIndiaLocationPicker();
+
   const form = document.getElementById("therapistSearchForm");
   const searchBtn = document.getElementById("btnSearchTherapistsCard");
 
-  // Sample verified therapists data matching therapy types
-  const sampleTherapists = [
-    {
-      id: 1,
-      name: "Sarah Jenkins, PT",
-      type: "Physiotherapy",
-      experience: "8 Years",
-      location: "Jaipur, Rajasthan",
-      rating: "4.9",
-      timing: "9:00 AM - 1:00 PM"
-    },
-    {
-      id: 2,
-      name: "Marcus Miller, OTR/L",
-      type: "Occupational Therapy",
-      experience: "10 Years",
-      location: "New York, NY",
-      rating: "4.8",
-      timing: "10:00 AM - 4:00 PM"
-    },
-    {
-      id: 3,
-      name: "Elena Rostova, SLP",
-      type: "Speech Therapy",
-      experience: "7 Years",
-      location: "Boston, MA",
-      rating: "5.0",
-      timing: "1:00 PM - 5:00 PM"
-    },
-    {
-      id: 4,
-      name: "Dr. Alok Verma",
-      type: "Rehabilitation Therapy",
-      experience: "12 Years",
-      location: "Jaipur, Rajasthan",
-      rating: "4.9",
-      timing: "8:30 AM - 3:30 PM"
-    }
-  ];
-
-  function executeTherapistSearch(e) {
+  async function executeTherapistSearch(e) {
     if (e) e.preventDefault();
 
     const type = document.getElementById("therapistType")?.value || "";
     const loc = document.getElementById("therapistLocation")?.value || "";
+    const state = document.getElementById("therapistState")?.value || "";
+    const city = document.getElementById("therapistCity")?.value || "";
+    const schedule = document.getElementById("therapistAvailability")?.value || "";
 
-    const matched = sampleTherapists.filter(t => {
-      const matchType = !type || t.type.toLowerCase() === type.toLowerCase();
-      const matchLoc = !loc || t.location.toLowerCase().includes(loc.toLowerCase());
-      return matchType && matchLoc;
-    });
+    const params = new URLSearchParams();
+    if (type) params.set("therapy_type", type);
+    if (loc) params.set("location", loc);
+    if (city) params.set("city", city);
+    if (state) params.set("state", state);
+    if (schedule) params.set("schedule", schedule);
 
-    displayTherapistResults(matched.length > 0 ? matched : sampleTherapists, type, loc);
+    const modal = document.getElementById("therapistModal");
+    const resultsContainer = document.getElementById("therapistResultsList");
+    const titleEl = document.getElementById("therapistModalTitle");
+
+    if (modal && resultsContainer) {
+      if (titleEl) titleEl.textContent = "Searching Therapists...";
+      resultsContainer.innerHTML = `<div style="padding: 24px; text-align: center; color: #64748b;">Loading therapists from database...</div>`;
+      modal.classList.add("open");
+    }
+
+    try {
+      const resp = await fetch(`/api/therapists?${params.toString()}`, { credentials: "include" });
+      const data = await resp.json();
+      if (!resp.ok || !data.success) {
+        throw new Error((data && data.message) || "Unable to fetch therapists.");
+      }
+      displayTherapistResults(Array.isArray(data.therapists) ? data.therapists : [], type, loc || "All Locations");
+    } catch (err) {
+      if (resultsContainer) {
+        if (titleEl) titleEl.textContent = "Search Error";
+        resultsContainer.innerHTML = `<div style="padding: 20px; text-align: center; color: #b91c1c;">${err.message || "Unable to load therapists right now."}</div>`;
+      }
+    }
   }
 
   if (form) form.addEventListener("submit", executeTherapistSearch);
@@ -337,7 +508,7 @@ function initTherapistSearch() {
 }
 
 /**
- * Display Therapist Search Results in Interactive Modal
+ * Display Therapist Search Results in Interactive Modal (Database-backed)
  */
 function displayTherapistResults(therapists, selectedType, selectedLoc) {
   const modal = document.getElementById("therapistModal");
@@ -345,23 +516,39 @@ function displayTherapistResults(therapists, selectedType, selectedLoc) {
   const titleEl = document.getElementById("therapistModalTitle");
 
   if (!modal || !resultsContainer) {
-    // If modal element not found, navigate to therapists page
-    window.location.href = `./therapists.html`;
+    const params = new URLSearchParams();
+    if (selectedLoc && selectedLoc !== "All Locations") params.set("location", selectedLoc);
+    window.location.href = `./therapists.html?${params.toString()}`;
     return;
   }
 
   if (titleEl) {
-    titleEl.textContent = `Therapists Found (${therapists.length})`;
+    titleEl.textContent = `Therapists Found (${therapists.length})${selectedLoc && selectedLoc !== "All Locations" ? ` — ${selectedLoc}` : ""}`;
+  }
+
+  if (!therapists || therapists.length === 0) {
+    resultsContainer.innerHTML = `
+      <div style="text-align: center; padding: 28px 16px; color: #475569;">
+        <div style="font-size: 30px; margin-bottom: 8px;">📍</div>
+        <div style="font-weight: 800; color: #103463; font-size: 15px; margin-bottom: 6px;">No Therapists Found in ${selectedLoc || "Selected Location"}</div>
+        <p style="font-size: 13px; color: #64748b; margin-bottom: 14px;">No registered therapists currently match your selected city/state or therapy filter.</p>
+        <button type="button" onclick="if(window.resetTherapistLocationFilter) window.resetTherapistLocationFilter(); document.getElementById('therapistSearchForm').dispatchEvent(new Event('submit', {cancelable:true}));" style="background: #059669; color: #ffffff; border: none; border-radius: 8px; padding: 9px 18px; font-weight: 700; font-size: 13px; cursor: pointer;">
+          Show All Locations
+        </button>
+      </div>
+    `;
+    modal.classList.add("open");
+    return;
   }
 
   resultsContainer.innerHTML = therapists.map(t => `
-    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px 18px; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 14px; box-shadow: 0 2px 6px rgba(0,0,0,0.03);">
+    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px 18px; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; box-shadow: 0 2px 6px rgba(0,0,0,0.03);">
       <div>
         <div style="font-weight: 800; font-size: 15px; color: #103463;">${t.name}</div>
-        <div style="display: flex; gap: 8px; margin-top: 4px; font-size: 12px; color: #64748b;">
-          <span style="background: #ecfdf5; color: #059669; font-weight: 700; padding: 2px 8px; border-radius: 4px;">${t.type}</span>
-          <span>📍 ${t.location}</span>
-          <span>⭐ ${t.rating}</span>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; font-size: 12px; color: #64748b;">
+          <span style="background: #ecfdf5; color: #059669; font-weight: 700; padding: 2px 8px; border-radius: 4px;">${t.specialization || "Rehabilitation Therapy"}</span>
+          <span>📍 ${t.location || "India"}</span>
+          <span>⭐ ${t.rating || "4.9"}</span>
         </div>
       </div>
       <a href="./patient-appointments.html" style="background: #059669; color: #ffffff; text-decoration: none; padding: 8px 16px; font-size: 13px; font-weight: 700; border-radius: 8px; white-space: nowrap;">
