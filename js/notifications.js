@@ -19,34 +19,15 @@
   function getAllNotifications() {
     try {
       const raw = localStorage.getItem(NOTIF_STORAGE_KEY);
-      if (raw) return JSON.parse(raw);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          return parsed.filter(n => n && n.id !== "notif_system_1" && n.id !== "notif_system_2");
+        }
+      }
     } catch (e) {}
 
-    // Initial default notifications if none exist
-    const initial = [
-      {
-        id: "notif_system_1",
-        recipient_role: "all",
-        recipient_id: null,
-        title: "Resend Email Service Active",
-        message: "Doctor and Patient OTP delivery service is active via Multi Therapy Mailer.",
-        type: "system",
-        status: "unread",
-        created_at: new Date(Date.now() - 3600000).toISOString()
-      },
-      {
-        id: "notif_system_2",
-        recipient_role: "all",
-        recipient_id: null,
-        title: "Clinical Database Connected",
-        message: "Multi Therapy cloud clinical repository is synchronized.",
-        type: "system",
-        status: "unread",
-        created_at: new Date(Date.now() - 7200000).toISOString()
-      }
-    ];
-    saveAllNotifications(initial);
-    return initial;
+    return [];
   }
 
   function saveAllNotifications(list) {
@@ -393,7 +374,8 @@
       );
       badges.forEach(b => {
         b.textContent = unreadCount;
-        b.style.display = unreadCount > 0 ? "flex" : "none";
+        b.style.display = "flex";
+        b.style.background = unreadCount > 0 ? "#ef4444" : "#64748b";
       });
 
       // 2. Update Dropdowns
