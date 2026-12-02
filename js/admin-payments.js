@@ -238,6 +238,10 @@ function renderPaymentsTable() {
         </td>
         <td class="text-end">
           <div class="d-inline-flex gap-1 flex-wrap justify-content-end">
+            ${pay.status !== 'captured' && pay.razorpay_order_id && !String(pay.razorpay_order_id).startsWith('order_sub_') ? `
+            <button type="button" class="btn btn-sm btn-outline-info fw-bold" onclick="syncRazorpayPayment(${Number(pay.payment_id)})">
+              🔄 Sync
+            </button>` : ''}
             ${Number(pay.admin_confirmed) !== 1 ? `
             <button type="button" class="btn btn-sm btn-success fw-bold" onclick="confirmAdminPayment(${Number(pay.payment_id)})">
               ✓ Confirm
@@ -395,6 +399,27 @@ function exportToCsv() {
   document.body.removeChild(link);
 
   showPaymentAlert('✓ Payments ledger successfully exported to CSV file.', 'success');
+}
+
+async function syncRazorpayPayment(paymentId) {
+  if (!paymentId) return;
+  try {
+    const apiBase = (typeof API_BASE_URL !== 'undefined') ? API_BASE_URL : '';
+    const res = await fetch(`${apiBase}/api/admin/subscriptions/payments/sync`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ payment_id: paymentId })
+    }).then(r => r.json());
+    if (res && res.success) {
+      showPaymentAlert(res.message || 'Synced with Razorpay.', res.synced ? 'success' : 'info');
+      await fetchPayments();
+    } else {
+      showPaymentAlert((res && res.message) || 'Could not sync with Razorpay.', 'danger');
+    }
+  } catch (e) {
+    showPaymentAlert('Failed to sync with Razorpay: ' + (e.message || e), 'danger');
+  }
 }
 
 async function confirmAdminPayment(paymentId) {
