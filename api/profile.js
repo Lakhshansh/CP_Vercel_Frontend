@@ -241,6 +241,7 @@ module.exports = async function handler(req, res) {
           const specialty = safeVal(body.specialization || body.specialty);
           const hospital = safeVal(body.hospital_name || body.hospital);
           const address = safeVal(body.hospital_address || body.address);
+          const cityVal = safeVal(body.city) || (address && address.includes(",") ? safeVal(address.split(",").pop()) : null);
           const rawExp = body.experience_years !== undefined ? body.experience_years : body.experience;
           let expVal = null;
           if (rawExp !== undefined && rawExp !== null && String(rawExp).trim() !== "") {
@@ -264,10 +265,11 @@ module.exports = async function handler(req, res) {
                  doctor_specialization = COALESCE(?, doctor_specialization),
                  hospital_name = COALESCE(?, hospital_name),
                  hospital_address = COALESCE(?, hospital_address),
+                 city = COALESCE(?, city),
                  profile_photo = ?,
                  cloudinary_public_id = ?
                WHERE user_id = ?`,
-              [docName, email, phone, regNum, specialty, hospital, address, photoUrl, cloudPid, targetUid]
+              [docName, email, phone, regNum, specialty, hospital, address, cityVal, photoUrl, cloudPid, targetUid]
             );
           } else {
             await db.execute(
@@ -278,9 +280,10 @@ module.exports = async function handler(req, res) {
                  registration_number = COALESCE(?, registration_number),
                  doctor_specialization = COALESCE(?, doctor_specialization),
                  hospital_name = COALESCE(?, hospital_name),
-                 hospital_address = COALESCE(?, hospital_address)
+                 hospital_address = COALESCE(?, hospital_address),
+                 city = COALESCE(?, city)
                WHERE user_id = ?`,
-              [docName, email, phone, regNum, specialty, hospital, address, targetUid]
+              [docName, email, phone, regNum, specialty, hospital, address, cityVal, targetUid]
             );
           }
 
