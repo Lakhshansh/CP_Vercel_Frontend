@@ -170,26 +170,10 @@ async function loadDropdownData(user) {
   const sTherapist = document.getElementById("sTherapist");
   const filterTherapist = document.getElementById("filterTherapist");
 
-  let patients = [
-    { patient_id: "P-101", name: "Aarav Sharma" },
-    { patient_id: "P-102", name: "Ananya Verma" },
-    { patient_id: "P-103", name: "Rohan Patel" },
-    { patient_id: "P-104", name: "Priya Gupta" },
-    { patient_id: "P-105", name: "Kabir Singh" },
-    { patient_id: "P-106", name: "Ishita Rao" },
-    { patient_id: "P-107", name: "Vihaan Nair" },
-    { patient_id: "P-108", name: "Meera Sen" }
-  ];
+  let patients = [];
+  let therapists = [];
 
-  let therapists = [
-    { therapist_id: "TH-201", name: "Dr. Sunita Mehra", specialization: "Senior Physiotherapist" },
-    { therapist_id: "TH-202", name: "Dr. Vikram Joshi", specialization: "Occupational Therapist" },
-    { therapist_id: "TH-203", name: "Dr. Neha Kapoor", specialization: "Speech Pathologist" },
-    { therapist_id: "TH-204", name: "Rajesh Verma", specialization: "Aquatic Therapy Specialist" },
-    { therapist_id: "TH-205", name: "Dr. Kavita Chawla", specialization: "Neurologist / Rehab Specialist" }
-  ];
-
-  // Try fetching dynamic list from backend
+  // Fetch real patients and therapists from backend
   try {
     if (typeof apiRequest === "function") {
       const [pRes, tRes] = await Promise.all([
@@ -197,15 +181,15 @@ async function loadDropdownData(user) {
         apiRequest(`/api/therapists?user_id=${encodeURIComponent(user?.user_id || '')}`).catch(() => null)
       ]);
 
-      if (pRes && pRes.patients && pRes.patients.length > 0) {
+      if (pRes && Array.isArray(pRes.patients)) {
         patients = pRes.patients;
       }
-      if (tRes && tRes.therapists && tRes.therapists.length > 0) {
+      if (tRes && Array.isArray(tRes.therapists)) {
         therapists = tRes.therapists;
       }
     }
   } catch (err) {
-    // Graceful fallback to default lists
+    // Keep empty arrays when API is unavailable
   }
 
   // Populate Patient select
@@ -229,11 +213,36 @@ async function loadDropdownData(user) {
   }
 }
 
+const LEGACY_DEMO_SESSION_IDS = new Set([
+  "TS-1001", "TS-1002", "TS-1003", "TS-1004",
+  "TS-1005", "TS-1006", "TS-1007", "TS-1008"
+]);
+
+const LEGACY_DEMO_PATIENT_IDS = new Set([
+  "P-101", "P-102", "P-103", "P-104",
+  "P-105", "P-106", "P-107", "P-108"
+]);
+
+const LEGACY_DEMO_PATIENT_NAMES = new Set([
+  "aarav sharma", "ananya verma", "rohan patel", "priya gupta",
+  "kabir singh", "ishita rao", "vihaan nair", "meera sen"
+]);
+
+function isLegacyDemoSession(s) {
+  if (!s || typeof s !== "object") return false;
+  const sid = String(s.session_id || "").trim().toUpperCase();
+  const pid = String(s.patient_id || "").trim().toUpperCase();
+  const pname = String(s.patient_name || "").trim().toLowerCase();
+  return LEGACY_DEMO_SESSION_IDS.has(sid) &&
+    (LEGACY_DEMO_PATIENT_IDS.has(pid) || LEGACY_DEMO_PATIENT_NAMES.has(pname));
+}
+
 /**
- * Load Sessions from API or LocalStorage fallback
+ * Load Sessions from API or sanitized LocalStorage fallback
  */
 async function loadSessions() {
   let loaded = [];
+  let apiSucceeded = false;
 
   // Try API first
   try {
@@ -241,27 +250,34 @@ async function loadSessions() {
       const rawUser = localStorage.getItem("currentUser");
       const user = rawUser ? JSON.parse(rawUser) : {};
       const res = await apiRequest(`/api/therapy-sessions?user_id=${encodeURIComponent(user.user_id || '')}`);
-      if (res && Array.isArray(res.sessions) && res.sessions.length > 0) {
-        loaded = res.sessions.map(s => normalizeSession(s));
+      if (res && Array.isArray(res.sessions)) {
+        apiSucceeded = true;
+        loaded = res.sessions.map(s => normalizeSession(s)).filter(s => !isLegacyDemoSession(s));
+        persistSessionsLocally(loaded);
       }
     }
   } catch (err) {
-    // API not available, proceed to localStorage
+    // API not available, proceed to sanitized localStorage fallback
   }
 
-  // Fallback to localStorage if API returned nothing
-  if (loaded.length === 0) {
+  // Fallback to localStorage only if API call did not return an authoritative array
+  if (!apiSucceeded) {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
-        loaded = JSON.parse(saved);
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          loaded = parsed.filter(s => !isLegacyDemoSession(s));
+          if (loaded.length !== parsed.length) {
+            persistSessionsLocally(loaded);
+          }
+        }
       }
     } catch (e) {
       loaded = [];
     }
   }
 
-  // Seed default sessions if completely empty
   if (!loaded || loaded.length === 0) {
     loaded = JSON.parse(JSON.stringify(DEFAULT_SESSIONS));
     persistSessionsLocally(loaded);

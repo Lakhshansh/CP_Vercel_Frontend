@@ -383,8 +383,9 @@ body {
 .ts-main-wrapper {
   max-width: 1440px;
   width: 100%;
+  min-width: 0;
   margin: 0 auto;
-  padding: 30px;
+  padding: 28px;
   flex: 1;
 }
 
@@ -619,9 +620,11 @@ body {
    -------------------------------------------------------------------------- */
 .ts-workspace-grid {
   display: grid;
-  grid-template-columns: 420px 1fr;
-  gap: 28px;
+  grid-template-columns: minmax(320px, 380px) minmax(0, 1fr);
+  gap: 24px;
   align-items: start;
+  width: 100%;
+  max-width: 100%;
 }
 
 /* Card Box */
@@ -630,7 +633,9 @@ body {
   border-radius: 20px;
   border: 1px solid var(--ts-border-light);
   box-shadow: var(--ts-shadow-card);
-  padding: 28px;
+  padding: 26px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .ts-card-header {
@@ -796,6 +801,8 @@ body {
   flex-direction: column;
   gap: 14px;
   margin-bottom: 20px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .ts-search-wrap {
@@ -834,9 +841,11 @@ body {
 
 .ts-filter-row {
   display: grid;
-  grid-template-columns: 1.2fr 1.2fr 1.1fr 1fr auto;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   gap: 10px;
   align-items: center;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .ts-filter-select,
@@ -1311,7 +1320,7 @@ body {
    -------------------------------------------------------------------------- */
 @media (max-width: 1200px) {
   .ts-workspace-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .ts-kpi-grid {
     grid-template-columns: repeat(2, 1fr);
