@@ -1807,7 +1807,7 @@ div.mt-user-default[style*="none"] {
     padding: 3px 8px !important;
   }
 
-  .shared-user-text, #userProfileWrap .mt-user-text, #userProfileWrap div {
+  .shared-user-text, #userProfileWrap .shared-user-text, #userProfileWrap .mt-user-text {
     max-width: 130px !important;
   }
 
@@ -1941,7 +1941,7 @@ div.mt-user-default[style*="none"] {
     padding: 2px 5px !important;
   }
 
-  .shared-user-text, #userProfileWrap .mt-user-text, #userProfileWrap div {
+  .shared-user-text, #userProfileWrap .shared-user-text, #userProfileWrap .mt-user-text {
     max-width: 75px !important;
   }
 

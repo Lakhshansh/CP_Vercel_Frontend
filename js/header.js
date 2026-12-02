@@ -196,8 +196,8 @@
       } else if (normalizedRole === 'admin') {
         displayName = (user.name && !user.name.toLowerCase().startsWith('dr.') && !user.name.toLowerCase().includes('lakhshansh')) ? user.name : 'Multi Therapy Administrator';
         displayRole = 'Administrator';
-        profileUrl = 'admin-dashboard.html';
-        settingsUrl = 'admin-dashboard.html#settings';
+        profileUrl = 'admin-dashboard.html#adminProfileSection';
+        settingsUrl = 'admin-users.html';
         dashboardUrl = 'admin-dashboard.html';
         dashboardName = 'Admin Dashboard';
         dashboardHint = 'Admin Portal';
@@ -1294,19 +1294,58 @@
         if (userProfileWrap) userProfileWrap.classList.toggle('open', isOpen);
       };
 
+      const closeUserDropdown = () => {
+        userProfileDropdown.classList.remove('show');
+        userProfileBtn.setAttribute('aria-expanded', 'false');
+        if (userProfileWrap) userProfileWrap.classList.remove('open');
+        if (document.activeElement && userProfileWrap && userProfileWrap.contains(document.activeElement)) {
+          document.activeElement.blur();
+        }
+      };
+
+      const dropItemProfile = header.querySelector('#dropItemProfile');
+      if (dropItemProfile) {
+        dropItemProfile.addEventListener('click', function (e) {
+          if (typeof window.openAdminProfileModal === 'function') {
+            e.preventDefault();
+            closeUserDropdown();
+            window.openAdminProfileModal();
+          } else {
+            closeUserDropdown();
+          }
+        });
+      }
+
+      const dropItemSettings = header.querySelector('#dropItemSettings');
+      if (dropItemSettings) {
+        dropItemSettings.addEventListener('click', function () {
+          closeUserDropdown();
+        });
+      }
+
+      const dropItemDashboard = header.querySelector('#dropItemDashboard');
+      if (dropItemDashboard) {
+        dropItemDashboard.addEventListener('click', function (e) {
+          closeUserDropdown();
+          const currentFile = window.location.pathname.split('/').pop().replace(/\.html$/, '') || 'index';
+          const targetHref = dropItemDashboard.getAttribute('href') || '';
+          const targetFile = targetHref.split('/').pop().split('#')[0].split('?')[0].replace(/\.html$/, '');
+          if (targetFile && targetFile === currentFile) {
+            e.preventDefault();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }
+        });
+      }
+
       document.addEventListener('click', function (e) {
         if (userProfileWrap && !userProfileWrap.contains(e.target)) {
-          userProfileDropdown.classList.remove('show');
-          userProfileBtn.setAttribute('aria-expanded', 'false');
-          userProfileWrap.classList.remove('open');
+          closeUserDropdown();
         }
       });
 
       document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape' && userProfileDropdown.classList.contains('show')) {
-          userProfileDropdown.classList.remove('show');
-          userProfileBtn.setAttribute('aria-expanded', 'false');
-          if (userProfileWrap) userProfileWrap.classList.remove('open');
+          closeUserDropdown();
           userProfileBtn.focus();
         }
       });

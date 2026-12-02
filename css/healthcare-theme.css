@@ -1342,7 +1342,9 @@ table.table td {
   top: calc(100% + 10px) !important;
   right: 0 !important;
   left: auto !important;
-  min-width: 250px !important;
+  min-width: 265px !important;
+  width: max-content !important;
+  max-width: 310px !important;
   background: #ffffff !important;
   border-radius: 14px !important;
   border: 1.5px solid #dbeafe !important;
@@ -1429,6 +1431,7 @@ table.table td {
 }
 
 .profile-dropdown-divider {
+  width: 100% !important;
   height: 1px !important;
   background: #e2e8f0 !important;
   margin: 6px 0 !important;
@@ -1438,6 +1441,7 @@ table.table td {
   display: flex !important;
   flex-direction: column !important;
   gap: 3px !important;
+  width: 100% !important;
 }
 
 .profile-dropdown-item {
@@ -1449,6 +1453,7 @@ table.table td {
   color: #1e293b !important;
   font-size: 13.5px !important;
   font-weight: 600 !important;
+  white-space: nowrap !important;
   text-decoration: none !important;
   transition: all 0.15s ease !important;
   cursor: pointer !important;

@@ -848,7 +848,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   // Wire up Admin Profile Modal
   const modalOverlay = document.getElementById("adminProfileModal");
-  const btnOpenProfile = document.getElementById("btnOpenAdminProfile") || document.getElementById("userProfileBtn");
+  const btnOpenProfile = document.getElementById("btnOpenAdminProfile");
   const btnCloseProfile = document.getElementById("btnCloseAdminProfile");
 
   function openModal() {
@@ -865,8 +865,19 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 
+  window.openAdminProfileModal = openModal;
+  window.closeAdminProfileModal = closeModal;
+
   if (btnOpenProfile) btnOpenProfile.addEventListener("click", openModal);
   if (btnCloseProfile) btnCloseProfile.addEventListener("click", closeModal);
+  const handleProfileHash = () => {
+    const h = (window.location.hash || "").toLowerCase();
+    if (h === "#adminprofilesection" || h === "#profile") {
+      openModal();
+    }
+  };
+  handleProfileHash();
+  window.addEventListener("hashchange", handleProfileHash);
   if (modalOverlay) {
     modalOverlay.addEventListener("click", (e) => {
       if (e.target === modalOverlay) closeModal();
