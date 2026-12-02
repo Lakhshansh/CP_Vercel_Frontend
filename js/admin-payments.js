@@ -125,13 +125,13 @@ async function fetchPayments() {
       .then(r => r.json())
       .catch(() => null);
 
-    if (res && res.success && Array.isArray(res.payments) && res.payments.length > 0) {
+    if (res && res.success && Array.isArray(res.payments)) {
       currentPayments = res.payments;
     } else {
-      currentPayments = [...DEFAULT_PAYMENTS];
+      currentPayments = [];
     }
   } catch (e) {
-    currentPayments = [...DEFAULT_PAYMENTS];
+    currentPayments = [];
   }
 
   updateMetrics();

@@ -182,7 +182,7 @@ function setupCheckoutListeners() {
 function recalculateOrderSummary() {
   if (!selectedPlan) return;
 
-  const basePrice = Number(currentCycle === "yearly" ? selectedPlan.yearly_price : selectedPlan.monthly_price);
+  const basePrice = Number(selectedPlan.user_type === "patient" && currentCycle === "yearly" ? selectedPlan.yearly_price : selectedPlan.monthly_price);
   let discount = 0;
 
   if (appliedCoupon && basePrice > 0) {
@@ -198,8 +198,8 @@ function recalculateOrderSummary() {
   }
 
   const subtotal = Math.max(0, basePrice - discount);
-  const tax = subtotal > 0 ? (subtotal * 0.18) : 0; // 18% GST
-  const total = subtotal + tax;
+  const tax = 0; // Prices (₹100 / ₹300 / ₹999) match server-side Razorpay order amount
+  const total = subtotal;
 
   // DOM Updates
   const elBase = document.getElementById("sumBasePrice");
@@ -354,13 +354,13 @@ async function initiateRazorpayCheckout() {
       return;
     }
 
-    // Razorpay Checkout Options
+    // Razorpay Checkout Options (strictly use server-computed amount_paise)
     const options = {
-      key: res.key_id || "rzp_test_MultiTherapy2026",
-      amount: res.amount, // amount in paise
+      key: res.key_id,
+      amount: res.amount_paise || Math.round(Number(res.amount || 0) * 100),
       currency: res.currency || "INR",
       name: "MULTI THERAPY",
-      description: `${selectedPlan.name} (${currentCycle.toUpperCase()}) Membership`,
+      description: `${selectedPlan.name} (${selectedPlan.user_type.toUpperCase()}) Subscription`,
       image: "./images/multi_therapy_logo_100x100.png",
       order_id: res.order_id,
       prefill: {
@@ -371,7 +371,7 @@ async function initiateRazorpayCheckout() {
       notes: {
         user_id: currentUser.user_id,
         plan_code: selectedPlan.code,
-        billing_cycle: currentCycle
+        user_type: selectedPlan.user_type
       },
       theme: {
         color: "#0866F5"
@@ -390,7 +390,19 @@ async function initiateRazorpayCheckout() {
         });
       },
       modal: {
-        ondismiss: function () {
+        ondismiss: async function () {
+          try {
+            await fetch(`${apiBase}/api/subscriptions/payment-failed`, {
+              method: "POST",
+              credentials: "include",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ order_id: res.order_id, status: "cancelled", reason: "User closed Razorpay checkout." })
+            });
+          } catch (_) {}
+          if (alertEl) {
+            alertEl.style.display = "block";
+            alertEl.textContent = "Payment cancelled. Your subscription was not activated. You can retry anytime.";
+          }
           if (btn) {
             btn.disabled = false;
             btn.innerHTML = originalText;
@@ -401,10 +413,19 @@ async function initiateRazorpayCheckout() {
 
     if (typeof Razorpay !== "undefined") {
       const rzp = new Razorpay(options);
-      rzp.on('payment.failed', function (failRes) {
+      rzp.on('payment.failed', async function (failRes) {
+        const desc = (failRes && failRes.error && failRes.error.description) || 'Transaction declined';
+        try {
+          await fetch(`${apiBase}/api/subscriptions/payment-failed`, {
+            method: "POST",
+            credentials: "include",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ order_id: res.order_id, status: "failed", reason: desc })
+          });
+        } catch (_) {}
         if (alertEl) {
           alertEl.style.display = "block";
-          alertEl.textContent = `Payment failed: ${failRes.error.description || 'Transaction declined'}`;
+          alertEl.textContent = `Payment failed: ${desc}`;
         }
         if (btn) {
           btn.disabled = false;
@@ -413,19 +434,7 @@ async function initiateRazorpayCheckout() {
       });
       rzp.open();
     } else {
-      // Direct simulation mode in testing environments
-      console.warn("Razorpay SDK not loaded, using developer simulation verification.");
-      await verifyRazorpayPayment({
-        order_id: res.order_id,
-        razorpay_order_id: res.order_id,
-        razorpay_payment_id: "pay_sim_" + Date.now(),
-        razorpay_signature: "sim_sig_verified",
-        user_id: currentUser.user_id,
-        plan_id: selectedPlan.plan_id,
-        billing_cycle: currentCycle,
-        customer_name: custName,
-        customer_email: custEmail
-      });
+      throw new Error("Razorpay Checkout SDK could not load. Please refresh the page and try again.");
     }
 
   } catch (err) {
@@ -472,12 +481,15 @@ async function verifyRazorpayPayment(verifyData) {
 
 async function activateFreePlan() {
   const btn = document.getElementById("btnActivateFree");
+  const alertEl = document.getElementById("checkoutAlert");
+  if (alertEl) alertEl.style.display = "none";
   if (btn) btn.disabled = true;
 
   const apiBase = (typeof API_BASE_URL !== "undefined") ? API_BASE_URL : "";
   try {
-    await fetch(`${apiBase}/api/subscriptions/checkout`, {
+    const resp = await fetch(`${apiBase}/api/subscriptions/checkout`, {
       method: "POST",
+      credentials: "include",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         user_id: currentUser.user_id,
@@ -486,8 +498,22 @@ async function activateFreePlan() {
         billing_cycle: "monthly"
       })
     });
-  } catch (e) {}
-
-  window.location.href = `./my-subscription.html?activated=${selectedPlan.code}`;
+    const data = await resp.json().catch(() => null);
+    if (!resp.ok || !data || !data.success) {
+      if (alertEl) {
+        alertEl.style.display = "block";
+        alertEl.textContent = (data && data.message) || "Unable to activate free trial.";
+      }
+      if (btn) btn.disabled = false;
+      return;
+    }
+    window.location.href = `./my-subscription.html?activated=${encodeURIComponent(selectedPlan.code)}`;
+  } catch (e) {
+    if (alertEl) {
+      alertEl.style.display = "block";
+      alertEl.textContent = e.message || "Network error activating free trial.";
+    }
+    if (btn) btn.disabled = false;
+  }
 }
 

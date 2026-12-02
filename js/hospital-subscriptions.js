@@ -140,6 +140,7 @@ async function startSubscriptionCheckout(planCode) {
   try {
     const checkoutRes = await fetch(`${apiBase}/api/subscriptions/checkout`, {
       method: "POST",
+      credentials: "include",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         user_id: userId,
@@ -161,10 +162,12 @@ async function startSubscriptionCheckout(planCode) {
       return;
     }
 
+    const amountPaise = Number(checkoutRes.amount_paise) || Math.round(Number(checkoutRes.amount || 0) * 100);
+
     // Launch Razorpay Modal
     const options = {
       key: checkoutRes.key_id,
-      amount: checkoutRes.amount,
+      amount: amountPaise,
       currency: checkoutRes.currency || "INR",
       name: "MULTI THERAPY",
       description: `${checkoutRes.plan_name} (${currentBillingCycle}) Subscription`,
@@ -184,6 +187,21 @@ async function startSubscriptionCheckout(planCode) {
         email: checkoutRes.user_email || "hospital@multitherapy.org",
         contact: checkoutRes.user_phone || "9468650893"
       },
+      modal: {
+        ondismiss: function () {
+          fetch(`${apiBase}/api/subscriptions/payment-failed`, {
+            method: "POST",
+            credentials: "include",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              razorpay_order_id: checkoutRes.order_id,
+              payment_code: checkoutRes.payment_code,
+              status: "cancelled",
+              reason: "Checkout dismissed by user"
+            })
+          }).catch(() => {});
+        }
+      },
       theme: {
         color: "#0866F5"
       }
@@ -192,7 +210,20 @@ async function startSubscriptionCheckout(planCode) {
     if (typeof Razorpay !== "undefined") {
       const rzp = new Razorpay(options);
       rzp.on("payment.failed", function (resp) {
-        alert(`Payment failed: ${resp.error.description || "Transaction cancelled"}`);
+        const desc = (resp && resp.error && resp.error.description) || "Transaction failed";
+        fetch(`${apiBase}/api/subscriptions/payment-failed`, {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            razorpay_order_id: checkoutRes.order_id,
+            razorpay_payment_id: resp && resp.error && resp.error.metadata ? resp.error.metadata.payment_id : null,
+            payment_code: checkoutRes.payment_code,
+            status: "failed",
+            reason: desc
+          })
+        }).catch(() => {});
+        alert(`Payment failed: ${desc}`);
       });
       rzp.open();
     } else {
