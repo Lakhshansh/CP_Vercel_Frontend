@@ -244,10 +244,10 @@ module.exports = async function handler(req, res) {
   if (action === "sub-public" || reqUrl.includes("/api/subscriptions/")) {
     return handlePublicSubscriptionRoutes(req, res, getDbConnection);
   }
+  if (action === "resubmit-doctor-doc" || reqUrl.includes("/api/doctor/documents/resubmit")) {
+    return handleResubmitDoctorDoc(req, res);
+  }
   if (action === "my-doctor-docs" || reqUrl.includes("/api/doctor/documents")) {
-    if (action === "resubmit-doctor-doc" || reqUrl.includes("/resubmit")) {
-      return handleResubmitDoctorDoc(req, res);
-    }
     return handleMyDoctorDocs(req, res);
   }
   if (action === "view-doctor-doc" || reqUrl.includes("/doctor-documents/preview")) {
@@ -298,10 +298,10 @@ module.exports = async function handler(req, res) {
   if (action === "appointments-audit" || reqUrl.includes("/admin/appointments-audit")) {
     return handleAdminAppointmentsAudit(req, res);
   }
+  if (action === "verify-doctor-doc" || reqUrl.includes("/admin/doctor-documents/verify")) {
+    return handleVerifyDoctorDoc(req, res);
+  }
   if (action === "doctor-docs" || reqUrl.includes("/admin/doctor-documents")) {
-    if (action === "verify-doctor-doc" || reqUrl.includes("/verify")) {
-      return handleVerifyDoctorDoc(req, res);
-    }
     return handleAdminDoctorDocs(req, res);
   }
   if (action === "verify-doctor-location" || reqUrl.includes("verify-doctor-location")) {

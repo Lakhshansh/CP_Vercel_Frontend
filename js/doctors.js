@@ -688,12 +688,17 @@
   };
 
   window.removeUnverifiedDoctorAccount = async function (doctorId, doctorName, defaultReason = "") {
-    const reason = prompt(
-      `Remove ${doctorName || "this doctor"}'s account?\n\nEnter the rejection / removal reason (this will be emailed to the doctor and their account will be permanently deleted):`,
-      defaultReason || "Submitted documents could not be verified by Admin."
-    );
-    if (reason === null) return;
-    const trimmed = reason.trim();
+    let trimmed = (defaultReason || "").trim();
+    if (!trimmed) {
+      const reason = prompt(
+        `Remove ${doctorName || "this doctor"}'s account?\n\nEnter the rejection / removal reason (this will be emailed to the doctor and their account will be permanently deleted):`,
+        "Submitted documents could not be verified by Admin."
+      );
+      if (reason === null) return;
+      trimmed = reason.trim();
+    } else {
+      if (!confirm(`Permanently remove ${doctorName || "this doctor"}'s account with reason:\n"${trimmed}"?`)) return;
+    }
     if (!trimmed) {
       alert("A reason is required to remove the doctor's account.");
       return;
@@ -707,12 +712,18 @@
       showPageAlert(res.message || "Doctor account removed and email sent.", "warning");
       const modalEl = document.getElementById("docPreviewModal");
       if (modalEl && window.bootstrap && window.bootstrap.Modal) {
-        const inst = window.bootstrap.Modal.getInstance(modalEl);
+        const inst = window.bootstrap.Modal.getInstance(modalEl) || window.bootstrap.Modal.getOrCreateInstance(modalEl);
         if (inst) inst.hide();
       }
       await Promise.all([loadAdminDoctorDocuments(), loadDoctors()]);
     } catch (err) {
-      alert(err.message || "Failed to remove doctor account.");
+      const alertEl = document.getElementById("docDecisionAlert");
+      if (alertEl) {
+        alertEl.textContent = err.message || "Failed to remove doctor account.";
+        alertEl.hidden = false;
+      } else {
+        alert(err.message || "Failed to remove doctor account.");
+      }
     }
   };
   function showPageAlert(message, type = "success") {
@@ -902,18 +913,32 @@
   };
 
   async function submitDocDecision(decision) {
-    if (!activePreviewDoc) return;
+    if (!activePreviewDoc) {
+      const alertEl = document.getElementById("docDecisionAlert");
+      if (alertEl) {
+        alertEl.textContent = "No document selected. Close and reopen the preview modal.";
+        alertEl.hidden = false;
+      }
+      return;
+    }
     const remEl = document.getElementById("docDecisionRemarks");
     const alertEl = document.getElementById("docDecisionAlert");
     const remarks = remEl ? remEl.value.trim() : "";
 
     if ((decision === "reject" || decision === "resubmit") && !remarks) {
       if (alertEl) {
-        alertEl.textContent = "Please enter rejection or resubmission remarks.";
+        alertEl.textContent = "Please enter rejection or resubmission remarks above before clicking Reject or Request Resubmission.";
         alertEl.hidden = false;
       }
+      if (remEl) remEl.focus();
       return;
     }
+
+    const actionBtns = ["btnDocApprove", "btnDocReject", "btnDocRequestResubmit", "btnDocRemoveAccount"]
+      .map(id => document.getElementById(id))
+      .filter(Boolean);
+    actionBtns.forEach(b => { b.disabled = true; });
+    if (alertEl) alertEl.hidden = true;
 
     try {
       const resp = await fetch("/api/admin/doctor-documents/verify", {
@@ -929,42 +954,66 @@
           remarks
         })
       });
-      const data = await resp.json();
-      if (!resp.ok || !data.success) throw new Error(data.message || "Action failed");
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.success) throw new Error(data.message || `Action failed (HTTP ${resp.status})`);
 
       const modalEl = document.getElementById("docPreviewModal");
       if (modalEl && window.bootstrap && window.bootstrap.Modal) {
         window.bootstrap.Modal.getOrCreateInstance(modalEl).hide();
       }
-      showPageAlert(data.message, decision === "approve" ? "success" : "warning");
+      showPageAlert(data.message || "Document verification updated.", decision === "approve" ? "success" : "warning");
       await Promise.all([loadAdminDoctorDocuments(), loadDoctors()]);
     } catch (err) {
       if (alertEl) {
-        alertEl.textContent = err.message;
+        alertEl.textContent = err.message || "Verification request failed.";
         alertEl.hidden = false;
       }
+    } finally {
+      actionBtns.forEach(b => { b.disabled = false; });
     }
   }
 
-  document.addEventListener("DOMContentLoaded", () => {
+  function bindDocVerificationModalHandlers() {
     const btnApprove = document.getElementById("btnDocApprove");
     const btnReject = document.getElementById("btnDocReject");
     const btnResubmit = document.getElementById("btnDocRequestResubmit");
     const btnRemoveAcc = document.getElementById("btnDocRemoveAccount");
-    if (btnApprove) btnApprove.addEventListener("click", () => submitDocDecision("approve"));
-    if (btnReject) btnReject.addEventListener("click", () => submitDocDecision("reject"));
-    if (btnResubmit) btnResubmit.addEventListener("click", () => submitDocDecision("resubmit"));
-    if (btnRemoveAcc) {
+    if (btnApprove && !btnApprove.dataset.bound) {
+      btnApprove.dataset.bound = "1";
+      btnApprove.addEventListener("click", () => submitDocDecision("approve"));
+    }
+    if (btnReject && !btnReject.dataset.bound) {
+      btnReject.dataset.bound = "1";
+      btnReject.addEventListener("click", () => submitDocDecision("reject"));
+    }
+    if (btnResubmit && !btnResubmit.dataset.bound) {
+      btnResubmit.dataset.bound = "1";
+      btnResubmit.addEventListener("click", () => submitDocDecision("resubmit"));
+    }
+    if (btnRemoveAcc && !btnRemoveAcc.dataset.bound) {
+      btnRemoveAcc.dataset.bound = "1";
       btnRemoveAcc.addEventListener("click", () => {
         if (!activePreviewDoc) return;
         const remEl = document.getElementById("docDecisionRemarks");
         const reason = remEl ? remEl.value.trim() : "";
-        window.removeUnverifiedDoctorAccount(activePreviewDoc.doctor_id, "", reason);
+        const titleText = (document.getElementById("docPreviewTitle")?.textContent || "").split("—")[0].trim();
+        window.removeUnverifiedDoctorAccount(activePreviewDoc.doctor_id, titleText, reason);
       });
     }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => {
+      bindDocVerificationModalHandlers();
+      if (typeof window.loadAdminDoctorDocuments === "function") {
+        window.loadAdminDoctorDocuments();
+      }
+    });
+  } else {
+    bindDocVerificationModalHandlers();
     if (typeof window.loadAdminDoctorDocuments === "function") {
       window.loadAdminDoctorDocuments();
     }
-  });
+  }
 
 })();
