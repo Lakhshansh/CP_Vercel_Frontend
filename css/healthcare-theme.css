@@ -1970,17 +1970,32 @@ body.page-home .shared-nav-toggle:hover {
   display: flex !important;
   flex-direction: column !important;
   border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
-  z-index: 1000 !important;
+  z-index: 950 !important;
 }
 
 @media (min-width: 992px) {
   .mt-sidebar {
-    position: sticky !important;
+    position: fixed !important;
     top: 90px !important;
+    left: 0 !important;
+    bottom: 0 !important;
+    width: 250px !important;
     height: calc(100vh - 90px) !important;
     max-height: calc(100vh - 90px) !important;
-    align-self: flex-start !important;
     overflow: hidden !important;
+    z-index: 950 !important;
+  }
+  .mt-app-wrapper:has(> .mt-sidebar) .mt-main-content {
+    margin-left: 250px !important;
+    width: calc(100% - 250px) !important;
+    max-width: calc(100% - 250px) !important;
+    flex: 1 1 auto !important;
+  }
+  body:has(.mt-sidebar) footer.mt-unified-footer,
+  body:has(.mt-sidebar) .mt-unified-footer {
+    margin-left: 250px !important;
+    width: calc(100% - 250px) !important;
+    max-width: calc(100% - 250px) !important;
   }
   .mt-sidebar-nav {
     flex: 1 1 auto !important;

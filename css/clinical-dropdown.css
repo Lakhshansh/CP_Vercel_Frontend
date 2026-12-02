@@ -898,7 +898,7 @@ header, .shared-header, .pt-header, .ts-header, .doc-header, .apt-header, .tp-he
   align-items: center !important;
   position: sticky !important;
   top: 0 !important;
-  z-index: 1000 !important;
+  z-index: 1150 !important;
   box-sizing: border-box !important;
   padding: 0 !important;
   margin: 0 !important;
@@ -1506,7 +1506,7 @@ div.mt-user-default[style*="none"] {
 
 /* User Profile Texts */
 .shared-user-text, .mt-user-text, .apt-user-name, #userProfileWrap > a > .shared-user-text, #userProfileWrap .mt-user-text {
-  max-width: 175px !important;
+  max-width: 140px !important;
   overflow: hidden !important;
   min-width: 0 !important;
   display: flex !important;
@@ -1522,7 +1522,7 @@ div.mt-user-default[style*="none"] {
   white-space: nowrap !important;
   overflow: hidden !important;
   text-overflow: ellipsis !important;
-  max-width: 170px !important;
+  max-width: 135px !important;
   display: block !important;
   color: #FFFFFF !important;
 }
@@ -1535,7 +1535,7 @@ div.mt-user-default[style*="none"] {
   white-space: nowrap !important;
   overflow: hidden !important;
   text-overflow: ellipsis !important;
-  max-width: 170px !important;
+  max-width: 135px !important;
   display: block !important;
   color: #00D9FF !important;
 }
@@ -1794,24 +1794,30 @@ div.mt-user-default[style*="none"] {
     margin-left: auto !important;
   }
 
-  .shared-user-pill, #userProfileWrap, .pt-user-pill, .ts-user-pill, .mt-user, .doc-user-pill,
+  #userProfileWrap, .shared-profile-wrap {
+    max-width: none !important;
+    width: auto !important;
+    flex: 0 0 auto !important;
+  }
+
+  .shared-user-pill, .pt-user-pill, .ts-user-pill, .mt-user, .doc-user-pill,
   .ph-user-profile, .apt-user-profile, .tp-user-profile, .ex-user-profile, .admin-profile-pill {
-    max-width: 165px !important;
+    max-width: 195px !important;
     min-width: 115px !important;
-    padding: 3px 6px !important;
+    padding: 3px 8px !important;
   }
 
   .shared-user-text, #userProfileWrap .mt-user-text, #userProfileWrap div {
-    max-width: 105px !important;
+    max-width: 130px !important;
   }
 
   .shared-user-name, #navUsername, .mt-user-name, .apt-user-name, #headerAdminName {
-    max-width: 100px !important;
+    max-width: 125px !important;
     font-size: 12px !important;
   }
 
   .shared-user-role, #navRole, .mt-user-role {
-    max-width: 100px !important;
+    max-width: 125px !important;
     font-size: 9.5px !important;
   }
 
@@ -1922,7 +1928,13 @@ div.mt-user-default[style*="none"] {
     margin-left: 4px !important;
   }
 
-  .shared-user-pill, #userProfileWrap, .pt-user-pill, .ts-user-pill, .mt-user, .doc-user-pill,
+  #userProfileWrap, .shared-profile-wrap {
+    max-width: none !important;
+    width: auto !important;
+    flex: 0 0 auto !important;
+  }
+
+  .shared-user-pill, .pt-user-pill, .ts-user-pill, .mt-user, .doc-user-pill,
   .ph-user-profile, .apt-user-profile, .tp-user-profile, .ex-user-profile, .admin-profile-pill {
     max-width: 125px !important;
     min-width: 105px !important;
@@ -2090,12 +2102,19 @@ div.mt-user-default[style*="none"] {
     font-size: 12px !important;
     padding: 5px 8px !important;
   }
-  .shared-user-pill {
-    max-width: 235px !important;
+  #userProfileWrap, .shared-profile-wrap {
+    max-width: none !important;
+    width: auto !important;
+    flex: 0 0 auto !important;
+  }
+
+  .shared-user-pill, .pt-user-pill, .ts-user-pill, .mt-user, .doc-user-pill,
+  .ph-user-profile, .apt-user-profile, .tp-user-profile, .ex-user-profile, .admin-profile-pill {
+    max-width: 195px !important;
     padding: 3px 9px !important;
   }
   .shared-user-name {
-    max-width: 165px !important;
+    max-width: 125px !important;
   }
 }
 
