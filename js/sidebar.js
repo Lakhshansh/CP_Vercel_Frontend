@@ -262,10 +262,10 @@
     if (role === 'admin' && activeFile !== 'admin-login.html' && cleanActive !== 'admin-login') {
       sidebarTargetRole = 'admin';
     } else if (role === 'doctor') {
-      const isDoctorPage = ['doctor-home', 'doctor-profile', 'doctor-appointments', 'patients', 'therapy-sessions', 'exercises', 'progress-reports'].includes(cleanActive);
+      const isDoctorPage = ['doctor-home', 'doctor-profile', 'doctor-appointments', 'appointments', 'patients', 'therapy-sessions', 'exercises', 'progress-reports'].includes(cleanActive);
       if (isDoctorPage) sidebarTargetRole = 'doctor';
     } else if (role === 'patient') {
-      const isPatientPage = ['patient-home', 'patient-profile', 'patient-appointments', 'exercises', 'therapy-sessions', 'doctors', 'therapists', 'progress-reports'].includes(cleanActive);
+      const isPatientPage = ['patient-home', 'patient-profile', 'patient-appointments', 'appointments', 'exercises', 'therapy-sessions', 'doctors', 'therapists', 'progress-reports'].includes(cleanActive);
       if (isPatientPage) sidebarTargetRole = 'patient';
     }
 

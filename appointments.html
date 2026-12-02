@@ -84,6 +84,8 @@
       flex: 1;
       min-width: 0;
       padding: 24px 28px 64px;
+      max-width: 100%;
+      box-sizing: border-box;
     }
 
     .apt-hero-banner {
@@ -101,28 +103,28 @@
     }
 
     .apt-hero-banner .apt-hero-title {
-      color: #ffffff;
-      font-size: 28px;
+      color: #ffffff !important;
+      font-size: 28px !important;
       font-weight: 800;
       margin-bottom: 6px;
     }
 
     .apt-hero-banner .apt-hero-subtitle {
-      color: rgba(255, 255, 255, 0.86);
-      font-size: 14.5px;
-      margin: 0;
+      color: rgba(255, 255, 255, 0.88) !important;
+      font-size: 14.5px !important;
+      margin: 0 !important;
       max-width: 600px;
     }
 
     .apt-hero-banner .apt-hero-badge {
-      background: rgba(255, 255, 255, 0.16);
-      color: #e0f2fe;
-      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(255, 255, 255, 0.16) !important;
+      color: #e0f2fe !important;
+      border: 1px solid rgba(255, 255, 255, 0.25) !important;
     }
 
     .summary-5-grid {
       display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
       gap: 14px;
       margin-bottom: 22px;
     }
@@ -131,14 +133,47 @@
       background: #ffffff;
       border: 1px solid #e2e8f0;
       border-radius: 14px;
-      padding: 16px 18px;
+      padding: 14px 14px;
       box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 8px;
+      min-width: 0;
+      overflow: hidden;
       cursor: pointer;
       transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .apt-kpi-icon {
+      width: 36px !important;
+      height: 36px !important;
+      font-size: 17px !important;
+    }
+
+    .apt-two-col-grid {
+      display: grid !important;
+      grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr) !important;
+      gap: 22px !important;
+    }
+
+    .apt-card-box {
+      min-width: 0 !important;
+      max-width: 100% !important;
+      box-sizing: border-box !important;
+    }
+
+    .apt-spec-tabs,
+    .apt-spec-selector-pills {
+      display: flex !important;
+      flex-wrap: wrap !important;
+      gap: 8px !important;
+    }
+
+    @media (max-width: 1200px) {
+      .apt-two-col-grid {
+        grid-template-columns: 1fr !important;
+      }
     }
 
     .apt-kpi-card:hover {
@@ -390,47 +425,12 @@
   </header>
 
   <!-- ======================================================================
-       2. PATIENT WORKSPACE LAYOUT (Dark Navy Sidebar + Main Content)
+       2. WORKSPACE LAYOUT (Role-Aware Navy Sidebar + Main Content)
        ====================================================================== -->
-  <div class="patient-layout">
+  <div class="mt-app-wrapper">
+    <aside id="mtSidebar" class="mt-sidebar"></aside>
 
-    <!-- Dark Navy Patient Navigation Sidebar -->
-    <aside class="patient-sidebar" id="patientSidebar" aria-label="Patient Navigation">
-      <div class="patient-sidebar-heading">Patient Portal</div>
-      <a href="./patient-home.html" class="patient-sidebar-link">
-        <span>🏠</span><span>Dashboard</span>
-      </a>
-      <a href="./appointments.html" class="patient-sidebar-link active" aria-current="page">
-        <span>📅</span><span>Appointments</span>
-      </a>
-      <a href="./directory.html" class="patient-sidebar-link">
-        <span>👨‍⚕️</span><span>Find Doctor</span>
-      </a>
-      <a href="./therapists.html" class="patient-sidebar-link">
-        <span>🧑‍⚕️</span><span>Find Therapist</span>
-      </a>
-      <a href="./patient-reports.html" class="patient-sidebar-link">
-        <span>📊</span><span>My Reports</span>
-      </a>
-      <a href="./patient-profile.html" class="patient-sidebar-link">
-        <span>👤</span><span>My Profile</span>
-      </a>
-      <a href="./subscription-pricing.html" class="patient-sidebar-link">
-        <span>💳</span><span>Subscription</span>
-      </a>
-      <a href="./index.html#contact" class="patient-sidebar-link">
-        <span>💬</span><span>Help &amp; Support</span>
-      </a>
-    </aside>
-
-    <main class="patient-main-content">
-
-      <!-- Mobile Sidebar Toggle -->
-      <div class="patient-mobile-bar">
-        <button type="button" class="btn btn-sm btn-primary fw-bold" id="btnPatientSidebarToggle" onclick="document.getElementById('patientSidebar').classList.toggle('open')">
-          ☰ Patient Menu
-        </button>
-      </div>
+    <main class="patient-main-content mt-main-content">
 
       <!-- Floating Toast Notification Container -->
       <div class="apt-toast-container" id="toastContainer" aria-live="polite"></div>
@@ -1136,8 +1136,9 @@
   <script src="./js/api.js"></script>
   <script src="./js/cdn.js"></script>
   <script src="./js/notifications.js"></script>
-  <script src="./js/appointments.js?v=20261130c"></script>
+  <script src="./js/appointments.js?v=20261202"></script>
   <script src="./js/clinical-dropdown.js"></script>
+  <script src="./js/sidebar.js"></script>
   <script src="./js/footer.js"></script>
 
   <!-- Authorized Patient Profile Modal for Doctor -->
