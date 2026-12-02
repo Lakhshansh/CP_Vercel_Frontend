@@ -124,8 +124,9 @@
       { id: 'sb-doc-tm', label: 'Therapy Sessions', icon: '⏱️', href: `${base}therapy-sessions.html`, match: ['therapy-sessions.html', 'therapy-sessions'] },
       { id: 'sb-doc-pr', label: 'Progress Reports', icon: '📈', href: `${base}progress-reports.html`, match: ['progress-reports.html', 'progress-reports'] },
       { id: 'sb-doc-ex', label: 'Exercise Management', icon: '🏃', href: `${base}exercises.html`, match: ['exercises.html', 'exercises'] },
+      { id: 'sb-doc-rev', label: 'Patient Reviews & Ratings', icon: '⭐', href: `${base}doctor-home.html#doctorReviewsSection`, match: [] },
       { id: 'sb-doc-notif', label: 'Notifications', icon: '🔔', href: `${base}doctor-home.html#doctorNotifPanel`, match: [] },
-      { id: 'sb-doc-sub', label: 'My Subscription', icon: '💎', href: `${base}subscription-pricing.html`, match: ['subscription-pricing.html', 'subscription-pricing'] },
+      { id: 'sb-doc-sub', label: 'My Subscription', icon: '💎', href: `${base}doctor-subscriptions.html`, match: ['doctor-subscriptions.html', 'doctor-subscriptions', 'my-subscription.html', 'subscription-pricing.html'] },
       { id: 'sb-doc-set', label: 'Settings', icon: '⚙️', href: `${base}doctor-profile.html#doctorSettingsSection`, match: [] }
     ];
 
@@ -172,11 +173,11 @@
     const items = [
       { id: 'sb-pt-dash', label: 'Patient Dashboard', icon: '🏠', href: `${base}patient-home.html`, match: ['patient-home.html', 'patient-home'] },
       { id: 'sb-pt-prof', label: 'My Profile', icon: '👤', href: `${base}patient-profile.html`, match: ['patient-profile.html', 'patient-profile'] },
-      { id: 'sb-pt-sdoc', label: 'Search Doctors', icon: '🩺', href: `${base}doctors.html`, match: ['doctors.html', 'doctors'] },
-      { id: 'sb-pt-dir', label: 'Doctor Directory', icon: '📖', href: `${base}directory.html`, match: ['directory.html', 'directory'] },
-      { id: 'sb-pt-stp', label: 'Search Therapists', icon: '🧑‍⚕️', href: `${base}therapists.html`, match: ['therapists.html', 'therapists'] },
+      { id: 'sb-pt-dir', label: 'Find Doctors & Ratings', icon: '🩺', href: `${base}directory.html`, match: ['directory.html', 'directory'] },
+      { id: 'sb-pt-stp', label: 'Find Therapists', icon: '🧑‍⚕️', href: `${base}therapists.html`, match: ['therapists.html', 'therapists'] },
       { id: 'sb-pt-book', label: 'Book Appointment', icon: '➕', href: `${base}patient-appointments.html#bookAppointmentCard`, match: [] },
       { id: 'sb-pt-myapt', label: 'My Appointments', icon: '📅', href: `${base}patient-appointments.html`, match: ['patient-appointments.html', 'patient-appointments', 'appointments.html', 'appointments'] },
+      { id: 'sb-pt-rev', label: 'My Reviews & Ratings', icon: '⭐', href: `${base}patient-home.html#patientReviewsSection`, match: [] },
       { id: 'sb-pt-ts', label: 'My Therapy Sessions', icon: '⏱️', href: `${base}therapy-sessions.html`, match: ['therapy-sessions.html', 'therapy-sessions'] },
       { id: 'sb-pt-ex', label: 'My Exercises', icon: '🏃', href: `${base}exercises.html`, match: ['exercises.html', 'exercises'] },
       { id: 'sb-pt-pr', label: 'My Progress Reports', icon: '📈', href: `${base}progress-reports.html`, match: ['progress-reports.html', 'progress-reports'] },

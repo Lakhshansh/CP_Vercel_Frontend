@@ -67,8 +67,9 @@ async function ensureSchemaColumns(conn) {
     "ALTER TABLE doctors ADD COLUMN IF NOT EXISTS available_days VARCHAR(255) NULL",
     "ALTER TABLE doctors ADD COLUMN IF NOT EXISTS available_timings VARCHAR(255) NULL",
     "ALTER TABLE doctors ADD COLUMN IF NOT EXISTS consultation_fee DECIMAL(10,2) DEFAULT 1500.00",
-    "ALTER TABLE doctors ADD COLUMN IF NOT EXISTS rating DECIMAL(3,2) DEFAULT 4.90",
-    "ALTER TABLE doctors ADD COLUMN IF NOT EXISTS reviews_count INT DEFAULT 24",
+    "ALTER TABLE doctors ADD COLUMN IF NOT EXISTS rating DECIMAL(3,2) DEFAULT NULL",
+    "ALTER TABLE doctors ADD COLUMN IF NOT EXISTS reviews_count INT DEFAULT 0",
+    "ALTER TABLE doctors ADD COLUMN IF NOT EXISTS location_verified TINYINT(1) DEFAULT 0",
     "ALTER TABLE appointments ADD COLUMN IF NOT EXISTS payment_status VARCHAR(60) DEFAULT 'Pending Payment'",
     "ALTER TABLE appointments ADD COLUMN IF NOT EXISTS consultation_fee DECIMAL(10,2) DEFAULT 1500.00",
     "ALTER TABLE appointments ADD COLUMN IF NOT EXISTS razorpay_order_id VARCHAR(120) NULL",
@@ -365,6 +366,7 @@ module.exports = async function handler(req, res) {
           d.rating,
           d.reviews_count,
           d.verification_status,
+          COALESCE(d.location_verified, 0) AS location_verified,
           d.otp_verified
         FROM doctors d
         LEFT JOIN users u ON u.user_id = d.user_id
@@ -391,8 +393,9 @@ module.exports = async function handler(req, res) {
           ? Number(d.consultation_fee)
           : null,
         rating: d.rating != null ? Number(d.rating) : null,
-        reviews_count: d.reviews_count != null ? Number(d.reviews_count) : null,
+        reviews_count: d.reviews_count != null ? Number(d.reviews_count) : 0,
         verification_status: "Verified",
+        location_verified: Number(d.location_verified) === 1,
         is_verified: true
       }));
 

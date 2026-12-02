@@ -53,67 +53,10 @@ let currentFilter = "all";
 let currentSearch = "";
 let currentSpecTab = "all";
 
-// Verified Doctors come exclusively from the live database API (/api/doctors/public)
+// Verified Doctors & Therapists come exclusively from the live database API
 const DEFAULT_DOCTORS = [];
 
-const DEFAULT_THERAPISTS = [
-  {
-    therapist_id: 201,
-    name: "Sneha Patel, PT",
-    specialization: "Neuro-Physiotherapy & Mobility",
-    phone: "+91 97654 32100",
-    email: "sneha.patel@multitherapy.org",
-    session_fee: "₹4,500",
-    location: "Pediatric Therapy Wing",
-    experience: "9+ Years Exp",
-    availability: "Available Today • Daily (09:00 AM - 06:00 PM)",
-    rating: "4.9 ★ (120+ Reviews)",
-    therapy_type: "Physical Therapy & Mobility",
-    profile_photo: "./images/doctor-avatar.jpg"
-  },
-  {
-    therapist_id: 202,
-    name: "Amit Verma, OT",
-    specialization: "Occupational & Sensory Integration",
-    phone: "+91 96543 21098",
-    email: "amit.verma@multitherapy.org",
-    session_fee: "₹4,200",
-    location: "Sensory Development Lab",
-    experience: "8+ Years Exp",
-    availability: "Available Today • Mon - Sat (09:30 AM - 05:30 PM)",
-    rating: "4.8 ★ (85 Reviews)",
-    therapy_type: "Occupational & Sensory Integration",
-    profile_photo: "./images/doctor-avatar.jpg"
-  },
-  {
-    therapist_id: 203,
-    name: "Kavita Nair, SLP",
-    specialization: "Speech & Language Pathologist",
-    phone: "+91 95432 10987",
-    email: "kavita.nair@multitherapy.org",
-    session_fee: "₹3,800",
-    location: "Communication Rehab Wing",
-    experience: "11+ Years Exp",
-    availability: "Available Tomorrow • Tue - Sun (10:00 AM - 05:00 PM)",
-    rating: "4.9 ★ (145 Reviews)",
-    therapy_type: "Speech & Language Rehabilitation",
-    profile_photo: "./images/doctor-avatar.jpg"
-  },
-  {
-    therapist_id: 204,
-    name: "Rahul Roy, MPT",
-    specialization: "Gait & Postural Rehabilitation",
-    phone: "+91 94321 09876",
-    email: "rahul.roy@multitherapy.org",
-    session_fee: "₹4,000",
-    location: "Motion Dynamics Gym",
-    experience: "7+ Years Exp",
-    availability: "Available Today • Mon - Sat (08:00 AM - 04:00 PM)",
-    rating: "4.7 ★ (74 Reviews)",
-    therapy_type: "Gait & Postural Rehabilitation",
-    profile_photo: "./images/doctor-avatar.jpg"
-  }
-];
+const DEFAULT_THERAPISTS = [];
 
 // Predefined Clinical Appointment Time Slots
 const TIME_SLOTS_MORNING = [
@@ -295,6 +238,16 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   // Initial search specialists preview and initial time slot generation
   try { renderSpecialistsList(); } catch (e) {}
+  try {
+    const paramDocId = urlParams.get("doctor_id");
+    const paramDocName = (urlParams.get("doctor") || urlParams.get("specialist") || "").trim().toLowerCase();
+    if (paramDocId && typeof window.selectSpecialistForBooking === "function") {
+      window.selectSpecialistForBooking(`doc_${paramDocId}`, "Consultation");
+    } else if (paramDocName && typeof doctorsList !== "undefined" && typeof window.selectSpecialistForBooking === "function") {
+      const matched = doctorsList.find(d => (d.name || "").toLowerCase().includes(paramDocName));
+      if (matched) window.selectSpecialistForBooking(`doc_${matched.doctor_id}`, "Consultation");
+    }
+  } catch (e) {}
   try { renderTimeSlots(); } catch (e) {}
 
   // Smooth scroll to targeted card if hash is provided (e.g. #bookAppointmentCard or #myAppointmentsCard)
@@ -1292,7 +1245,7 @@ function renderSpecialistsList() {
         fee: t.session_fee || "₹4,500",
         experience: t.experience || "9+ Years Exp",
         availability: t.availability || "Available Today • Daily (09:00 AM - 06:00 PM)",
-        rating: t.rating || "4.9 ★ (120+ Reviews)",
+        rating: t.rating ? String(t.rating) : "",
         therapy_type: t.therapy_type || t.specialization || "Physical Therapy & Mobility",
         profile_photo: t.profile_photo || "./images/doctor-avatar.jpg"
       });
@@ -2021,6 +1974,11 @@ function renderAppointmentsTable() {
                   🗓️ Reschedule
                 </button>
               ` : ''}
+              ${isCompleted ? `
+                <a href="./patient-home.html#patientReviewsSection" class="btn btn-sm btn-warning fw-bold py-1 px-2" style="font-size: 11.5px;" title="Leave a Rating & Review for this Doctor">
+                  ⭐ Leave Review
+                </a>
+              ` : ''}
             `}
           </div>
         </td>
@@ -2417,8 +2375,8 @@ window.openDoctorPatientModal = function(patientId, appt) {
   const aptType = appt.apptType || appt.appointment_type || "Clinical Consultation";
   const reason = appt.reason || appt.notes || "Comprehensive clinical consultation and rehabilitation review.";
   const status = appt.normalizedStatus || appt.status || "Confirmed";
-  const phone = appt.patient_phone || "+91 94686 50893";
-  const fee = appt.consultation_fee ? `₹${parseFloat(appt.consultation_fee).toLocaleString('en-IN')}` : "₹10,900";
+  const phone = appt.patient_phone || "Protected until payment confirmed";
+  const fee = appt.consultation_fee ? `₹${parseFloat(appt.consultation_fee).toLocaleString('en-IN')}` : "₹1,500";
 
   body.innerHTML = `
     <div style="display: flex; align-items: center; gap: 14px; margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1.5px solid #e2e8f0;">

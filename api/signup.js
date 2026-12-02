@@ -293,12 +293,12 @@ module.exports = async function handler(req, res) {
             if (!isNaN(birthYear)) age = new Date().getFullYear() - birthYear;
           }
 
-          // Insert into patients table
+          // Insert into patients table (using exact TiDB patients schema columns)
           try {
             await db.execute(
-              `INSERT INTO patients (name, age, gender, contact, address, email, phone, dob, user_id, registration_date, otp_verified)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURDATE(), 0)`,
-              [fullName, age, gender, phone, address, email, phone, dob || null, newUserId]
+              `INSERT INTO patients (name, age, gender, contact, address, email, user_id, registration_date, otp_verified)
+               VALUES (?, ?, ?, ?, ?, ?, ?, CURDATE(), 0)`,
+              [fullName, age, gender || "Other", phone, address || "", email, newUserId]
             );
           } catch (patErr) {
             console.warn("[signup] patients table insert warning:", patErr.message);

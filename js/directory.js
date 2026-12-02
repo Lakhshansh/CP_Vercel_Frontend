@@ -203,6 +203,7 @@ async function fetchBackendDoctors() {
       reviewsCount: bd.reviews_count != null ? Number(bd.reviews_count) : 0,
       hospital: bd.hospital_name || "",
       location: [bd.clinic_address, bd.city].filter(Boolean).join(", "),
+      locationVerified: Boolean(bd.location_verified),
       experienceYears: bd.experience_years != null ? Number(bd.experience_years) : 0,
       availability: [bd.available_days, bd.available_timings].filter(Boolean).join(" • ") || "Schedule Not Set",
       isAvailableToday: Boolean(bd.available_days || bd.available_timings),
@@ -361,9 +362,9 @@ function renderDoctorCards() {
         <!-- Rating & Reviews -->
         <div class="doc-rating-row">
           <div class="doc-stars">
-            <span class="star-icon">★</span>
-            <span class="rating-val">${doc.rating.toFixed(1)}</span>
-            <span class="reviews-count">(${doc.reviewsCount} reviews)</span>
+            ${doc.reviewsCount > 0 && doc.rating > 0
+              ? `<span class="star-icon">★</span><span class="rating-val">${doc.rating.toFixed(1)}</span><span class="reviews-count">(${doc.reviewsCount} ${doc.reviewsCount === 1 ? 'review' : 'reviews'})</span>`
+              : `<span class="reviews-count" style="color:#64748b;">No patient reviews yet</span>`}
           </div>
           <span class="doc-exp-tag">💼 ${doc.experienceYears}+ Yrs Exp</span>
         </div>
@@ -384,7 +385,7 @@ function renderDoctorCards() {
               <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
               <circle cx="12" cy="10" r="3"></circle>
             </svg>
-            <span class="detail-text">${escapeHtml(doc.location)}</span>
+            <span class="detail-text">${escapeHtml(doc.location || "Location pending update")}${doc.locationVerified ? ' <span style="color:#059669;font-weight:700;font-size:11px;">✓ Verified Location</span>' : ''}</span>
           </li>
           <li class="doc-detail-item availability-item">
             <svg class="detail-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -411,7 +412,7 @@ function renderDoctorCards() {
           <button type="button" class="btn-doc-profile" onclick="openDoctorProfileModal('${doc.id}')">
             View Profile
           </button>
-          <a href="./appointments.html?doctor=${encodeURIComponent(doc.name)}" class="btn-doc-book">
+          <a href="./appointments.html?doctor_id=${encodeURIComponent(doc.id)}&doctor=${encodeURIComponent(doc.name)}" class="btn-doc-book">
             <span>Book Appointment</span>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
               <line x1="5" y1="12" x2="19" y2="12"></line>
@@ -523,7 +524,7 @@ function setupProfileModal() {
   });
 }
 
-function openDoctorProfileModal(doctorId) {
+async function openDoctorProfileModal(doctorId) {
   const doc = allDoctorsList.find(d => String(d.id) === String(doctorId));
   if (!doc) return;
 
@@ -533,18 +534,46 @@ function openDoctorProfileModal(doctorId) {
   document.getElementById("modalDocName").textContent = doc.name;
   document.getElementById("modalDocDegrees").textContent = doc.degrees || doc.specialization;
   document.getElementById("modalDocSpec").textContent = doc.specialization;
-  document.getElementById("modalDocRating").textContent = `${doc.rating.toFixed(1)} (${doc.reviewsCount} verified patient reviews)`;
-  document.getElementById("modalDocHospital").textContent = doc.hospital;
-  document.getElementById("modalDocLocation").textContent = doc.location;
+  document.getElementById("modalDocRating").textContent = (doc.reviewsCount > 0 && doc.rating > 0)
+    ? `${doc.rating.toFixed(1)} ★ (${doc.reviewsCount} verified patient ${doc.reviewsCount === 1 ? "review" : "reviews"})`
+    : "No verified patient reviews yet";
+  document.getElementById("modalDocHospital").textContent = doc.hospital || "Clinic details on request";
+  document.getElementById("modalDocLocation").textContent = (doc.location || "Location pending update") + (doc.locationVerified ? " (Verified)" : "");
   document.getElementById("modalDocExperience").textContent = `${doc.experienceYears}+ Years Clinical Practice`;
   document.getElementById("modalDocAvailability").textContent = doc.availability;
-  document.getElementById("modalDocTiming").textContent = doc.timing || "Mon - Fri, 9:00 AM - 5:00 PM";
+  document.getElementById("modalDocTiming").textContent = doc.timing || "Schedule by appointment";
   document.getElementById("modalDocFee").textContent = formatConsultationFee(doc.consultationFee);
-  document.getElementById("modalDocBio").textContent = doc.bio;
+  document.getElementById("modalDocBio").textContent = doc.bio || "Verified medical specialist on Multi Therapy.";
 
   const bookBtn = document.getElementById("modalDocBookBtn");
   if (bookBtn) {
-    bookBtn.href = `./appointments.html?doctor=${encodeURIComponent(doc.name)}`;
+    bookBtn.href = `./appointments.html?doctor_id=${encodeURIComponent(doc.id)}&doctor=${encodeURIComponent(doc.name)}`;
+  }
+
+  const revListEl = document.getElementById("modalDocReviewsList");
+  if (revListEl) {
+    revListEl.innerHTML = `<span style="color:#64748b;">Loading verified patient reviews...</span>`;
+    fetch(`/api/reviews?doctor_id=${encodeURIComponent(doc.id)}`)
+      .then(r => r.json())
+      .then(res => {
+        const revs = (res && res.success && Array.isArray(res.reviews)) ? res.reviews : [];
+        if (revs.length === 0) {
+          revListEl.innerHTML = `<div style="color:#64748b;">No verified patient feedback submitted yet.</div>`;
+          return;
+        }
+        revListEl.innerHTML = revs.slice(0, 5).map(rv => `
+          <div style="border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;margin-bottom:8px;background:#f8fafc;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">
+              <strong style="color:#103463;font-size:13px;">${escapeHtml(rv.patient_name || "Verified Patient")}</strong>
+              <span style="color:#f59e0b;font-weight:700;">★ ${Number(rv.rating || 0)}/5</span>
+            </div>
+            <div style="color:#334155;font-size:12.5px;">${escapeHtml(rv.review_text || "")}</div>
+          </div>
+        `).join("");
+      })
+      .catch(() => {
+        revListEl.innerHTML = `<div style="color:#64748b;">Unable to load reviews right now.</div>`;
+      });
   }
 
   modal.classList.add("open");

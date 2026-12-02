@@ -818,7 +818,7 @@
     const reason = appt.reason || appt.notes || "Not specified";
     const status = appt.status || "Pending Approval";
 
-    const patientPhone = appt.patient_phone || "+91 94686 50893";
+    const patientPhone = appt.patient_phone || "Protected until payment confirmed";
     const paymentStatus = appt.payment_status || (appt.status && appt.status.includes("Paid") ? "Paid (Razorpay Verified)" : "Payment Pending");
 
     body.innerHTML = `

@@ -19,145 +19,8 @@ let pendingTherapistData = null;
 let pendingOtpCode = null;
 let pendingOtpExpires = 0;
 
-// Curated verified specialists across core therapy domains
-const DEFAULT_VERIFIED_THERAPISTS = [
-  {
-    therapist_id: 101,
-    name: "Dr. Sunita Sharma, PT",
-    specialization: "Physical Therapy",
-    qualification: "MPT (Neuro), BPT, MIAP",
-    experience: "10+ Years",
-    rating: "4.9",
-    reviews_count: 168,
-    location: "Mumbai",
-    clinic_address: "Multi Therapy Center, Bandra West, Mumbai",
-    contact: "+91 9468650893",
-    email: "sunita.sharma@multitherapy.com",
-    otp_verified: 1,
-    bio: "Senior pediatric and neurological physical therapist specializing in cerebral palsy rehabilitation, gross motor skill development, balance coordination, and posture alignment.",
-    avatar_color: "#0866F5",
-    avatar_icon: "🏃"
-  },
-  {
-    therapist_id: 102,
-    name: "Dr. Rajesh Iyer, BASLP",
-    specialization: "Speech Therapy",
-    qualification: "BASLP, MASLP, Audiology Cert.",
-    experience: "8+ Years",
-    rating: "4.9",
-    reviews_count: 142,
-    location: "Delhi NCR",
-    clinic_address: "Multi Therapy Clinic, Connaught Place, New Delhi",
-    contact: "+91 9468650893",
-    email: "rajesh.iyer@multitherapy.com",
-    otp_verified: 1,
-    bio: "Certified speech-language pathologist focusing on articulation therapy, early language intervention, stuttering, fluency, and augmentative alternative communication (AAC).",
-    avatar_color: "#0284c7",
-    avatar_icon: "🗣️"
-  },
-  {
-    therapist_id: 103,
-    name: "Dr. Ananya Mukherjee, OTR",
-    specialization: "Occupational Therapy",
-    qualification: "BOT, MOT (Pediatrics), Sensory Cert.",
-    experience: "9+ Years",
-    rating: "4.8",
-    reviews_count: 115,
-    location: "Bengaluru",
-    clinic_address: "Multi Therapy Rehab Center, Indiranagar, Bengaluru",
-    contact: "+91 9468650893",
-    email: "ananya.m@multitherapy.com",
-    otp_verified: 1,
-    bio: "Pediatric occupational therapist specializing in sensory integration therapy, fine motor skill coordination, ADL independence, handwriting therapies, and assistive technology.",
-    avatar_color: "#059669",
-    avatar_icon: "🧩"
-  },
-  {
-    therapist_id: 104,
-    name: "Dr. Vikramaditya Rathore, BCBA",
-    specialization: "Behavior Therapy",
-    qualification: "M.Sc Clinical Psychology, BCBA, CBT Cert.",
-    experience: "11+ Years",
-    rating: "5.0",
-    reviews_count: 184,
-    location: "Pune",
-    clinic_address: "Multi Therapy Center, Koregaon Park, Pune",
-    contact: "+91 9468650893",
-    email: "vikram.rathore@multitherapy.com",
-    otp_verified: 1,
-    bio: "Board-certified behavior analyst specializing in applied behavior analysis (ABA), positive behavioral intervention, emotional regulation, and social communication therapy.",
-    avatar_color: "#7c3aed",
-    avatar_icon: "🧠"
-  },
-  {
-    therapist_id: 105,
-    name: "Dr. Priya Venkatesh, PT",
-    specialization: "Pediatric Physical Therapy",
-    qualification: "MPT (Pediatrics), NDT Certified",
-    experience: "7+ Years",
-    rating: "4.9",
-    reviews_count: 98,
-    location: "Chennai",
-    clinic_address: "Multi Therapy Clinic, Adyar, Chennai",
-    contact: "+91 9468650893",
-    email: "priya.v@multitherapy.com",
-    otp_verified: 1,
-    bio: "Expert in Neurodevelopmental Therapy (NDT), pediatric gait training, developmental milestone tracking, and assistive equipment fitting for children.",
-    avatar_color: "#0866F5",
-    avatar_icon: "👶"
-  },
-  {
-    therapist_id: 106,
-    name: "Dr. Amitava Ghosh, MOT",
-    specialization: "Sensory Integration",
-    qualification: "MOT, Sensory Processing Specialist",
-    experience: "6+ Years",
-    rating: "4.8",
-    reviews_count: 82,
-    location: "Kolkata",
-    clinic_address: "Multi Therapy Center, Salt Lake, Kolkata",
-    contact: "+91 9468650893",
-    email: "amitava.ghosh@multitherapy.com",
-    otp_verified: 1,
-    bio: "Focuses on sensory processing challenges, motor planning, bilateral integration, vestibulo-proprioceptive activities, and emotional self-regulation.",
-    avatar_color: "#059669",
-    avatar_icon: "🌀"
-  },
-  {
-    therapist_id: 107,
-    name: "Dr. Meera Nambiar, MASLP",
-    specialization: "Speech Therapy",
-    qualification: "MASLP, Oral Motor Certified",
-    experience: "12+ Years",
-    rating: "4.9",
-    reviews_count: 210,
-    location: "Hyderabad",
-    clinic_address: "Multi Therapy Clinic, Banjara Hills, Hyderabad",
-    contact: "+91 9468650893",
-    email: "meera.nambiar@multitherapy.com",
-    otp_verified: 1,
-    bio: "Renowned speech specialist focusing on oral-motor dysfunction, dysphagia, feeding therapy, expressive language delay, and developmental phonological disorders.",
-    avatar_color: "#0284c7",
-    avatar_icon: "🗣️"
-  },
-  {
-    therapist_id: 108,
-    name: "Dr. Hardik Patel, MPT",
-    specialization: "Orthopedic Therapy",
-    qualification: "MPT (Musculoskeletal), COMT",
-    experience: "8+ Years",
-    rating: "4.8",
-    reviews_count: 124,
-    location: "Ahmedabad",
-    clinic_address: "Multi Therapy Rehab, Navrangpura, Ahmedabad",
-    contact: "+91 9468650893",
-    email: "hardik.patel@multitherapy.com",
-    otp_verified: 1,
-    bio: "Orthopedic physical therapist specializing in musculoskeletal rehabilitation, post-surgical recovery, joint mobilization, spine rehabilitation, and muscle strengthening.",
-    avatar_color: "#d97706",
-    avatar_icon: "🦴"
-  }
-];
+// Verified specialists come exclusively from the live database API
+const DEFAULT_VERIFIED_THERAPISTS = [];
 
 document.addEventListener("DOMContentLoaded", async () => {
   // 1. Resolve Current User (supports logged-in users & guest browsing)
@@ -572,9 +435,9 @@ function enrichTherapistRecord(raw) {
   const spec = raw.specialization || "Physical Therapy";
   let qual = raw.qualification;
   let exp = raw.experience;
-  let loc = raw.location || "Mumbai";
-  let rating = raw.rating || "4.9";
-  let reviews = raw.reviews_count || 120;
+  let loc = raw.location || "";
+  let rating = raw.rating != null ? raw.rating : null;
+  let reviews = raw.reviews_count != null ? Number(raw.reviews_count) : 0;
   let icon = "🧑‍⚕️";
   let color = "#0866F5";
 
@@ -672,8 +535,8 @@ function renderTherapistCards() {
     const cleanSpec = escapeHtml(t.specialization || "Therapy");
     const cleanQual = escapeHtml(t.qualification || "Certified Practitioner");
     const cleanExp = escapeHtml(t.experience || "5+ Years");
-    const cleanRating = escapeHtml(String(t.rating || "4.9"));
-    const cleanReviews = escapeHtml(String(t.reviews_count || 120));
+    const cleanRating = t.rating != null && Number(t.rating) > 0 ? escapeHtml(String(t.rating)) : "";
+    const cleanReviews = t.reviews_count != null ? Number(t.reviews_count) : 0;
     const cleanLocation = escapeHtml(t.location || "Mumbai");
     const avatarIcon = t.avatar_icon || "🧑‍⚕️";
     const avatarColor = t.avatar_color || "#0866F5";
@@ -722,9 +585,7 @@ function renderTherapistCards() {
 
         <!-- Rating & Reviews -->
         <div class="tp-rating-row mb-2">
-          <span>★</span>
-          <span>${cleanRating}</span>
-          <span style="color: #64748b; font-weight: normal; font-size: 12px;">(${cleanReviews} patient reviews)</span>
+          ${cleanRating ? `<span>★</span><span>${cleanRating}</span><span style="color: #64748b; font-weight: normal; font-size: 12px;">(${cleanReviews} patient reviews)</span>` : `<span style="color: #64748b; font-weight: normal; font-size: 12px;">No reviews yet</span>`}
         </div>
 
         <!-- Details List -->
@@ -783,7 +644,9 @@ function viewTherapistProfile(therapistId) {
     modalVerified.style.display = therapist.otp_verified ? "inline-flex" : "none";
   }
   if (modalRating) {
-    modalRating.innerHTML = `★ ${therapist.rating || '4.9'} <span class="text-muted small fw-normal">(${therapist.reviews_count || 120} verified patient reviews)</span>`;
+    modalRating.innerHTML = therapist.rating != null && Number(therapist.rating) > 0
+      ? `★ ${therapist.rating} <span class="text-muted small fw-normal">(${therapist.reviews_count || 0} verified patient reviews)</span>`
+      : `<span class="text-muted small fw-normal">No patient reviews yet</span>`;
   }
   if (modalExp) modalExp.textContent = therapist.experience || "7+ Years";
   if (modalQual) modalQual.textContent = therapist.qualification || "MPT / BOT / BASLP";
