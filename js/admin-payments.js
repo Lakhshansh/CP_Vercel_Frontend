@@ -121,11 +121,13 @@ async function initPaymentsEngine() {
 async function fetchPayments() {
   try {
     const apiBase = (typeof API_BASE_URL !== 'undefined') ? API_BASE_URL : '';
-    const res = await fetch(`${apiBase}/api/admin/subscriptions/payments`, { credentials: 'include' })
-      .then(r => r.json())
-      .catch(() => null);
+    const resp = await fetch(`${apiBase}/api/admin/subscriptions/payments`, { credentials: 'include' });
+    const res = await resp.json().catch(() => null);
 
-    if (res && res.success && Array.isArray(res.payments)) {
+    if (resp.status === 401 || resp.status === 403) {
+      currentPayments = [];
+      showPaymentAlert('Admin session required or expired. Please log in via admin-login.html.', 'warning');
+    } else if (res && res.success && Array.isArray(res.payments)) {
       currentPayments = res.payments;
     } else {
       currentPayments = [];
@@ -160,12 +162,20 @@ function renderPaymentsTable() {
   if (!tbody) return;
 
   const filtered = currentPayments.filter(p => {
-    const matchesStatus = activeStatusFilter === 'all' || p.status === activeStatusFilter;
+    const st = String(p.status || '').toLowerCase();
+    const matchesStatus = activeStatusFilter === 'all' ||
+      (activeStatusFilter === 'pending' && (st === 'pending' || st === 'created')) ||
+      (activeStatusFilter === 'failed' && (st === 'failed' || st === 'cancelled')) ||
+      st === activeStatusFilter;
+    const pidStr = String(p.display_id || p.razorpay_payment_id || p.payment_code || p.payment_id || '').toLowerCase();
+    const oidStr = String(p.razorpay_order_id || p.order_id || '').toLowerCase();
+    const emailStr = String(p.user_email || p.email || '').toLowerCase();
+    const nameStr = String(p.user_name || p.username || '').toLowerCase();
     const matchesSearch = !searchQuery ||
-      (p.payment_id && p.payment_id.toLowerCase().includes(searchQuery)) ||
-      (p.order_id && p.order_id.toLowerCase().includes(searchQuery)) ||
-      (p.user_email && p.user_email.toLowerCase().includes(searchQuery)) ||
-      (p.user_name && p.user_name.toLowerCase().includes(searchQuery));
+      pidStr.includes(searchQuery) ||
+      oidStr.includes(searchQuery) ||
+      emailStr.includes(searchQuery) ||
+      nameStr.includes(searchQuery);
     return matchesStatus && matchesSearch;
   });
 
@@ -190,11 +200,12 @@ function renderPaymentsTable() {
       roleBadge = '<span class="badge bg-info text-dark" style="font-size:10px;">Patient</span>';
     }
 
-    let statusBadge = `<span class="badge-captured">✓ Captured</span>`;
-    if (pay.status === 'pending') {
-      statusBadge = `<span class="badge-pending">⏳ Pending</span>`;
-    } else if (pay.status === 'failed') {
-      statusBadge = `<span class="badge-failed">✗ Failed</span>`;
+    const stLower = String(pay.status || 'created').toLowerCase();
+    let statusBadge = `<span class="badge-pending">⏳ Pending (${escapeHtml(stLower)})</span>`;
+    if (stLower === 'captured' || stLower === 'paid' || stLower === 'success') {
+      statusBadge = `<span class="badge-captured">✓ Captured</span>`;
+    } else if (stLower === 'failed' || stLower === 'cancelled') {
+      statusBadge = `<span class="badge-failed">✗ ${stLower === 'cancelled' ? 'Cancelled' : 'Failed'}</span>`;
     }
 
     const amtFormatted = `₹${Number(pay.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
@@ -204,8 +215,9 @@ function renderPaymentsTable() {
     return `
       <tr>
         <td>
-          <div class="fw-bold font-monospace text-dark" style="font-size: 13px;">${escapeHtml(pay.payment_id)}</div>
+          <div class="fw-bold font-monospace text-dark" style="font-size: 13px;">${escapeHtml(pay.display_id || pay.razorpay_payment_id || pay.payment_code || pay.payment_id)}</div>
           <div class="text-muted small" style="font-size: 11px;">${escapeHtml(pay.created_at || 'Just now')}</div>
+          ${pay.failure_reason ? `<div class="text-danger small" style="font-size: 10.5px;">${escapeHtml(pay.failure_reason)}</div>` : ''}
         </td>
         <td>
           <div class="d-flex align-items-center gap-2">
