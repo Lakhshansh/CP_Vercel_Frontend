@@ -1852,7 +1852,7 @@
               <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
               <circle cx="12" cy="10" r="3"></circle>
             </svg>
-            <input type="text" id="searchLocation" class="search-input" placeholder="e.g. New York, NY" autocomplete="off">
+            <input type="text" id="searchLocation" class="search-input" placeholder="e.g. Mumbai, Delhi, Bengaluru" autocomplete="off">
           </div>
         </div>
 
@@ -1883,11 +1883,23 @@
       </div>
 
       <div class="results-actions-wrap">
+        <!-- Star Ranking filter -->
+        <div class="sort-control-group">
+          <label for="filterMinRating" class="sort-label">Star Rating:</label>
+          <select id="filterMinRating" class="sort-select" aria-label="Filter by star rating">
+            <option value="all">All Ratings</option>
+            <option value="4.5">4.5★ &amp; Above</option>
+            <option value="4">4.0★ &amp; Above</option>
+            <option value="3">3.0★ &amp; Above</option>
+            <option value="reviewed">Reviewed Only</option>
+          </select>
+        </div>
+
         <!-- Sorting dropdown -->
         <div class="sort-control-group">
           <label for="sortDoctors" class="sort-label">Sort By:</label>
           <select id="sortDoctors" class="sort-select" aria-label="Sort doctors">
-            <option value="rating_desc">Highest Rated</option>
+            <option value="rating_desc">Highest Rated First</option>
             <option value="exp_desc">Most Experienced</option>
             <option value="name_asc">Name (A-Z)</option>
             <option value="name_desc">Name (Z-A)</option>

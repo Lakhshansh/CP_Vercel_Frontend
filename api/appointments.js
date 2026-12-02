@@ -370,7 +370,7 @@ module.exports = async function handler(req, res) {
         LEFT JOIN users u ON u.user_id = d.user_id
         WHERE LOWER(COALESCE(d.verification_status, '')) = 'verified'
           AND COALESCE(d.otp_verified, 0) = 1
-        ORDER BY d.doctor_id DESC
+        ORDER BY COALESCE(d.rating, 0) DESC, COALESCE(d.reviews_count, 0) DESC, d.doctor_id DESC
       `);
       await conn.end();
 
@@ -401,6 +401,7 @@ module.exports = async function handler(req, res) {
           d.name.toLowerCase().includes(search) ||
           d.specialization.toLowerCase().includes(search) ||
           d.city.toLowerCase().includes(search) ||
+          d.clinic_address.toLowerCase().includes(search) ||
           d.hospital_name.toLowerCase().includes(search)
         );
       }
@@ -408,7 +409,14 @@ module.exports = async function handler(req, res) {
         doctors = doctors.filter((d) => d.specialization.toLowerCase().includes(specFilter));
       }
       if (cityFilter && cityFilter !== "all") {
-        doctors = doctors.filter((d) => d.city.toLowerCase().includes(cityFilter));
+        doctors = doctors.filter((d) =>
+          d.city.toLowerCase().includes(cityFilter) ||
+          d.clinic_address.toLowerCase().includes(cityFilter)
+        );
+      }
+      const minRating = parseFloat(req.query?.min_rating || "0") || 0;
+      if (minRating > 0) {
+        doctors = doctors.filter((d) => Number(d.rating || 0) >= minRating);
       }
 
       return res.status(200).json({ success: true, doctors });

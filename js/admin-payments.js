@@ -230,9 +230,18 @@ function renderPaymentsTable() {
           <div class="small fw-bold text-dark">${escapeHtml(pay.method || 'Razorpay Gateway')}</div>
           <div class="text-muted" style="font-size: 11px;">Currency: ${escapeHtml(pay.currency || 'INR')}</div>
         </td>
-        <td>${statusBadge}</td>
+        <td>
+          ${statusBadge}
+          ${Number(pay.admin_confirmed) === 1
+            ? `<div class="mt-1"><span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size:10px;">✓ Admin Confirmed</span></div>`
+            : `<div class="mt-1"><span class="badge bg-light text-secondary border" style="font-size:10px;">Awaiting Admin Confirmation</span></div>`}
+        </td>
         <td class="text-end">
-          <div class="d-inline-flex gap-1">
+          <div class="d-inline-flex gap-1 flex-wrap justify-content-end">
+            ${Number(pay.admin_confirmed) !== 1 ? `
+            <button type="button" class="btn btn-sm btn-success fw-bold" onclick="confirmAdminPayment(${Number(pay.payment_id)})">
+              ✓ Confirm
+            </button>` : ''}
             <button type="button" class="btn btn-sm btn-outline-secondary fw-bold" onclick="openPaymentDetails('${escapeHtml(pay.payment_id)}')">
               👁️ Inspect
             </button>
@@ -282,7 +291,7 @@ function setupEventListeners() {
 }
 
 function openPaymentDetails(paymentId) {
-  const pay = currentPayments.find(p => p.payment_id === paymentId);
+  const pay = currentPayments.find(p => String(p.payment_id) === String(paymentId));
   if (!pay) return;
 
   const content = document.getElementById('paymentModalContent');
@@ -318,7 +327,10 @@ function openPaymentDetails(paymentId) {
         </div>
         <div class="col-md-4">
           <label class="small text-muted fw-bold">PAYMENT STATUS</label>
-          <div><span class="badge bg-success">Captured (Signature Verified)</span></div>
+          <div>
+            <span class="badge ${pay.status === 'captured' ? 'bg-success' : pay.status === 'failed' ? 'bg-danger' : 'bg-warning text-dark'}">${escapeHtml((pay.status || 'pending').toUpperCase())}</span>
+            ${Number(pay.admin_confirmed) === 1 ? '<span class="badge bg-primary ms-1">✓ Admin Confirmed</span>' : ''}
+          </div>
           <div class="small text-muted mt-1">${escapeHtml(pay.created_at || 'Recently')}</div>
         </div>
       </div>
@@ -383,6 +395,29 @@ function exportToCsv() {
   document.body.removeChild(link);
 
   showPaymentAlert('✓ Payments ledger successfully exported to CSV file.', 'success');
+}
+
+async function confirmAdminPayment(paymentId) {
+  if (!paymentId) return;
+  const note = window.prompt('Optional admin confirmation note:', 'Verified and confirmed by Administrator');
+  if (note === null) return;
+  try {
+    const apiBase = (typeof API_BASE_URL !== 'undefined') ? API_BASE_URL : '';
+    const res = await fetch(`${apiBase}/api/admin/subscriptions/payments/confirm`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ payment_id: paymentId, note: note.trim() || 'Verified and confirmed by Administrator' })
+    }).then(r => r.json());
+    if (res && res.success) {
+      showPaymentAlert('✓ Payment confirmation recorded by Administrator.', 'success');
+      await fetchPayments();
+    } else {
+      showPaymentAlert((res && res.message) || 'Could not confirm payment.', 'danger');
+    }
+  } catch (e) {
+    showPaymentAlert('Failed to confirm payment: ' + (e.message || e), 'danger');
+  }
 }
 
 function showPaymentAlert(msg, type = 'success') {

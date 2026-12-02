@@ -96,12 +96,14 @@ document.addEventListener("DOMContentLoaded", async () => {
       const hospInput = document.getElementById("searchHospital");
       const locInput = document.getElementById("searchLocation");
       const sortSelect = document.getElementById("sortDoctors");
+      const ratingSelect = document.getElementById("filterMinRating");
 
       if (nameInput) nameInput.value = "";
       if (specInput) specInput.value = "";
       if (hospInput) hospInput.value = "";
       if (locInput) locInput.value = "";
       if (sortSelect) sortSelect.value = "rating_desc";
+      if (ratingSelect) ratingSelect.value = "all";
 
       currentPage = 1;
       applyFiltersAndSort();
@@ -137,6 +139,16 @@ document.addEventListener("DOMContentLoaded", async () => {
   const sortSelect = document.getElementById("sortDoctors");
   if (sortSelect) {
     sortSelect.addEventListener("change", () => {
+      currentPage = 1;
+      applyFiltersAndSort();
+    });
+  }
+
+  // Star rating filter change
+  const ratingFilterSelect = document.getElementById("filterMinRating");
+  if (ratingFilterSelect) {
+    ratingFilterSelect.addEventListener("change", () => {
+      currentPage = 1;
       applyFiltersAndSort();
     });
   }
@@ -228,6 +240,7 @@ function applyFiltersAndSort() {
   const hospQuery = (document.getElementById("searchHospital")?.value || "").trim().toLowerCase();
   const locQuery = (document.getElementById("searchLocation")?.value || "").trim().toLowerCase();
   const sortMode = document.getElementById("sortDoctors")?.value || "rating_desc";
+  const minRatingVal = document.getElementById("filterMinRating")?.value || "all";
 
   // Filter
   filteredDoctors = allDoctorsList.filter(doc => {
@@ -249,15 +262,26 @@ function applyFiltersAndSort() {
     if (locQuery && !doc.location.toLowerCase().includes(locQuery)) {
       return false;
     }
+    // Star rating filter
+    if (minRatingVal === "reviewed") {
+      if ((Number(doc.reviewsCount) || 0) <= 0 && (Number(doc.rating) || 0) <= 0) return false;
+    } else if (minRatingVal !== "all") {
+      const threshold = parseFloat(minRatingVal);
+      if (!isNaN(threshold) && (Number(doc.rating) || 0) < threshold) return false;
+    }
     return true;
   });
 
-  // Sort
+  // Sort (highest rating at top by default)
   filteredDoctors.sort((a, b) => {
     if (sortMode === "rating_desc") {
-      return b.rating - a.rating;
-    } else if (sortMode === "experience_desc") {
-      return b.experienceYears - a.experienceYears;
+      const rDiff = (Number(b.rating) || 0) - (Number(a.rating) || 0);
+      if (rDiff !== 0) return rDiff;
+      const revDiff = (Number(b.reviewsCount) || 0) - (Number(a.reviewsCount) || 0);
+      if (revDiff !== 0) return revDiff;
+      return (Number(b.experienceYears) || 0) - (Number(a.experienceYears) || 0);
+    } else if (sortMode === "experience_desc" || sortMode === "exp_desc") {
+      return (Number(b.experienceYears) || 0) - (Number(a.experienceYears) || 0);
     } else if (sortMode === "name_asc") {
       return a.name.localeCompare(b.name);
     } else if (sortMode === "name_desc") {

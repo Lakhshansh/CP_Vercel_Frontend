@@ -355,6 +355,18 @@ async function handleDoctorHome(req, res) {
       );
     }
     const doctor = docRows && docRows[0] ? { ...docRows[0] } : null;
+    if (doctor) {
+      const docVerStatus = String(doctor.verification_status || "Pending").trim().toLowerCase();
+      if (docVerStatus !== "verified" && docVerStatus !== "approved") {
+        await db.end();
+        return res.status(403).json({
+          success: false,
+          error: "doctor_pending_verification",
+          verification_status: doctor.verification_status || "Pending",
+          message: "Access restricted: Your doctor account must be verified by an Administrator first."
+        });
+      }
+    }
     if (doctor && !doctor.profile_photo && u.profile_photo) {
       doctor.profile_photo = u.profile_photo;
     }
@@ -724,6 +736,7 @@ module.exports = async function handler(req, res) {
               role: "Doctor",
               doctor_name: d.name,
               doctor_specialization: d.specialization,
+              doctor_verification_status: d.verification_status || "Pending",
               contact: d.contact,
               profile_photo: d.profile_photo || null
             };
@@ -766,6 +779,7 @@ module.exports = async function handler(req, res) {
               user.is_doctor_profile = true;
               user.doctor_name = user.doctor_name || docInfo[0].name;
               user.doctor_specialization = user.doctor_specialization || docInfo[0].specialization;
+              user.doctor_verification_status = docInfo[0].verification_status || "Pending";
               if (docInfo[0].profile_photo && !user.profile_photo) {
                 user.profile_photo = docInfo[0].profile_photo;
               }
@@ -879,6 +893,19 @@ module.exports = async function handler(req, res) {
           error: "unauthorized_role",
           message: "Unauthorized: Access restricted to authorized Doctors only. Patients and Administrators must use their dedicated login portals."
         });
+      }
+      if (user.username !== "doctor1") {
+        const docVer = String(user.doctor_verification_status || "Pending").trim().toLowerCase();
+        if (docVer !== "verified" && docVer !== "approved") {
+          return res.status(403).json({
+            success: false,
+            error: "doctor_pending_verification",
+            verification_status: user.doctor_verification_status || "Pending",
+            message: docVer === "rejected"
+              ? "Your doctor account verification was rejected by Admin. Please contact support or resubmit your credentials."
+              : "Your doctor account is pending Admin verification. You can access the application once an Administrator verifies your profile."
+          });
+        }
       }
     } else if (isAdminPortal) {
       if (!isAdmin) {
