@@ -1,6 +1,7 @@
 // Serverless function for Vercel: /api/contact
 // Handles contact inquiries, form validation, database logging, and email delivery via Resend
 const https = require("https");
+const { createAdminNotification } = require("../lib/admin-notifications");
 let mysql = null;
 try {
   mysql = require("mysql2/promise");
@@ -202,6 +203,16 @@ module.exports = async function handler(req, res) {
         [name, email, phone || null, userType, subject, message]
       );
       inquiryId = insertResult.insertId;
+      await createAdminNotification(conn, {
+        event_type: "new_support_request",
+        title: `New Support Request: ${subject}`,
+        message: `${name} (${email}${phone ? " · " + phone : ""}) submitted a support inquiry: "${message.slice(0, 140)}${message.length > 140 ? "..." : ""}"`,
+        entity_type: "support_request",
+        entity_id: inquiryId,
+        action_url: "./admin-notifications.html?type=new_support_request",
+        severity: "warning",
+        metadata: { inquiry_id: inquiryId, name, email, phone: phone || null, user_type: userType, subject, message }
+      });
       await conn.end();
     } catch (dbErr) {
       console.warn("[contact-api] Database insert warning:", dbErr.message);

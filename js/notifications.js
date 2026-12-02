@@ -365,6 +365,17 @@
      */
     updateBadgesAndDropdowns() {
       const user = getCurrentUser();
+      const roleLower = ((user && user.role) || "").toLowerCase();
+      const adminRoleLower = (localStorage.getItem("adminRole") || "").toLowerCase();
+      if (
+        window.__mtAdminNotificationsActive ||
+        roleLower === "admin" ||
+        roleLower === "superadmin" ||
+        adminRoleLower === "admin" ||
+        adminRoleLower === "superadmin"
+      ) {
+        return;
+      }
       const unreadCount = this.getUnreadCount(user);
       const notifs = this.getNotifications(user);
 
@@ -496,6 +507,11 @@
      */
     init() {
       const user = getCurrentUser();
+      const roleLower = ((user && user.role) || "").toLowerCase();
+      const adminRoleLower = (localStorage.getItem("adminRole") || "").toLowerCase();
+      if (roleLower === "admin" || roleLower === "superadmin" || adminRoleLower === "admin" || adminRoleLower === "superadmin") {
+        return;
+      }
       this.updateBadgesAndDropdowns();
 
       // Bind all notification bell toggles

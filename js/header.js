@@ -494,31 +494,39 @@
 
             <!-- Notification Dropdown -->
             <div class="shared-notif-dropdown doc-notif-dropdown" id="headerNotifDropdown" role="menu">
-              <div class="shared-notif-header">
-                <strong>Clinical Notifications</strong>
-                <span class="badge bg-primary" style="font-size: 11px;">Active</span>
-              </div>
-              <div class="shared-notif-item">
-                <span style="font-size: 16px;">⚡</span>
-                <div>
-                  <div style="font-weight: 700; font-size: 12.5px; color: #0f172a;">Resend Email Active</div>
-                  <div style="font-size: 11px; color: #64748b;">Clinical OTP & message delivery ready.</div>
+              ${auth.role === 'admin' ? `
+                <div class="shared-notif-header">
+                  <strong>Admin Notifications</strong>
+                  <span class="badge bg-primary" style="font-size: 11px;">Live</span>
                 </div>
-              </div>
-              <div class="shared-notif-item">
-                <span style="font-size: 16px;">🗓️</span>
-                <div>
-                  <div style="font-weight: 700; font-size: 12.5px; color: #0f172a;">Clinical Schedule Synced</div>
-                  <div style="font-size: 11px; color: #64748b;">Appointments and sessions online.</div>
+                <div style="text-align:center;padding:18px 10px;color:#64748b;font-size:12px;">Loading live admin notifications...</div>
+              ` : `
+                <div class="shared-notif-header">
+                  <strong>Clinical Notifications</strong>
+                  <span class="badge bg-primary" style="font-size: 11px;">Active</span>
                 </div>
-              </div>
-              <div class="shared-notif-item">
-                <span style="font-size: 16px;">✅</span>
-                <div>
-                  <div style="font-weight: 700; font-size: 12.5px; color: #0f172a;">TiDB Database Online</div>
-                  <div style="font-size: 11px; color: #64748b;">Multi Therapy cloud connected.</div>
+                <div class="shared-notif-item">
+                  <span style="font-size: 16px;">⚡</span>
+                  <div>
+                    <div style="font-weight: 700; font-size: 12.5px; color: #0f172a;">Resend Email Active</div>
+                    <div style="font-size: 11px; color: #64748b;">Clinical OTP & message delivery ready.</div>
+                  </div>
                 </div>
-              </div>
+                <div class="shared-notif-item">
+                  <span style="font-size: 16px;">🗓️</span>
+                  <div>
+                    <div style="font-weight: 700; font-size: 12.5px; color: #0f172a;">Clinical Schedule Synced</div>
+                    <div style="font-size: 11px; color: #64748b;">Appointments and sessions online.</div>
+                  </div>
+                </div>
+                <div class="shared-notif-item">
+                  <span style="font-size: 16px;">✅</span>
+                  <div>
+                    <div style="font-weight: 700; font-size: 12.5px; color: #0f172a;">TiDB Database Online</div>
+                    <div style="font-size: 11px; color: #64748b;">Multi Therapy cloud connected.</div>
+                  </div>
+                </div>
+              `}
             </div>
           </div>
 
@@ -664,7 +672,21 @@
     }
     if (!document.querySelector('script[src*="sidebar.js"]') && typeof window.renderMultiTherapySidebar !== 'function') {
       const script = document.createElement('script');
-      script.src = getBasePath() + 'js/sidebar.js';
+      script.src = getBasePath() + 'js/sidebar.js?v=20261203e';
+      script.defer = true;
+      (document.body || document.documentElement).appendChild(script);
+    }
+  }
+
+  function injectAdminNotificationsScript(auth) {
+    if (typeof document === 'undefined' || !auth || !auth.isLoggedIn || auth.role !== 'admin') return;
+    if (window.AdminNotifications) {
+      window.AdminNotifications.init();
+      return;
+    }
+    if (!document.querySelector('script[src*="admin-notifications.js"]')) {
+      const script = document.createElement('script');
+      script.src = getBasePath() + 'js/admin-notifications.js?v=20261203e';
       script.defer = true;
       (document.body || document.documentElement).appendChild(script);
     }
@@ -1370,6 +1392,7 @@
     injectHealthcareTheme();
     injectAuthStyles();
     injectSidebarScript();
+    injectAdminNotificationsScript(auth);
 
     if (activeKey === 'home' && typeof document !== 'undefined' && document.body) {
       document.body.classList.add('page-home');
@@ -1417,6 +1440,9 @@
 
       // Attach event listeners
       attachHeaderEvents(header);
+      if (auth.isLoggedIn && auth.role === 'admin' && window.AdminNotifications && typeof window.AdminNotifications.wireHeaderListeners === 'function') {
+        window.AdminNotifications.wireHeaderListeners();
+      }
 
       // Synchronize DOM elements (hide login/signup buttons if authenticated)
       suppressLoginSignupAcrossDOM(auth);
@@ -1454,7 +1480,7 @@
       const auth = getAuthUser();
       const rawFile = window.location.pathname.split('/').pop().split('?')[0].split('#')[0] || 'index.html';
       const cleanFilename = rawFile.replace(/\.html$/, '');
-      const isProtected = ['patient-home', 'doctor-home', 'therapist-dashboard', 'admin-dashboard', 'admin-users', 'doctor-profile', 'patient-profile', 'patients'].includes(cleanFilename);
+      const isProtected = ['patient-home', 'doctor-home', 'therapist-dashboard', 'admin-dashboard', 'admin-users', 'admin-notifications', 'doctor-profile', 'patient-profile', 'patients'].includes(cleanFilename);
 
       if (isProtected && !auth.isLoggedIn) {
         if (cleanFilename === 'patients') {

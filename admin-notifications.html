@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Notifications History | Multi Therapy - Every Individual Deserves Better Care.</title>
+  <meta name="description" content="Administrative notification center: view all platform alerts, patient/doctor/therapist/hospital registrations, appointments, payments, subscription expirations, and support requests.">
+  <link rel="icon" href="./images/multi_therapy_logo_100x100.png" type="image/png">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="./css/style.css">
+  <link rel="stylesheet" href="./css/clinical-dropdown.css?v=20261203e">
+  <link rel="stylesheet" href="./css/admin-dashboard.css?v=20261203c">
+  <link rel="stylesheet" href="./css/admin-notifications.css?v=20261203e">
+  <link rel="stylesheet" href="./css/healthcare-theme.css?v=20261203d">
+
+  <script>
+    // Strict Admin-only client-side route guard before UI paint
+    (function () {
+      try {
+        const raw = localStorage.getItem("currentUser");
+        const user = raw ? JSON.parse(raw) : null;
+        const role = ((user && user.role) || "").toLowerCase();
+        const adminRole = (localStorage.getItem("adminRole") || "").toLowerCase();
+        const isSess = sessionStorage.getItem("admin_logged_in") === "true";
+
+        if (role === "patient") {
+          window.location.replace("./patient-home.html");
+          return;
+        }
+        if (role === "doctor" || role === "practitioner") {
+          window.location.replace("./doctor-home.html");
+          return;
+        }
+        if (role === "therapist" || role === "physiotherapist") {
+          window.location.replace("./therapist-dashboard.html");
+          return;
+        }
+        const isAdmin = ["admin", "superadmin", "administrator"].includes(role) ||
+                        ["admin", "superadmin", "administrator"].includes(adminRole) ||
+                        isSess;
+        if (!isAdmin) {
+          window.location.replace("./admin-login.html?redirect=admin-notifications.html");
+        }
+      } catch (e) {
+        window.location.replace("./admin-login.html?redirect=admin-notifications.html");
+      }
+    })();
+  </script>
+</head>
+<body class="admin-dashboard-body">
+
+  <header class="shared-header mt-navbar" role="banner">
+    <div class="shared-header-inner mt-navbar-inner">
+      <a href="./index.html" class="shared-brand mt-brand" title="Multi Therapy Home">
+        <img src="./images/multi_therapy_logo_100x100.png" alt="Multi Therapy Logo" class="shared-logo mt-logo" width="58" height="58">
+        <div class="shared-brand-text">
+          <span class="shared-brand-title mt-brand-title">Multi Therapy</span>
+          <span class="shared-brand-subtitle mt-brand-subtitle">Every Individual Deserves Better Care.</span>
+        </div>
+      </a>
+      <nav class="shared-nav-center mt-nav-center" aria-label="Main Navigation">
+        <ul class="shared-nav-list mt-nav-list" id="navMenu">
+          <li><a href="./admin-dashboard.html" class="shared-nav-link mt-nav-link" id="navAdminDash">Admin Dashboard</a></li>
+        </ul>
+      </nav>
+      <div class="shared-nav-right mt-nav-right"></div>
+    </div>
+  </header>
+
+  <div class="mt-app-wrapper">
+    <aside id="mtSidebar" class="mt-sidebar"></aside>
+
+    <main class="admin-dash-container mt-main-content" id="adminNotifHistoryPage">
+      <div class="mt-notif-history-wrap">
+
+        <section class="mt-notif-hero">
+          <div>
+            <h1>🔔 Admin Notification Center &amp; History</h1>
+            <p>
+              Real-time alerts across patients, doctors, therapists, hospitals, appointments, payments, subscription expirations, and support inquiries.
+            </p>
+          </div>
+          <div class="mt-notif-hero-actions">
+            <button type="button" id="btnHistMarkAllRead" class="btn btn-light fw-bold text-primary">
+              ✓ Mark All as Read
+            </button>
+            <button type="button" id="btnHistClearRead" class="btn btn-outline-light fw-bold">
+              🧹 Clear Read
+            </button>
+            <button type="button" id="btnHistRefresh" class="btn btn-outline-light fw-bold">
+              ↻ Refresh Live
+            </button>
+          </div>
+        </section>
+
+        <section class="mt-notif-kpi-grid" aria-label="Notification Summary Metrics">
+          <div class="mt-notif-kpi-card">
+            <div>
+              <div class="mt-notif-kpi-label">Total Notifications</div>
+              <div class="mt-notif-kpi-val" id="notifKpiTotal">0</div>
+            </div>
+            <div class="mt-notif-kpi-icon" style="background:#eff6ff;color:#0866f5;">🔔</div>
+          </div>
+          <div class="mt-notif-kpi-card">
+            <div>
+              <div class="mt-notif-kpi-label">Unread Alerts</div>
+              <div class="mt-notif-kpi-val" id="notifKpiUnread" style="color:#dc2626;">0</div>
+            </div>
+            <div class="mt-notif-kpi-icon" style="background:#fef2f2;color:#dc2626;">🔴</div>
+          </div>
+          <div class="mt-notif-kpi-card">
+            <div>
+              <div class="mt-notif-kpi-label">Read History</div>
+              <div class="mt-notif-kpi-val" id="notifKpiRead" style="color:#059669;">0</div>
+            </div>
+            <div class="mt-notif-kpi-icon" style="background:#ecfdf5;color:#059669;">✅</div>
+          </div>
+          <div class="mt-notif-kpi-card">
+            <div>
+              <div class="mt-notif-kpi-label">Received Today</div>
+              <div class="mt-notif-kpi-val" id="notifKpiToday" style="color:#7c3aed;">0</div>
+            </div>
+            <div class="mt-notif-kpi-icon" style="background:#f5f3ff;color:#7c3aed;">📅</div>
+          </div>
+        </section>
+
+        <section class="mt-hist-panel" aria-label="Notification History List">
+          <div class="mt-hist-toolbar">
+            <div class="mt-hist-tabs" role="tablist" aria-label="Filter notifications by read status">
+              <button type="button" class="mt-hist-tab active" data-status-tab="all">All</button>
+              <button type="button" class="mt-hist-tab" data-status-tab="unread">Unread</button>
+              <button type="button" class="mt-hist-tab" data-status-tab="read">Read</button>
+            </div>
+
+            <div class="mt-hist-filters">
+              <input type="search" id="searchAdminNotifs" class="mt-hist-search" placeholder="Search notifications by title, user, or email..." aria-label="Search notifications">
+              <select id="filterNotifType" class="mt-hist-select" aria-label="Filter by notification category">
+                <option value="all">All Categories</option>
+                <option value="new_patient">👤 New Patient Registration</option>
+                <option value="new_doctor">🩺 New Doctor Registration</option>
+                <option value="new_therapist">🧑‍⚕️ New Therapist Registration</option>
+                <option value="new_appointment">📅 New Appointment</option>
+                <option value="new_hospital">🏥 New Hospital Registration</option>
+                <option value="new_payment">💳 New Payment</option>
+                <option value="subscription_expired">⏳ Subscription Expiration</option>
+                <option value="new_support_request">📩 New Support Request</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="adminNotifHistoryList" class="mt-hist-list">
+            <div class="mt-hist-empty">Loading notification history from TiDB MySQL...</div>
+          </div>
+
+          <div class="mt-hist-footer">
+            <div id="adminNotifPageInfo" class="small text-muted fw-semibold">Showing 0 notifications</div>
+            <div id="adminNotifPagination" class="d-flex align-items-center gap-2"></div>
+          </div>
+        </section>
+
+      </div>
+    </main>
+  </div>
+
+  <footer class="mt-unified-footer" role="contentinfo"></footer>
+
+  <a href="https://wa.me/919468650893" target="_blank" rel="noopener noreferrer" class="floating-whatsapp-btn" title="Chat with us on WhatsApp" aria-label="Chat with us on WhatsApp" style="position: fixed; bottom: 24px; right: 24px; z-index: 9999; display: inline-flex; align-items: center; text-decoration: none; filter: drop-shadow(0 4px 14px rgba(0,0,0,0.22)); transition: transform 0.25s ease;">
+    <img src="./images/whatsapp-us.png" alt="WhatsApp Us" style="height: 48px; width: auto; display: block; border-radius: 9999px;">
+  </a>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="./js/api.js"></script>
+  <script src="./js/clinical-dropdown.js"></script>
+  <script src="./js/sidebar.js?v=20261203e"></script>
+  <script src="./js/footer.js"></script>
+  <script src="./js/admin-notifications.js?v=20261203e"></script>
+  <script src="./js/header.js?v=20261203e" defer></script>
+</body>
+</html>

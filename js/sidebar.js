@@ -67,6 +67,7 @@
       { id: 'sb-admin-apt', label: 'Appointments', icon: '📅', href: `${base}appointments.html`, match: ['appointments.html', 'appointments'] },
       { id: 'sb-admin-ts', label: 'Therapy Sessions', icon: '⏱️', href: `${base}therapy-sessions.html`, match: ['therapy-sessions.html', 'therapy-sessions'] },
       { id: 'sb-admin-rev', label: 'Doctor Reviews & Ratings', icon: '⭐', href: `${base}admin-dashboard.html#adminReviewsModerationSection`, match: [] },
+      { id: 'sb-admin-notif', label: 'Notifications', icon: '🔔', href: `${base}admin-notifications.html`, match: ['admin-notifications.html', 'admin-notifications'], badgeId: 'sbAdminNotifBadge' },
       { id: 'sb-admin-pay', label: 'Payments & Confirmation', icon: '💳', href: `${base}admin-payments.html`, match: ['admin-payments.html', 'admin-payment-management.html', 'admin-payment-management', 'admin-refund-management.html', 'admin-refund-management', 'admin-invoice-management.html', 'admin-invoice-management'] },
       { id: 'sb-admin-coup', label: 'Promotional Coupons', icon: '🏷️', href: `${base}admin-coupons.html`, match: ['admin-coupons.html', 'admin-coupons', 'admin-coupon-management.html', 'admin-coupon-management'] },
       { id: 'sb-admin-sub', label: 'Subscriptions', icon: '💎', href: `${base}admin-subscriptions.html`, match: ['admin-subscriptions.html', 'admin-subscriptions', 'admin-subscription-dashboard.html', 'admin-subscription-dashboard', 'admin-subscription-list.html', 'admin-subscription-list'] },
@@ -94,6 +95,7 @@
             <a href="${it.href}" id="${it.id}" class="mt-sidebar-link ${isActive ? 'active' : ''}">
               <span class="icon">${it.icon}</span>
               <span>${it.label}</span>
+              ${it.badgeId ? `<span id="${it.badgeId}" class="mt-sidebar-badge" style="display:none;background:#ef4444;color:#fff;">0</span>` : ''}
             </a>
           `;
         }).join('')}
@@ -150,6 +152,7 @@
             <a href="${it.href}" id="${it.id}" class="mt-sidebar-link ${isActive ? 'active' : ''}">
               <span class="icon">${it.icon}</span>
               <span>${it.label}</span>
+              ${it.badgeId ? `<span id="${it.badgeId}" class="mt-sidebar-badge" style="display:none;background:#ef4444;color:#fff;">0</span>` : ''}
             </a>
           `;
         }).join('')}
@@ -207,6 +210,7 @@
             <a href="${it.href}" id="${it.id}" class="mt-sidebar-link ${isActive ? 'active' : ''}">
               <span class="icon">${it.icon}</span>
               <span>${it.label}</span>
+              ${it.badgeId ? `<span id="${it.badgeId}" class="mt-sidebar-badge" style="display:none;background:#ef4444;color:#fff;">0</span>` : ''}
             </a>
           `;
         }).join('')}

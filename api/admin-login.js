@@ -170,7 +170,24 @@ module.exports = async function handler(req, res) {
       });
     }
 
-    // Authentication Success
+    // Authentication Success - set signed HttpOnly admin session cookie
+    const sessionSecret = process.env.SESSION_SECRET || process.env.RAZORPAY_KEY_SECRET || "mt_session_hmac_key_2026";
+    const sessionPayload = {
+      user_id: user.user_id || 1,
+      username: user.username || "admin",
+      email: user.email || "admin@multitherapy.org",
+      role: "admin",
+      exp: Date.now() + 7 * 24 * 60 * 60 * 1000
+    };
+    const encodedSession = Buffer.from(JSON.stringify(sessionPayload)).toString("base64url");
+    const sessionSig = crypto.createHmac("sha256", sessionSecret).update(encodedSession).digest("base64url");
+    const proto = (req && req.headers && req.headers["x-forwarded-proto"]) || "";
+    const secureFlag = proto.includes("https") ? "; Secure" : "";
+    res.setHeader(
+      "Set-Cookie",
+      `mt_session=${encodeURIComponent(encodedSession + "." + sessionSig)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800${secureFlag}`
+    );
+
     return res.status(200).json({
       success: true,
       message: "Authentication successful! Redirecting to Administration Dashboard...",

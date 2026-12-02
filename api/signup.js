@@ -4,6 +4,7 @@
 // and returns requires_otp: true to trigger email verification flow.
 
 const crypto = require("crypto");
+const { createAdminNotification } = require("../lib/admin-notifications");
 let mysql = null;
 try { mysql = require("mysql2/promise"); } catch (e) { mysql = null; }
 
@@ -285,6 +286,17 @@ module.exports = async function handler(req, res) {
               );
             }
           }
+
+          await createAdminNotification(db, {
+            event_type: "new_doctor",
+            title: "New Doctor Registration",
+            message: `${fullName} (${specialization}) registered and is awaiting verification.`,
+            entity_type: "doctor",
+            entity_id: newDoctorId,
+            action_url: "./doctors.html",
+            severity: "warning",
+            metadata: { doctor_id: newDoctorId, user_id: newUserId, name: fullName, email, specialization }
+          });
         } else {
           // Calculate age from DOB (approximate)
           let age = null;
@@ -294,15 +306,28 @@ module.exports = async function handler(req, res) {
           }
 
           // Insert into patients table (using exact TiDB patients schema columns)
+          let newPatientId = null;
           try {
-            await db.execute(
+            const [patIns] = await db.execute(
               `INSERT INTO patients (name, age, gender, contact, address, email, user_id, registration_date, otp_verified)
                VALUES (?, ?, ?, ?, ?, ?, ?, CURDATE(), 0)`,
               [fullName, age, gender || "Other", phone, address || "", email, newUserId]
             );
+            newPatientId = patIns && patIns.insertId ? patIns.insertId : null;
           } catch (patErr) {
             console.warn("[signup] patients table insert warning:", patErr.message);
           }
+
+          await createAdminNotification(db, {
+            event_type: "new_patient",
+            title: "New Patient Registration",
+            message: `${fullName} (${email}) registered as a new patient.`,
+            entity_type: "patient",
+            entity_id: newPatientId || newUserId,
+            action_url: "./patients.html",
+            severity: "info",
+            metadata: { patient_id: newPatientId, user_id: newUserId, name: fullName, email }
+          });
         }
 
         // Store OTP in dedicated signup_otps table for reliable server-side verification

@@ -1,0 +1,348 @@
+/* ==========================================================================
+   Multi Therapy - Admin Notifications Dropdown & History Page Stylesheet
+   Responsive across Desktop, Tablet, and Mobile viewports
+   ========================================================================== */
+
+.mt-notif-history-wrap {
+  max-width: 1400px;
+  width: 100%;
+  min-width: 0;
+  margin: 0 auto;
+  padding: 24px 28px 80px;
+  box-sizing: border-box;
+}
+
+.mt-notif-hero {
+  background: linear-gradient(135deg, #091e3a 0%, #103463 60%, #0866f5 100%);
+  border-radius: 20px;
+  padding: 26px 30px;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 24px;
+  box-shadow: 0 10px 26px rgba(16, 52, 99, 0.16);
+}
+
+.mt-notif-hero h1 {
+  font-size: 24px;
+  font-weight: 800;
+  margin: 0 0 6px;
+  color: #ffffff;
+}
+
+.mt-notif-hero p {
+  margin: 0;
+  font-size: 13.5px;
+  color: #e0f2fe;
+  max-width: 680px;
+}
+
+.mt-notif-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.mt-notif-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+  margin-bottom: 24px;
+}
+
+.mt-notif-kpi-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 18px 20px;
+  box-shadow: 0 4px 14px rgba(16, 52, 99, 0.05);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.mt-notif-kpi-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  margin-bottom: 4px;
+}
+
+.mt-notif-kpi-val {
+  font-size: 28px;
+  font-weight: 800;
+  color: #0a1f3b;
+  line-height: 1.1;
+}
+
+.mt-notif-kpi-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  flex-shrink: 0;
+}
+
+.mt-hist-panel {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 18px;
+  padding: 22px 24px;
+  box-shadow: 0 6px 20px rgba(16, 52, 99, 0.05);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.mt-hist-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 18px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.mt-hist-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mt-hist-tab {
+  background: #f1f5f9;
+  color: #475569;
+  border: 1px solid transparent;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.mt-hist-tab:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+.mt-hist-tab.active {
+  background: #0866f5;
+  color: #ffffff;
+}
+
+.mt-hist-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  flex: 1 1 320px;
+  justify-content: flex-end;
+}
+
+.mt-hist-search {
+  min-width: 200px;
+  flex: 1 1 220px;
+  max-width: 340px;
+  padding: 8px 14px;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 10px;
+  font-size: 13.5px;
+  background: #f8fafc;
+}
+
+.mt-hist-select {
+  min-width: 190px;
+  padding: 8px 32px 8px 12px;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 600;
+  background: #f8fafc;
+  color: #1e293b;
+}
+
+.mt-hist-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mt-hist-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  transition: all 0.18s ease;
+}
+
+.mt-hist-card.is-unread {
+  background: #f8fbff;
+  border-color: #bfdbfe;
+  border-left: 4px solid #0866f5;
+}
+
+.mt-hist-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  flex-shrink: 0;
+}
+
+.mt-hist-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.mt-hist-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.mt-hist-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.mt-hist-type {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 2px 10px;
+  border-radius: 999px;
+}
+
+.mt-hist-status {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.mt-hist-status.unread {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.mt-hist-status.read {
+  background: #f1f5f9;
+  color: #64748b;
+}
+
+.mt-hist-date {
+  font-size: 12px;
+  color: #64748b;
+  font-weight: 600;
+}
+
+.mt-hist-title {
+  font-size: 15px;
+  font-weight: 800;
+  color: #0f172a;
+  margin: 0 0 4px;
+}
+
+.mt-hist-msg {
+  font-size: 13.5px;
+  color: #334155;
+  margin: 0 0 10px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.mt-hist-meta-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.mt-hist-meta-tags span {
+  font-size: 11.5px;
+  color: #475569;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  padding: 3px 9px;
+  border-radius: 8px;
+  font-weight: 600;
+}
+
+.mt-hist-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mt-hist-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #f1f5f9;
+}
+
+.mt-hist-empty {
+  text-align: center;
+  padding: 44px 16px;
+  color: #64748b;
+}
+
+@media (max-width: 1100px) {
+  .mt-notif-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .mt-notif-history-wrap {
+    padding: 16px 14px 72px;
+  }
+  .mt-notif-hero {
+    padding: 20px 18px;
+  }
+  .mt-hist-panel {
+    padding: 16px;
+  }
+  .mt-hist-filters {
+    justify-content: flex-start;
+  }
+  .mt-hist-search,
+  .mt-hist-select {
+    max-width: 100%;
+    width: 100%;
+  }
+}
+
+@media (max-width: 575px) {
+  .mt-notif-kpi-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mt-hist-card {
+    flex-direction: column;
+  }
+}

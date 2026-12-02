@@ -10,6 +10,7 @@
 const crypto = require("crypto");
 const https = require("https");
 const { handleReviewsRoutes } = require("../lib/reviews-api");
+const { createAdminNotification } = require("../lib/admin-notifications");
 let mysql = null;
 try { mysql = require("mysql2/promise"); } catch (e) { mysql = null; }
 
@@ -208,12 +209,49 @@ module.exports = async function handler(req, res) {
   // 0a. PUBLIC THERAPIST PROFILES (Database-backed, Verified Only + Optional AI)
   // --------------------------------------------------------------------------
   if (action === "public-therapists" || reqUrl.includes("/therapists")) {
-    if (req.method !== "GET") {
-      if (conn) try { await conn.end(); } catch (_) {}
-      return res.status(405).json({ success: false, message: "Method not allowed. Use GET." });
-    }
     if (!conn) {
       return res.status(503).json({ success: false, message: "Database unavailable." });
+    }
+    if (req.method === "POST") {
+      try {
+        const tName = (body.name || "").toString().trim();
+        const tSpec = (body.specialization || "Physiotherapy").toString().trim();
+        const tContact = (body.contact || body.phone || "").toString().trim();
+        const tEmail = (body.email || "").toString().trim().toLowerCase() || null;
+        const otpVerified = body.otp_verified ? 1 : 0;
+
+        if (!tName || !tContact) {
+          await conn.end();
+          return res.status(400).json({ success: false, message: "Therapist name and contact are required." });
+        }
+
+        const [tIns] = await conn.query(
+          `INSERT INTO therapists (name, specialization, contact, email, otp_verified)
+           VALUES (?, ?, ?, ?, ?)`,
+          [tName, tSpec, tContact, tEmail, otpVerified]
+        );
+        const [[createdT]] = await conn.query("SELECT * FROM therapists WHERE therapist_id = ? LIMIT 1", [tIns.insertId]);
+
+        await createAdminNotification(conn, {
+          event_type: "new_therapist",
+          title: "New Therapist Registration",
+          message: `${tName} (${tSpec}) registered in the Rehabilitation Therapists directory.`,
+          entity_type: "therapist",
+          entity_id: tIns.insertId,
+          action_url: "./therapists.html",
+          metadata: { therapist_id: tIns.insertId, name: tName, specialization: tSpec, email: tEmail }
+        });
+
+        await conn.end();
+        return res.status(201).json({ success: true, therapist: createdT || { therapist_id: tIns.insertId, name: tName, specialization: tSpec } });
+      } catch (err) {
+        if (conn) try { await conn.end(); } catch (_) {}
+        return res.status(500).json({ success: false, message: err.message });
+      }
+    }
+    if (req.method !== "GET") {
+      if (conn) try { await conn.end(); } catch (_) {}
+      return res.status(405).json({ success: false, message: "Method not allowed. Use GET or POST." });
     }
     try {
       const therapyFilter = (query.therapy_type || query.specialization || "").toString().trim().toLowerCase();
@@ -611,6 +649,17 @@ module.exports = async function handler(req, res) {
           [validPatientId, doctor_id, appointment_date, appointment_time, reason, serverFee, apptNotes, validUserId]
         );
         appointment_id = ins.insertId;
+
+        await createAdminNotification(conn, {
+          event_type: "new_appointment",
+          title: "New Appointment Booked",
+          message: `${patient_name} scheduled a ${appointment_type} with ${docName} on ${appointment_date} at ${appointment_time}.`,
+          entity_type: "appointment",
+          entity_id: appointment_id,
+          action_url: "./appointments.html",
+          dedupe_key: `appt_new_${appointment_id}`,
+          metadata: { appointment_id, patient_name, doctor_name: docName, appointment_date, appointment_time, fee: serverFee }
+        });
       }
 
       const amountInPaise = Math.round(serverFee * 100);
@@ -771,6 +820,18 @@ module.exports = async function handler(req, res) {
         sendDoctorBookingNotification(docRow.email, docRow.name, patRow?.name || "Patient", appt.appointment_date, appt.appointment_time, serverFee, appointment_id);
       }
 
+      await createAdminNotification(conn, {
+        event_type: "new_payment",
+        title: `New Appointment Payment (₹${serverFee})`,
+        message: `${patRow?.name || "Patient"} paid ₹${serverFee} for appointment #${appointment_id} with ${docRow?.name || "Specialist"}.`,
+        entity_type: "payment",
+        entity_id: razorpay_payment_id,
+        action_url: "./admin-payments.html",
+        severity: "success",
+        dedupe_key: `pay_rzp_${razorpay_payment_id}`,
+        metadata: { appointment_id, razorpay_payment_id, razorpay_order_id, amount: serverFee }
+      });
+
       await conn.end();
       return res.status(200).json({
         success: true,
@@ -842,6 +903,16 @@ module.exports = async function handler(req, res) {
             "UPDATE payments SET status = 'captured', razorpay_payment_id = ?, updated_at = NOW() WHERE razorpay_order_id = ?",
             [payEntity.id || "", payEntity.order_id]
           );
+          await createAdminNotification(conn, {
+            event_type: "new_payment",
+            title: "New Payment Captured",
+            message: `Razorpay payment ${payEntity.id || payEntity.order_id} captured for order ${payEntity.order_id}.`,
+            entity_type: "payment",
+            entity_id: payEntity.id || payEntity.order_id,
+            action_url: "./admin-payments.html",
+            severity: "success",
+            dedupe_key: `pay_rzp_${payEntity.id || payEntity.order_id}`
+          });
         } else if (event === "payment.failed") {
           await conn.query(
             "UPDATE appointments SET payment_status = 'Failed' WHERE razorpay_order_id = ? AND payment_status != 'Paid'",

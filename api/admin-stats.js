@@ -3,6 +3,7 @@
 const crypto = require("crypto");
 const https = require("https");
 const { handleSuperAdminRoutes, handlePublicSubscriptionRoutes } = require("../lib/admin-super-api");
+const { createAdminNotification, handleAdminNotificationsRoute } = require("../lib/admin-notifications");
 
 function sendDoctorVerificationEmail(toEmail, doctorName, statusType, details = {}) {
   return new Promise((resolve) => {
@@ -252,6 +253,11 @@ module.exports = async function handler(req, res) {
   }
   if (action === "view-doctor-doc" || reqUrl.includes("/doctor-documents/preview")) {
     return handleViewDoctorDoc(req, res);
+  }
+
+  // Admin Notifications API (Strictly authorized Admins only)
+  if (action === "notifications" || reqUrl.includes("/api/admin/notifications")) {
+    return handleAdminNotificationsRoute(req, res, getDbConnection);
   }
 
   const authHeader = req.headers["authorization"] || req.headers["x-authorization"] || "";
@@ -654,7 +660,7 @@ async function handleAdminUsers(req, res) {
         return res.status(400).json({ success: false, message: "Password must be at least 6 characters." });
       }
 
-      const roleMap = { patient: "Patient", doctor: "Doctor", therapist: "Therapist", admin: "Admin" };
+      const roleMap = { patient: "Patient", doctor: "Doctor", therapist: "Therapist", hospital: "Hospital", admin: "Admin" };
       const normalizedRole = roleMap[rawRole.toLowerCase()] || "Patient";
 
       const [dups] = await conn.execute(
@@ -670,30 +676,67 @@ async function handleAdminUsers(req, res) {
       const pwdHash = hashPasswordScrypt(password);
       const [ins] = await conn.execute(
         `INSERT INTO users (username, email, phone, password, role, hospital_name, doctor_name, doctor_specialization)
-         VALUES (?, ?, ?, ?, ?, 'Multi Therapy Rehabilitation', ?, ?)`,
-        [username, email, phone || null, pwdHash, normalizedRole, fullName, specialization || null]
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [username, email, phone || null, pwdHash, normalizedRole, body.hospital_name || "Multi Therapy Rehabilitation", fullName, specialization || null]
       );
       const newUserId = ins.insertId;
 
       try {
         if (normalizedRole === "Patient") {
-          await conn.execute(
+          const [pIns] = await conn.execute(
             `INSERT INTO patients (name, contact, email, user_id, registration_date, otp_verified)
              VALUES (?, ?, ?, ?, CURDATE(), 1)`,
             [fullName, phone || "", email, newUserId]
           );
+          await createAdminNotification(conn, {
+            event_type: "new_patient",
+            title: "New Patient Registration",
+            message: `${fullName} (${email}) was registered as a patient.`,
+            entity_type: "patient",
+            entity_id: pIns?.insertId || newUserId,
+            action_url: "./patients.html",
+            metadata: { user_id: newUserId, name: fullName, email }
+          });
         } else if (normalizedRole === "Doctor") {
-          await conn.execute(
+          const [dIns] = await conn.execute(
             `INSERT INTO doctors (name, specialization, contact, email, user_id, otp_verified)
              VALUES (?, ?, ?, ?, ?, 1)`,
             [fullName, specialization || "General Rehabilitation", phone || "", email, newUserId]
           );
+          await createAdminNotification(conn, {
+            event_type: "new_doctor",
+            title: "New Doctor Registration",
+            message: `${fullName} (${specialization || "General Rehabilitation"}) was added to the medical network.`,
+            entity_type: "doctor",
+            entity_id: dIns?.insertId || newUserId,
+            action_url: "./doctors.html",
+            metadata: { user_id: newUserId, name: fullName, email, specialization }
+          });
         } else if (normalizedRole === "Therapist") {
-          await conn.execute(
+          const [tIns] = await conn.execute(
             `INSERT INTO therapists (name, specialization, contact, email, user_id, otp_verified)
              VALUES (?, ?, ?, ?, ?, 1)`,
             [fullName, specialization || "Physical Therapy", phone || "", email, newUserId]
           );
+          await createAdminNotification(conn, {
+            event_type: "new_therapist",
+            title: "New Therapist Registration",
+            message: `${fullName} (${specialization || "Physical Therapy"}) joined as a rehabilitation therapist.`,
+            entity_type: "therapist",
+            entity_id: tIns?.insertId || newUserId,
+            action_url: "./therapists.html",
+            metadata: { user_id: newUserId, name: fullName, email, specialization }
+          });
+        } else if (normalizedRole === "Hospital") {
+          await createAdminNotification(conn, {
+            event_type: "new_hospital",
+            title: "New Hospital Registration",
+            message: `${body.hospital_name || fullName} (${email}) registered as a partner hospital/clinic.`,
+            entity_type: "hospital",
+            entity_id: newUserId,
+            action_url: "./admin-subscriptions.html",
+            metadata: { user_id: newUserId, hospital_name: body.hospital_name || fullName, email }
+          });
         }
       } catch (syncErr) {
         console.warn("[admin-users] profile sync notice:", syncErr.message);
@@ -1264,6 +1307,15 @@ async function handlePatientsDirectory(req, res) {
         [name, age, gender, contact, email, otpVerified, address, disability, regDate, userId]
       );
       const [[created]] = await conn.query("SELECT * FROM patients WHERE patient_id = ?", [ins.insertId]);
+      await createAdminNotification(conn, {
+        event_type: "new_patient",
+        title: "New Patient Registration",
+        message: `${name}${email ? " (" + email + ")" : ""} was added to the Patients directory.`,
+        entity_type: "patient",
+        entity_id: ins.insertId,
+        action_url: "./patients.html",
+        metadata: { patient_id: ins.insertId, name, contact, email }
+      });
       await conn.end();
       return res.status(201).json({ success: true, patient: created, patient_id: ins.insertId, message: "Patient registered successfully." });
     }

@@ -1192,20 +1192,211 @@ nav[aria-label="Doctor Navigation"], nav[aria-label="Patient Navigation"] {
 .shared-notif-dropdown, .doc-notif-dropdown, .apt-dropdown-menu, .ph-dropdown#notificationDropdown,
 #headerNotifDropdown, #docNotifDropdown, #notifDropdown {
   position: absolute !important;
-  top: calc(100% + 8px) !important;
+  top: calc(100% + 10px) !important;
   right: 0 !important;
   left: auto !important;
-  width: 310px !important;
+  width: 375px !important;
+  max-width: calc(100vw - 24px) !important;
   background: #ffffff !important;
   border-radius: 14px !important;
   border: 1.5px solid #bfdbfe !important;
-  box-shadow: 0 16px 36px rgba(16, 52, 99, 0.16) !important;
+  box-shadow: 0 18px 42px rgba(10, 31, 59, 0.22) !important;
   padding: 12px !important;
   z-index: 10500 !important;
   display: none !important;
   flex-direction: column !important;
   gap: 8px !important;
   box-sizing: border-box !important;
+}
+
+.mt-notif-scroll-list {
+  max-height: 350px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-right: 2px;
+}
+
+.mt-admin-notif-row {
+  cursor: pointer;
+  border: 1px solid #f1f5f9 !important;
+  background: #ffffff !important;
+  padding: 9px 10px !important;
+  border-radius: 10px !important;
+}
+
+.mt-admin-notif-row.is-unread {
+  background: #f4f9ff !important;
+  border-color: #bfdbfe !important;
+}
+
+.mt-notif-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  flex-shrink: 0;
+}
+
+.mt-notif-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.mt-notif-top-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 2px;
+}
+
+.mt-notif-type-chip {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+}
+
+.mt-notif-time {
+  font-size: 10.5px;
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.mt-notif-title {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.3;
+  margin-bottom: 2px;
+}
+
+.mt-unread-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #0866f5;
+  flex-shrink: 0;
+}
+
+.mt-notif-msg {
+  font-size: 11.5px;
+  color: #475569;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  margin-bottom: 5px;
+}
+
+.mt-notif-row-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.mt-notif-mini-btn {
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  color: #334155;
+  font-size: 10.5px;
+  font-weight: 700;
+  border-radius: 6px;
+  padding: 2px 7px;
+  cursor: pointer;
+}
+
+.mt-notif-mini-btn:hover {
+  background: #e0f2fe;
+  border-color: #7dd3fc;
+  color: #0369a1;
+}
+
+.mt-notif-mini-btn.danger:hover {
+  background: #fee2e2;
+  border-color: #fca5a5;
+  color: #dc2626;
+}
+
+.mt-notif-link-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  color: #0866f5;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mt-notif-icon-btn {
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  cursor: pointer;
+  color: #334155;
+}
+
+.mt-notif-dropdown-footer {
+  border-top: 1px solid #e2e8f0;
+  padding-top: 8px;
+}
+
+.mt-notif-history-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: #f0f7ff;
+  color: #0866f5;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.mt-notif-history-link:hover {
+  background: #dbeafe;
+  color: #0652c7;
+}
+
+.mt-notif-empty {
+  text-align: center;
+  padding: 22px 10px;
+}
+
+@keyframes mtBellPulse {
+  0%, 100% { transform: rotate(0deg); }
+  20% { transform: rotate(14deg); }
+  40% { transform: rotate(-12deg); }
+  60% { transform: rotate(8deg); }
+  80% { transform: rotate(-6deg); }
+}
+
+.mt-bell-pulse {
+  animation: mtBellPulse 0.6s ease;
+}
+
+@media (max-width: 576px) {
+  .shared-notif-dropdown, .doc-notif-dropdown, #headerNotifDropdown {
+    position: fixed !important;
+    top: 76px !important;
+    left: 12px !important;
+    right: 12px !important;
+    width: auto !important;
+    max-width: calc(100vw - 24px) !important;
+  }
 }
 
 .shared-notif-dropdown.show, .doc-notif-dropdown.show, .apt-dropdown-menu.show,
