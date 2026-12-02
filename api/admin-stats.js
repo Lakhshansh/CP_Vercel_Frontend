@@ -425,14 +425,29 @@ module.exports = async function handler(req, res) {
     );
 
     // 7. Recent Appointments
-    const [recentAppts] = await conn.query(
-      "SELECT a.appointment_id, a.patient_id, a.doctor_id, a.appointment_date, a.appointment_time, a.status, a.created_at, " +
-      "p.name AS patient_name, d.name AS doctor_name " +
+    const [rawRecentAppts] = await conn.query(
+      "SELECT a.appointment_id, a.patient_id, a.doctor_id, " +
+      "DATE_FORMAT(a.appointment_date, '%Y-%m-%d') AS appointment_date, " +
+      "a.appointment_time, a.status, a.notes, a.created_at, " +
+      "p.name AS patient_name, d.name AS doctor_name, t.name AS therapist_name " +
       "FROM appointments a " +
       "LEFT JOIN patients p ON a.patient_id = p.patient_id " +
       "LEFT JOIN doctors d ON a.doctor_id = d.doctor_id " +
+      "LEFT JOIN therapists t ON a.doctor_id = t.therapist_id " +
       "ORDER BY a.created_at DESC LIMIT 8"
     );
+
+    const recentAppts = (rawRecentAppts || []).map(a => {
+      let resolvedDoctor = a.doctor_name || a.therapist_name || "";
+      if (!resolvedDoctor && a.notes) {
+        const match = String(a.notes).match(/Specialist:\s*([^|\n]+)/i);
+        if (match && match[1]) resolvedDoctor = match[1].trim();
+      }
+      return {
+        ...a,
+        doctor_name: resolvedDoctor || null
+      };
+    });
 
     // 8. Doctors Specialization Breakdown
     const [specializationRows] = await conn.query(
@@ -466,11 +481,14 @@ module.exports = async function handler(req, res) {
     });
 
     recentAppts.forEach(a => {
+      const docLabel = a.doctor_name
+        ? (/^(dr\.?|therapist)/i.test(String(a.doctor_name).trim()) ? String(a.doctor_name).trim() : `Dr. ${String(a.doctor_name).trim()}`)
+        : "Assigned Specialist";
       recentActivity.push({
         type: "appointment",
         badge: "Appointment",
         badgeClass: "badge-appt",
-        text: `Appointment for ${a.patient_name || 'Patient'} with Dr. ${a.doctor_name || 'Doctor'} (${a.status || 'Scheduled'})`,
+        text: `Appointment for ${a.patient_name || 'Patient'} with ${docLabel} (${a.status || 'Scheduled'})`,
         timestamp: a.created_at,
         timeFormatted: a.created_at ? new Date(a.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "Recently"
       });

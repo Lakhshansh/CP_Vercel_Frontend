@@ -213,13 +213,13 @@ body.admin-dashboard-body {
 .admin-dash-container.mt-main-content {
   max-width: 100% !important;
   margin: 0 !important;
-  padding: 28px 32px 60px !important;
+  padding: 28px 28px 60px !important;
   flex: 1 1 0% !important;
   width: auto !important;
   min-width: 0 !important;
   box-sizing: border-box !important;
   background-color: var(--mt-gray-bg, #f8fafc) !important;
-  overflow-x: hidden !important;
+  overflow-x: clip !important;
   visibility: visible !important;
   opacity: 1 !important;
   display: block !important;
@@ -378,14 +378,21 @@ body.admin-dashboard-body {
 /* Charts Grid */
 .charts-grid {
   display: grid;
-  grid-template-columns: 1.6fr 1.1fr;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
   gap: 24px;
   margin-bottom: 30px;
+  width: 100%;
+  max-width: 100%;
 }
 
-@media (max-width: 992px) {
+.charts-grid > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media (max-width: 1180px) {
   .charts-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -429,14 +436,22 @@ body.admin-dashboard-body {
 /* Tables & Activity Row */
 .content-grid-2col {
   display: grid;
-  grid-template-columns: 1.4fr 1fr;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
   gap: 24px;
   margin-bottom: 30px;
+  width: 100%;
+  max-width: 100%;
+  align-items: start;
 }
 
-@media (max-width: 1024px) {
+.content-grid-2col > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media (max-width: 1200px) {
   .content-grid-2col {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -448,10 +463,22 @@ body.admin-dashboard-body {
   box-shadow: var(--mt-shadow);
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.data-table-card > .d-flex {
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .table-responsive-wrap {
+  width: 100%;
+  max-width: 100%;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .admin-styled-table {
@@ -534,6 +561,7 @@ body.admin-dashboard-body {
 
 .activity-content {
   flex: 1;
+  min-width: 0;
 }
 
 .activity-text {
@@ -541,6 +569,8 @@ body.admin-dashboard-body {
   font-weight: 600;
   color: #1e293b;
   margin-bottom: 2px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .activity-time {
@@ -637,8 +667,16 @@ body.admin-dashboard-body {
 .profile-meta-row {
   display: flex;
   justify-content: space-between;
-  padding: 6px 0;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 0;
   border-bottom: 1px dashed #e2e8f0;
+}
+
+.profile-meta-row > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .profile-meta-row:last-child {

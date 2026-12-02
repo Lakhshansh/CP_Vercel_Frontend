@@ -1966,6 +1966,17 @@ body.page-home .shared-nav-toggle:hover {
   z-index: 1000 !important;
 }
 
+@media (min-width: 992px) {
+  .mt-sidebar {
+    position: sticky !important;
+    top: var(--mt-header-height, 76px) !important;
+    height: calc(100vh - var(--mt-header-height, 76px)) !important;
+    max-height: calc(100vh - var(--mt-header-height, 76px)) !important;
+    align-self: flex-start !important;
+    overflow-y: auto !important;
+  }
+}
+
 .mt-main-content {
   flex: 1 1 0% !important;
   min-width: 0 !important;
@@ -1974,7 +1985,7 @@ body.page-home .shared-nav-toggle:hover {
   margin: 0 !important;
   background-color: #F4F8FC !important;
   padding: 24px 28px 56px !important;
-  overflow-x: hidden !important;
+  overflow-x: clip !important;
   box-sizing: border-box !important;
 }
 

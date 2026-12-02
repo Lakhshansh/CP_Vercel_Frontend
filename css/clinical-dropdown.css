@@ -6,7 +6,7 @@
 /* Universal Root Anti-Overflow Safeguard */
 html, body {
   max-width: 100% !important;
-  overflow-x: hidden !important;
+  overflow-x: clip !important;
   box-sizing: border-box !important;
 }
 

@@ -685,8 +685,40 @@ function renderRecentAppointmentsTable(appts) {
     else if (statusLower === "cancelled") badgeClass = "bg-danger-subtle text-danger border";
     else if (statusLower === "pending") badgeClass = "bg-warning-subtle text-warning border";
 
-    const dateStr = a.appointment_date || (a.created_at ? new Date(a.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : "--");
-    const timeStr = a.appointment_time || "";
+    let dateStr = "--";
+    if (a.appointment_date) {
+      const parsedDate = new Date(String(a.appointment_date).length === 10 ? `${a.appointment_date}T00:00:00` : a.appointment_date);
+      dateStr = isNaN(parsedDate.getTime())
+        ? String(a.appointment_date)
+        : parsedDate.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+    } else if (a.created_at) {
+      dateStr = new Date(a.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+    }
+
+    let timeStr = "";
+    if (a.appointment_time) {
+      const parts = String(a.appointment_time).split(":");
+      if (parts.length >= 2 && !String(a.appointment_time).toLowerCase().includes("m")) {
+        const h = parseInt(parts[0], 10);
+        const m = parts[1];
+        if (!isNaN(h)) {
+          timeStr = `${h % 12 || 12}:${m} ${h >= 12 ? "PM" : "AM"}`;
+        } else {
+          timeStr = String(a.appointment_time);
+        }
+      } else {
+        timeStr = String(a.appointment_time);
+      }
+    }
+
+    let specialistName = a.doctor_name || a.therapist_name || "";
+    if (!specialistName && a.notes) {
+      const match = String(a.notes).match(/Specialist:\s*([^|\n]+)/i);
+      if (match && match[1]) specialistName = match[1].trim();
+    }
+    if (!specialistName) {
+      specialistName = a.doctor_id ? `Dr. #${a.doctor_id}` : "Assigned Specialist";
+    }
 
     return `
       <tr>
@@ -695,7 +727,7 @@ function renderRecentAppointmentsTable(appts) {
           <div class="fw-bold text-dark">${escapeHtml(a.patient_name || `Patient #${a.patient_id || ""}`)}</div>
         </td>
         <td>
-          <div class="fw-semibold text-secondary">${escapeHtml(a.doctor_name || `Dr. #${a.doctor_id || ""}`)}</div>
+          <div class="fw-semibold text-secondary">${escapeHtml(specialistName)}</div>
         </td>
         <td>
           <div class="small fw-semibold">${escapeHtml(dateStr)}</div>
