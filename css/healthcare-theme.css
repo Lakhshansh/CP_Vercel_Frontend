@@ -1943,7 +1943,8 @@ body.page-home .shared-nav-toggle:hover {
    GLOBAL ADMIN LAYOUT & SIDEBAR OVERRIDES (DESKTOP + TABLET + MOBILE)
    ========================================================================== */
 :root {
-  --mt-sidebar-width: 280px;
+  --mt-sidebar-width: 250px;
+  --mt-header-height: 90px;
 }
 
 .mt-app-wrapper {
@@ -1951,13 +1952,19 @@ body.page-home .shared-nav-toggle:hover {
   flex-direction: row !important;
   align-items: stretch !important;
   width: 100% !important;
-  min-height: calc(100vh - var(--mt-header-height, 76px)) !important;
+  min-height: calc(100vh - 90px) !important;
   position: relative !important;
 }
 
+@media (min-width: 992px) {
+  .mt-app-wrapper:has(> .mt-sidebar) {
+    background: linear-gradient(90deg, #0B2B50 0, #0B2B50 250px, #F4F8FC 250px) !important;
+  }
+}
+
 .mt-sidebar {
-  width: 280px !important;
-  flex: 0 0 280px !important;
+  width: 250px !important;
+  flex: 0 0 250px !important;
   background: #0B2B50 !important;
   color: #ffffff !important;
   display: flex !important;
@@ -1969,11 +1976,19 @@ body.page-home .shared-nav-toggle:hover {
 @media (min-width: 992px) {
   .mt-sidebar {
     position: sticky !important;
-    top: var(--mt-header-height, 76px) !important;
-    height: calc(100vh - var(--mt-header-height, 76px)) !important;
-    max-height: calc(100vh - var(--mt-header-height, 76px)) !important;
+    top: 90px !important;
+    height: calc(100vh - 90px) !important;
+    max-height: calc(100vh - 90px) !important;
     align-self: flex-start !important;
+    overflow: hidden !important;
+  }
+  .mt-sidebar-nav {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
     overflow-y: auto !important;
+  }
+  .mt-sidebar-footer {
+    flex-shrink: 0 !important;
   }
 }
 
