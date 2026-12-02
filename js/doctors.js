@@ -161,12 +161,18 @@
     }
   }
 
+  function isDoctorAccountVerified(d) {
+    const v = String((d && d.verification_status) || "").trim().toLowerCase();
+    if (v) return v === "verified" || v === "approved";
+    return Boolean(d && d.otp_verified);
+  }
+
   /**
    * Calculate and render real KPI statistics from database doctors
    */
   function updateDoctorStatistics(doctors) {
     const total = doctors.length;
-    const verified = doctors.filter(d => Boolean(d.otp_verified)).length;
+    const verified = doctors.filter(isDoctorAccountVerified).length;
     const pending = total - verified;
 
     const specializations = new Set();
@@ -229,9 +235,9 @@
       // 3. Status filter
       let matchesStatus = true;
       if (statusVal === "verified") {
-        matchesStatus = Boolean(d.otp_verified);
+        matchesStatus = isDoctorAccountVerified(d);
       } else if (statusVal === "pending") {
-        matchesStatus = !d.otp_verified;
+        matchesStatus = !isDoctorAccountVerified(d);
       }
 
       return matchesSearch && matchesSpec && matchesStatus;
@@ -284,14 +290,14 @@
               <p class="doc-empty-subtitle">
                 ${isFiltered
                   ? 'No healthcare specialists match your filter or search query. Try clearing your filters.'
-                  : 'No doctors have been registered in the system yet. Onboard a certified doctor using the form above.'}
+                  : 'No doctors have signed up yet. Doctors register directly via the Doctor Sign Up page and appear here for Admin verification.'}
               </p>
               ${isFiltered
                 ? `<button type="button" class="btn btn-outline-primary btn-sm px-3 fw-bold" onclick="window.clearDoctorFilters()">
                     <span>🔄</span> Clear Search Filters
                    </button>`
-                : `<a href="#addDoctorForm" class="btn btn-primary btn-sm px-3 fw-bold">
-                    <span>➕</span> Add New Doctor
+                : `<a href="./doctor-signup.html" class="btn btn-outline-primary btn-sm px-3 fw-bold">
+                    <span>🩺</span> Open Doctor Sign Up Page
                    </a>`
               }
             </div>

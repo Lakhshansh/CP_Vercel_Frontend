@@ -524,14 +524,15 @@
       const ctx = canvas.getContext('2d');
       const labels = data.map(d => d.user_type ? d.user_type.toUpperCase() : 'OTHER');
       const values = data.map(d => Number(d.total_revenue || 0));
+      const hasData = values.some(v => v > 0);
 
       charts.role = new Chart(ctx, {
         type: 'doughnut',
         data: {
-          labels: labels.length ? labels : ['NO DATA'],
+          labels: hasData ? labels : ['No Captured Revenue'],
           datasets: [{
-            data: values.length ? values : [0],
-            backgroundColor: ['#1266D5', '#059669', '#9333ea', '#0B2B50'],
+            data: hasData ? values : [1],
+            backgroundColor: hasData ? ['#1266D5', '#059669', '#9333ea', '#0B2B50'] : ['#e2e8f0'],
             borderWidth: 2
           }]
         },
@@ -539,7 +540,12 @@
           responsive: true,
           maintainAspectRatio: false,
           plugins: {
-            legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11, weight: 'bold' } } }
+            legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11, weight: 'bold' } } },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => hasData ? `${ctx.label}: ₹${Number(ctx.raw).toLocaleString('en-IN')}` : 'No captured payments yet'
+              }
+            }
           }
         }
       });
@@ -564,21 +570,27 @@
       const ctx = canvas.getContext('2d');
       const labels = data.map(d => d.status ? d.status.toUpperCase() : 'UNKNOWN');
       const counts = data.map(d => Number(d.count || 0));
+      const hasData = counts.some(v => v > 0);
 
       charts.status = new Chart(ctx, {
         type: 'pie',
         data: {
-          labels: labels.length ? labels : ['NO TRANSACTIONS'],
+          labels: hasData ? labels : ['No Transactions Yet'],
           datasets: [{
-            data: counts.length ? counts : [0],
-            backgroundColor: ['#059669', '#f59e0b', '#ef4444', '#64748b']
+            data: hasData ? counts : [1],
+            backgroundColor: hasData ? ['#059669', '#f59e0b', '#ef4444', '#64748b'] : ['#e2e8f0']
           }]
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
           plugins: {
-            legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } }
+            legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => hasData ? `${ctx.label}: ${ctx.raw}` : 'No payment records yet'
+              }
+            }
           }
         }
       });

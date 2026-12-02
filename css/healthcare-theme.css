@@ -2089,3 +2089,28 @@ body.page-home .shared-nav-toggle:hover {
 .admin-users-banner p {
   color: #e2e8f0 !important;
 }
+
+/* Global select & chart container safeguards across all portal pages */
+select.form-select,
+.doc-filter-select,
+.pt-filter-select,
+.tp-filter-select {
+  padding-right: 2.25rem !important;
+  text-overflow: ellipsis;
+}
+
+.chart-card,
+.data-table-card,
+.admin-card,
+.doc-card {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.admin-subnav-bar,
+.admin-subnav-inner {
+  overflow-x: hidden !important;
+  flex-wrap: wrap !important;
+  white-space: normal !important;
+}

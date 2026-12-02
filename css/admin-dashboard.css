@@ -161,15 +161,16 @@ body.admin-dashboard-body {
 .admin-subnav-bar {
   background: #ffffff;
   border-bottom: 1px solid var(--mt-border);
-  overflow-x: auto;
-  white-space: nowrap;
+  overflow-x: hidden;
+  scrollbar-width: none;
 }
 
 .admin-subnav-inner {
   max-width: 1440px;
   margin: 0 auto;
-  padding: 0 24px;
+  padding: 4px 24px;
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
 }
 
@@ -394,6 +395,10 @@ body.admin-dashboard-body {
   border-radius: var(--mt-card-radius);
   padding: 24px;
   box-shadow: var(--mt-shadow);
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
 }
 
 .chart-card-header {

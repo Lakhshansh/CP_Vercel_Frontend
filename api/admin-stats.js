@@ -130,7 +130,7 @@ async function getDbConnection() {
   const port = parseInt(process.env.DB_PORT || "4000", 10);
 
 
-  
+
   try {
     return await mysql.createConnection({
       host,
@@ -345,7 +345,9 @@ module.exports = async function handler(req, res) {
     }
 
     try {
-      const [[pd]] = await conn.query("SELECT COUNT(*) AS total FROM doctors WHERE otp_verified = 0 OR otp_verified IS NULL");
+      const [[pd]] = await conn.query(
+        "SELECT COUNT(*) AS total FROM doctors WHERE COALESCE(otp_verified, 0) = 0 OR LOWER(COALESCE(verification_status, 'pending')) NOT IN ('verified', 'approved')"
+      );
       pendingDoctors = pd && pd.total != null ? Number(pd.total) : 0;
     } catch (e) {
       console.warn("[admin-stats] pending doctors count notice:", e.message);
@@ -476,13 +478,30 @@ module.exports = async function handler(req, res) {
 
     recentActivity.sort((a, b) => new Date(b.timestamp || 0) - new Date(a.timestamp || 0));
 
-    // Dynamic Monthly Stats calculated from database
-    const monthlyRegistrations = [
-      { month: "Aug 2026", patients: 1, doctors: 0 },
-      { month: "Sep 2026", patients: 0, doctors: 0 },
-      { month: "Oct 2026", patients: 2, doctors: 4 },
-      { month: "Nov 2026", patients: Math.max(0, totalPatients - 3), doctors: 0 }
-    ];
+    // Dynamic Monthly Stats calculated directly from TiDB (last 6 months)
+    const [patMonthlyRows] = await conn.query(
+      "SELECT DATE_FORMAT(created_at, '%Y-%m') AS ym, COUNT(*) AS cnt FROM patients WHERE created_at IS NOT NULL GROUP BY ym"
+    );
+    const [docMonthlyRows] = await conn.query(
+      "SELECT DATE_FORMAT(created_at, '%Y-%m') AS ym, COUNT(*) AS cnt FROM doctors WHERE created_at IS NOT NULL GROUP BY ym"
+    );
+    const patMonthMap = {};
+    (patMonthlyRows || []).forEach(r => { patMonthMap[r.ym] = Number(r.cnt || 0); });
+    const docMonthMap = {};
+    (docMonthlyRows || []).forEach(r => { docMonthMap[r.ym] = Number(r.cnt || 0); });
+
+    const monthlyRegistrations = [];
+    const refNow = new Date();
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(refNow.getFullYear(), refNow.getMonth() - i, 1);
+      const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      const label = d.toLocaleDateString("en-IN", { month: "short", year: "numeric" });
+      monthlyRegistrations.push({
+        month: label,
+        patients: patMonthMap[ym] || 0,
+        doctors: docMonthMap[ym] || 0
+      });
+    }
 
     // Sanitize patient contact information for clinical privacy
     const sanitizedRecentPatients = recentPatients.map(p => ({
@@ -545,7 +564,7 @@ module.exports = async function handler(req, res) {
 
   } catch (err) {
     console.error("[admin-stats] Query error:", err);
-    try { await conn.end(); } catch (e) {}
+    try { await conn.end(); } catch (e) { }
     return res.status(200).json({
       success: true,
       ...getLabeledDemoData()
@@ -723,7 +742,7 @@ async function handleAdminUsers(req, res) {
         await conn.execute("UPDATE patients SET name = ?, email = ?, contact = ? WHERE user_id = ?", [fullName, email, phone || "", userId]);
         await conn.execute("UPDATE doctors SET name = ?, email = ?, contact = ? WHERE user_id = ?", [fullName, email, phone || "", userId]);
         await conn.execute("UPDATE therapists SET name = ?, email = ?, contact = ? WHERE user_id = ?", [fullName, email, phone || "", userId]);
-      } catch (_) {}
+      } catch (_) { }
 
       await conn.end();
       return res.status(200).json({
@@ -765,7 +784,7 @@ async function handleAdminUsers(req, res) {
         await conn.execute("DELETE FROM patients WHERE user_id = ?", [userId]);
         await conn.execute("DELETE FROM doctors WHERE user_id = ?", [userId]);
         await conn.execute("DELETE FROM therapists WHERE user_id = ?", [userId]);
-      } catch (_) {}
+      } catch (_) { }
 
       await conn.execute("DELETE FROM users WHERE user_id = ?", [userId]);
       await conn.end();
@@ -945,7 +964,7 @@ async function handleAdminUsers(req, res) {
       }
     });
   } catch (err) {
-    if (conn) try { await conn.end(); } catch (_) {}
+    if (conn) try { await conn.end(); } catch (_) { }
     console.error("[admin-users] Query error:", err);
     return res.status(500).json({
       success: false,
@@ -1001,7 +1020,7 @@ async function handleAdminDoctors(req, res) {
       }
       const docRow = existing[0];
 
-      try { await conn.execute("DELETE FROM doctor_documents WHERE doctor_id = ?", [doctorId]); } catch (_) {}
+      try { await conn.execute("DELETE FROM doctor_documents WHERE doctor_id = ?", [doctorId]); } catch (_) { }
       await conn.execute("DELETE FROM doctors WHERE doctor_id = ?", [doctorId]);
       if (docRow.user_id) {
         try {
@@ -1009,7 +1028,7 @@ async function handleAdminDoctors(req, res) {
             "DELETE FROM users WHERE user_id = ? AND LOWER(COALESCE(role, '')) IN ('doctor', 'practitioner')",
             [docRow.user_id]
           );
-        } catch (_) {}
+        } catch (_) { }
       }
       await conn.end();
 
@@ -1081,7 +1100,7 @@ async function handleAdminDoctors(req, res) {
       }
     });
   } catch (err) {
-    if (conn) try { await conn.end(); } catch (_) {}
+    if (conn) try { await conn.end(); } catch (_) { }
     console.error("[admin-doctors] Query error:", err);
     return res.status(500).json({
       success: false,
@@ -1135,7 +1154,7 @@ async function handleAdminAppointmentsAudit(req, res) {
     try {
       const [rf] = await conn.query("SELECT * FROM subscription_refunds ORDER BY refund_id DESC LIMIT 50");
       refunds = rf || [];
-    } catch (_) {}
+    } catch (_) { }
 
     await conn.end();
 
@@ -1150,7 +1169,7 @@ async function handleAdminAppointmentsAudit(req, res) {
       refund_records: refunds
     });
   } catch (err) {
-    if (conn) try { await conn.end(); } catch (_) {}
+    if (conn) try { await conn.end(); } catch (_) { }
     return res.status(500).json({ success: false, message: err.message });
   }
 }
@@ -1276,7 +1295,7 @@ async function handlePatientsDirectory(req, res) {
     await conn.end();
     return res.status(405).json({ success: false, message: "Method not allowed." });
   } catch (err) {
-    if (conn) try { await conn.end(); } catch (_) {}
+    if (conn) try { await conn.end(); } catch (_) { }
     return res.status(500).json({ success: false, message: err.message });
   }
 }
@@ -1328,7 +1347,7 @@ async function ensureDoctorDocsSchema(conn) {
   `);
   try {
     await conn.query("ALTER TABLE doctors ADD COLUMN IF NOT EXISTS verification_status VARCHAR(40) DEFAULT 'Pending Verification'");
-  } catch (_) {}
+  } catch (_) { }
 }
 
 async function recomputeDoctorVerificationStatus(conn, doctorId) {
@@ -1346,8 +1365,8 @@ async function recomputeDoctorVerificationStatus(conn, doctorId) {
   const overallStatus = allThreeVerified
     ? "Verified"
     : anyRejected
-    ? "Resubmission Required"
-    : "Pending Verification";
+      ? "Resubmission Required"
+      : "Pending Verification";
 
   await conn.query(
     "UPDATE doctors SET verification_status = ?, otp_verified = ? WHERE doctor_id = ?",
@@ -1391,7 +1410,7 @@ async function handleAdminDoctorDocs(req, res) {
 
     return res.status(200).json({ success: true, doctors: items });
   } catch (err) {
-    if (conn) try { await conn.end(); } catch (_) {}
+    if (conn) try { await conn.end(); } catch (_) { }
     return res.status(500).json({ success: false, message: err.message });
   }
 }
@@ -1447,7 +1466,7 @@ async function handleViewDoctorDoc(req, res) {
     res.setHeader("Cache-Control", "private, no-store");
     return res.status(200).send(buf);
   } catch (err) {
-    if (conn) try { await conn.end(); } catch (_) {}
+    if (conn) try { await conn.end(); } catch (_) { }
     return res.status(500).json({ success: false, message: err.message });
   }
 }
@@ -1545,8 +1564,8 @@ async function handleVerifyDoctorDoc(req, res) {
   const newStatus = (actionType === "approve" || actionType === "verify")
     ? "Verified"
     : actionType === "resubmit"
-    ? "Resubmission Required"
-    : "Rejected";
+      ? "Resubmission Required"
+      : "Rejected";
 
   const conn = await getDbConnection();
   if (!conn) return res.status(503).json({ success: false, message: "Database unavailable." });
@@ -1603,7 +1622,7 @@ async function handleVerifyDoctorDoc(req, res) {
       message: `Document marked as ${newStatus}. Doctor overall status: ${doctorOverallStatus}.${emailResult.sent ? " Notification email sent to doctor." : ""}`
     });
   } catch (err) {
-    if (conn) try { await conn.end(); } catch (_) {}
+    if (conn) try { await conn.end(); } catch (_) { }
     return res.status(500).json({ success: false, message: err.message });
   }
 }
@@ -1667,7 +1686,7 @@ async function handleMyDoctorDocs(req, res) {
       documents: docs || []
     });
   } catch (err) {
-    if (conn) try { await conn.end(); } catch (_) {}
+    if (conn) try { await conn.end(); } catch (_) { }
     return res.status(500).json({ success: false, message: err.message });
   }
 }
@@ -1735,7 +1754,7 @@ async function handleResubmitDoctorDoc(req, res) {
       message: "Replacement document uploaded and queued for Admin verification."
     });
   } catch (err) {
-    if (conn) try { await conn.end(); } catch (_) {}
+    if (conn) try { await conn.end(); } catch (_) { }
     return res.status(500).json({ success: false, message: err.message });
   }
 }

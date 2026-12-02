@@ -90,9 +90,10 @@ body {
   max-width: 1400px;
   margin: 0 auto;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  overflow-x: auto;
+  overflow-x: hidden;
   scrollbar-width: none;
 }
 .admin-subnav-inner::-webkit-scrollbar {

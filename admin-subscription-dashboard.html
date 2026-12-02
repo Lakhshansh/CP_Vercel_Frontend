@@ -574,17 +574,17 @@
         // 1. Revenue Trajectory Chart
         const monthlyData = res.monthly_revenue_chart || [];
         const labels = monthlyData.map(m => m.month_label);
-        const values = monthlyData.map(m => m.revenue);
+        const values = monthlyData.map(m => Number(m.revenue || 0));
 
         const revCtx = document.getElementById('dashboardRevenueChart').getContext('2d');
         new Chart(revCtx, {
           type: 'bar',
           data: {
-            labels: labels.length ? labels : ['Nov 2026'],
+            labels: labels.length ? labels : ['No Revenue Yet'],
             datasets: [{
               label: 'Gross Revenue (₹)',
-              data: values.length ? values : [43386.24],
-              backgroundColor: '#0866F5',
+              data: values.length ? values : [0],
+              backgroundColor: values.some(v => v > 0) ? '#0866F5' : '#cbd5e1',
               borderRadius: 8
             }]
           },
@@ -595,7 +595,7 @@
             scales: {
               y: {
                 beginAtZero: true,
-                ticks: { callback: v => '₹' + v.toLocaleString('en-IN') }
+                ticks: { callback: v => '₹' + Number(v).toLocaleString('en-IN') }
               }
             }
           }
@@ -604,23 +604,29 @@
         // 2. Role Breakdown Doughnut
         const roleData = res.revenue_by_user_type || [];
         const roleLabels = roleData.map(r => r.user_type ? r.user_type.toUpperCase() : 'OTHER');
-        const roleValues = roleData.map(r => r.total_revenue);
+        const roleValues = roleData.map(r => Number(r.total_revenue || 0));
+        const hasRoleData = roleValues.some(v => v > 0);
 
         const roleCtx = document.getElementById('dashboardRoleChart').getContext('2d');
         new Chart(roleCtx, {
           type: 'doughnut',
           data: {
-            labels: roleLabels.length ? roleLabels : ['HOSPITAL', 'DOCTOR', 'PATIENT'],
+            labels: hasRoleData ? roleLabels : ['No Captured Revenue'],
             datasets: [{
-              data: roleValues.length ? roleValues : [41276.4, 941.64, 1168.2],
-              backgroundColor: ['#0866F5', '#059669', '#9333ea']
+              data: hasRoleData ? roleValues : [1],
+              backgroundColor: hasRoleData ? ['#0866F5', '#059669', '#9333ea', '#0B2B50'] : ['#e2e8f0']
             }]
           },
           options: {
             responsive: true,
             maintainAspectRatio: false,
             plugins: {
-              legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } }
+              legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } },
+              tooltip: {
+                callbacks: {
+                  label: (ctx) => hasRoleData ? `${ctx.label}: ₹${Number(ctx.raw).toLocaleString('en-IN')}` : 'No captured payments yet'
+                }
+              }
             }
           }
         });
