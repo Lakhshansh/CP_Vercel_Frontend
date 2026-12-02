@@ -304,6 +304,12 @@ module.exports = async function handler(req, res) {
     }
     return handleAdminDoctorDocs(req, res);
   }
+  if (action === "verify-doctor-location" || reqUrl.includes("verify-doctor-location")) {
+    return handleVerifyDoctorLocation(req, res);
+  }
+  if (action === "verify-doctor-account" || reqUrl.includes("verify-doctor-account")) {
+    return handleVerifyDoctorAccount(req, res);
+  }
 
   const conn = await getDbConnection();
 
@@ -404,9 +410,16 @@ module.exports = async function handler(req, res) {
       "SELECT patient_id, name, age, gender, contact, email, otp_verified, created_at FROM patients ORDER BY created_at DESC LIMIT 8"
     );
 
-    // 6. Doctor Queue (showing verification status)
+    // 6. Doctor Queue (showing verification status, location, rating & reviews)
+    try { await conn.query("ALTER TABLE doctors ADD COLUMN IF NOT EXISTS location_verified TINYINT(1) DEFAULT 0"); } catch (_) {}
+    try { await conn.query("ALTER TABLE doctors ADD COLUMN IF NOT EXISTS verification_status VARCHAR(40) DEFAULT 'Pending Verification'"); } catch (_) {}
     const [doctorQueue] = await conn.query(
-      "SELECT doctor_id, name, specialization, contact, email, otp_verified, created_at FROM doctors ORDER BY otp_verified ASC, created_at DESC LIMIT 8"
+      "SELECT d.doctor_id, d.name, d.specialization, d.contact, d.email, d.otp_verified, d.verification_status, " +
+      "d.rating, d.reviews_count, COALESCE(d.location_verified, 0) AS location_verified, " +
+      "u.city, u.hospital_name, u.hospital_address, d.created_at " +
+      "FROM doctors d LEFT JOIN users u ON u.user_id = d.user_id " +
+      "ORDER BY (CASE WHEN LOWER(COALESCE(d.verification_status, '')) = 'verified' THEN 1 ELSE 0 END) ASC, " +
+      "COALESCE(d.location_verified, 0) ASC, d.created_at DESC LIMIT 15"
     );
 
     // 7. Recent Appointments
@@ -1435,6 +1448,76 @@ async function handleViewDoctorDoc(req, res) {
     return res.status(200).send(buf);
   } catch (err) {
     if (conn) try { await conn.end(); } catch (_) {}
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+async function handleVerifyDoctorLocation(req, res) {
+  if (req.method !== "POST") {
+    return res.status(405).json({ success: false, message: "Method not allowed." });
+  }
+  const conn = await getDbConnection();
+  if (!conn) return res.status(503).json({ success: false, message: "Database unavailable." });
+  try {
+    const body = parseBody(req);
+    const doctorId = parseInt(body.doctor_id || "0", 10);
+    const decision = String(body.decision || "verify").toLowerCase();
+    const note = (body.note || "").toString().trim().slice(0, 255);
+    if (!doctorId || !["verify", "reject"].includes(decision)) {
+      await conn.end();
+      return res.status(400).json({ success: false, message: "doctor_id and valid decision (verify/reject) required." });
+    }
+    try { await conn.query("ALTER TABLE doctors ADD COLUMN IF NOT EXISTS location_verified TINYINT(1) DEFAULT 0"); } catch (_) {}
+    try { await conn.query("ALTER TABLE doctors ADD COLUMN IF NOT EXISTS location_verified_at TIMESTAMP NULL"); } catch (_) {}
+    try { await conn.query("ALTER TABLE doctors ADD COLUMN IF NOT EXISTS location_note VARCHAR(255) NULL"); } catch (_) {}
+    const isVerified = decision === "verify" ? 1 : 0;
+    await conn.execute(
+      "UPDATE doctors SET location_verified = ?, location_verified_at = NOW(), location_note = ? WHERE doctor_id = ?",
+      [isVerified, note || (isVerified ? "Location verified by Admin" : "Location rejected by Admin"), doctorId]
+    );
+    await conn.end();
+    return res.status(200).json({
+      success: true,
+      doctor_id: doctorId,
+      location_verified: isVerified,
+      message: isVerified ? "Doctor clinic location verified." : "Doctor clinic location rejected."
+    });
+  } catch (err) {
+    try { await conn.end(); } catch (_) {}
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+async function handleVerifyDoctorAccount(req, res) {
+  if (req.method !== "POST") {
+    return res.status(405).json({ success: false, message: "Method not allowed." });
+  }
+  const conn = await getDbConnection();
+  if (!conn) return res.status(503).json({ success: false, message: "Database unavailable." });
+  try {
+    const body = parseBody(req);
+    const doctorId = parseInt(body.doctor_id || "0", 10);
+    const decision = String(body.decision || "verify").toLowerCase();
+    if (!doctorId || !["verify", "reject"].includes(decision)) {
+      await conn.end();
+      return res.status(400).json({ success: false, message: "doctor_id and valid decision (verify/reject) required." });
+    }
+    try { await conn.query("ALTER TABLE doctors ADD COLUMN IF NOT EXISTS verification_status VARCHAR(40) DEFAULT 'Pending Verification'"); } catch (_) {}
+    const statusVal = decision === "verify" ? "Verified" : "Rejected";
+    const otpVal = decision === "verify" ? 1 : 0;
+    await conn.execute(
+      "UPDATE doctors SET verification_status = ?, otp_verified = ? WHERE doctor_id = ?",
+      [statusVal, otpVal, doctorId]
+    );
+    await conn.end();
+    return res.status(200).json({
+      success: true,
+      doctor_id: doctorId,
+      verification_status: statusVal,
+      message: decision === "verify" ? "Doctor verified and granted application access." : "Doctor verification rejected."
+    });
+  } catch (err) {
+    try { await conn.end(); } catch (_) {}
     return res.status(500).json({ success: false, message: err.message });
   }
 }

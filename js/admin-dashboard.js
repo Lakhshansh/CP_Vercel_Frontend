@@ -532,41 +532,110 @@ function renderDoctorQueueTable(queue) {
   if (!tbody) return;
 
   if (!queue || queue.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="4" class="text-center text-muted py-3">All medical practitioners are currently verified. No pending reviews in queue.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted py-3">All medical practitioners are currently verified. No pending reviews in queue.</td></tr>`;
     if (badgeCount) badgeCount.textContent = "0 Pending";
     return;
   }
 
-  const pendingCount = queue.filter(d => Number(d.otp_verified) !== 1).length;
+  const pendingCount = queue.filter(d => String(d.verification_status || (Number(d.otp_verified) === 1 ? "Verified" : "Pending")).toLowerCase() !== "verified").length;
   if (badgeCount) {
     badgeCount.textContent = `${pendingCount} Review Pending`;
     badgeCount.className = pendingCount > 0 ? "badge bg-warning text-dark border px-2 py-1" : "badge bg-success-subtle text-success border px-2 py-1";
   }
 
   tbody.innerHTML = queue.map(d => {
-    const isVerified = Number(d.otp_verified) === 1;
+    const verStr = String(d.verification_status || (Number(d.otp_verified) === 1 ? "Verified" : "Pending")).toLowerCase();
+    const isVerified = verStr === "verified" || verStr === "approved";
     const badgeHtml = isVerified
       ? `<span class="status-badge badge-verified">✓ Verified</span>`
-      : `<span class="status-badge badge-pending">⏳ Pending Review</span>`;
+      : verStr === "rejected"
+      ? `<span class="status-badge bg-danger-subtle text-danger">✗ Rejected</span>`
+      : `<span class="status-badge badge-pending">⏳ Pending Admin Verify</span>`;
+
+    const locParts = [d.hospital_name, d.hospital_address, d.city].filter(Boolean);
+    const locText = locParts.join(", ") || "Location not provided";
+    const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(locText)}`;
+    const locVerified = Number(d.location_verified) === 1;
+    const locBadge = locVerified
+      ? `<span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size:10.5px;">✓ Location Verified</span>`
+      : `<span class="badge bg-warning-subtle text-dark border border-warning-subtle" style="font-size:10.5px;">Location Unverified</span>`;
+
+    const ratingNum = d.rating != null ? Number(d.rating) : 0;
+    const revCount = d.reviews_count != null ? Number(d.reviews_count) : 0;
+    const ratingHtml = ratingNum > 0
+      ? `<div class="fw-bold text-dark">⭐ ${ratingNum.toFixed(1)} / 5</div><div class="small text-muted">${revCount} patient review${revCount === 1 ? "" : "s"}</div>`
+      : `<div class="small text-muted">No ratings yet</div>`;
 
     return `
       <tr>
         <td>
-          <div class="fw-bold">${escapeHtml(d.name || "Dr. Unnamed")}</div>
-          <div class="text-muted small">ID: #${d.doctor_id}</div>
+          <div class="fw-bold">${escapeHtml(d.name || "Dr. Unnamed")} <span class="text-muted small">#${d.doctor_id}</span></div>
+          <div class="small text-muted">${escapeHtml(d.contact || "--")} • ${escapeHtml(d.email || "--")}</div>
         </td>
         <td>
           <span class="badge bg-light text-dark border">${escapeHtml(d.specialization || "General Specialist")}</span>
         </td>
         <td>
-          <div class="small fw-semibold">${escapeHtml(d.contact || "--")}</div>
-          <div class="text-muted small">${escapeHtml(d.email || "--")}</div>
+          <div class="small fw-semibold">${escapeHtml(locText)}</div>
+          <div class="d-flex align-items-center gap-1 flex-wrap mt-1">
+            ${locBadge}
+            ${locParts.length > 0 ? `<a href="${mapUrl}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size:11px;">📍 Map</a>` : ""}
+            ${!locVerified
+              ? `<button type="button" class="btn btn-sm btn-outline-success py-0 px-2" style="font-size:11px;" onclick="verifyDoctorLocation(${Number(d.doctor_id)}, 'verify')">✓ Verify Loc</button>`
+              : `<button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" style="font-size:11px;" onclick="verifyDoctorLocation(${Number(d.doctor_id)}, 'reject')">✗ Unverify</button>`}
+          </div>
         </td>
-        <td>${badgeHtml}</td>
+        <td>
+          ${ratingHtml}
+          <a href="#adminReviewsModerationSection" class="small text-primary text-decoration-none">View Feedback →</a>
+        </td>
+        <td>
+          <div class="mb-1">${badgeHtml}</div>
+          <div class="d-flex gap-1 flex-wrap">
+            ${!isVerified ? `<button type="button" class="btn btn-sm btn-success py-0 px-2" style="font-size:11px;" onclick="verifyDoctorAccount(${Number(d.doctor_id)}, 'verify')">✓ Grant Access</button>` : ""}
+            ${isVerified ? `<button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" style="font-size:11px;" onclick="verifyDoctorAccount(${Number(d.doctor_id)}, 'reject')">Revoke</button>` : ""}
+          </div>
+        </td>
       </tr>
     `;
   }).join("");
 }
+
+window.verifyDoctorLocation = async function (doctorId, decision) {
+  try {
+    const res = await fetch("/api/admin/stats?action=verify-doctor-location", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ doctor_id: doctorId, decision })
+    }).then(r => r.json());
+    if (res && res.success) {
+      await loadAdminDashboardData();
+    } else {
+      alert((res && res.message) || "Could not update location verification.");
+    }
+  } catch (e) {
+    alert("Error updating location verification: " + (e.message || e));
+  }
+};
+
+window.verifyDoctorAccount = async function (doctorId, decision) {
+  try {
+    const res = await fetch("/api/admin/stats?action=verify-doctor-account", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ doctor_id: doctorId, decision })
+    }).then(r => r.json());
+    if (res && res.success) {
+      await loadAdminDashboardData();
+    } else {
+      alert((res && res.message) || "Could not update doctor verification.");
+    }
+  } catch (e) {
+    alert("Error updating doctor verification: " + (e.message || e));
+  }
+};
 
 function renderRecentPatientsTable(patients) {
   const tbody = document.getElementById("recentPatientsBody");

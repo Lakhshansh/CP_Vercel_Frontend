@@ -60,19 +60,18 @@
     const items = [
       { id: 'sb-admin-dash', label: 'Overview & Analytics', icon: '📊', href: `${base}admin-dashboard.html`, match: ['admin-dashboard.html', 'admin-dashboard'] },
       { id: 'sb-admin-users', label: 'Users Management', icon: '🛡️', href: `${base}admin-users.html`, match: ['admin-users.html', 'admin-users'] },
-      { id: 'sb-admin-doc', label: 'Manage Doctors', icon: '🩺', href: `${base}doctors.html`, match: ['doctors.html', 'doctors'] },
+      { id: 'sb-admin-doc', label: 'Doctor Verification', icon: '🩺', href: `${base}doctors.html`, match: ['doctors.html', 'doctors'] },
       { id: 'sb-admin-pt', label: 'Manage Patients', icon: '👥', href: `${base}patients.html`, match: ['patients.html', 'patients'] },
       { id: 'sb-admin-tp', label: 'Manage Therapists', icon: '🧑‍⚕️', href: `${base}therapists.html`, match: ['therapists.html', 'therapists'] },
-      { id: 'sb-admin-hosp', label: 'Manage Hospitals & Clinics', icon: '🏥', href: `${base}hospital-subscriptions.html`, match: ['hospital-subscriptions.html', 'hospital-subscriptions', 'hospital-pricing.html', 'hospital-pricing'] },
+      { id: 'sb-admin-hosp', label: 'Hospitals & Clinics', icon: '🏥', href: `${base}hospital-subscriptions.html`, match: ['hospital-subscriptions.html', 'hospital-subscriptions', 'hospital-pricing.html', 'hospital-pricing'] },
       { id: 'sb-admin-apt', label: 'Appointments', icon: '📅', href: `${base}appointments.html`, match: ['appointments.html', 'appointments'] },
       { id: 'sb-admin-ts', label: 'Therapy Sessions', icon: '⏱️', href: `${base}therapy-sessions.html`, match: ['therapy-sessions.html', 'therapy-sessions'] },
-      { id: 'sb-admin-pr', label: 'Progress Reports', icon: '📈', href: `${base}progress-reports.html`, match: ['progress-reports.html', 'progress-reports', 'exercises.html', 'exercises'] },
-      { id: 'sb-admin-sub', label: 'Subscription Management', icon: '💎', href: `${base}admin-subscriptions.html`, match: ['admin-subscriptions.html', 'admin-subscriptions', 'admin-subscription-dashboard.html', 'admin-subscription-dashboard', 'admin-subscription-list.html', 'admin-subscription-list'] },
-      { id: 'sb-admin-plan', label: 'Membership Plans', icon: '📋', href: `${base}admin-plans.html`, match: ['admin-plans.html', 'admin-plans', 'admin-plan-management.html', 'admin-plan-management'] },
-      { id: 'sb-admin-pay', label: 'Payment Transactions', icon: '💳', href: `${base}admin-payments.html`, match: ['admin-payments.html', 'admin-payments', 'admin-payment-management.html', 'admin-payment-management', 'admin-refund-management.html', 'admin-refund-management', 'admin-invoice-management.html', 'admin-invoice-management'] },
+      { id: 'sb-admin-rev', label: 'Doctor Reviews & Ratings', icon: '⭐', href: `${base}admin-dashboard.html#adminReviewsModerationSection`, match: [] },
+      { id: 'sb-admin-pay', label: 'Payments & Confirmation', icon: '💳', href: `${base}admin-payments.html`, match: ['admin-payments.html', 'admin-payment-management.html', 'admin-payment-management', 'admin-refund-management.html', 'admin-refund-management', 'admin-invoice-management.html', 'admin-invoice-management'] },
       { id: 'sb-admin-coup', label: 'Promotional Coupons', icon: '🏷️', href: `${base}admin-coupons.html`, match: ['admin-coupons.html', 'admin-coupons', 'admin-coupon-management.html', 'admin-coupon-management'] },
-      { id: 'sb-admin-rev', label: 'Revenue Analytics', icon: '📉', href: `${base}admin-revenue-analytics.html`, match: ['admin-revenue-analytics.html', 'admin-revenue-analytics'] },
-      { id: 'sb-admin-set', label: 'System Settings', icon: '⚙️', href: `${base}admin-dashboard.html#adminSettingsSection`, match: [] }
+      { id: 'sb-admin-sub', label: 'Subscriptions', icon: '💎', href: `${base}admin-subscriptions.html`, match: ['admin-subscriptions.html', 'admin-subscriptions', 'admin-subscription-dashboard.html', 'admin-subscription-dashboard', 'admin-subscription-list.html', 'admin-subscription-list'] },
+      { id: 'sb-admin-plan', label: 'Membership Plans', icon: '📋', href: `${base}admin-plans.html`, match: ['admin-plans.html', 'admin-plans', 'admin-plan-management.html', 'admin-plan-management'] },
+      { id: 'sb-admin-rev-ana', label: 'Revenue Analytics', icon: '📉', href: `${base}admin-revenue-analytics.html`, match: ['admin-revenue-analytics.html', 'admin-revenue-analytics'] }
     ];
 
     return `

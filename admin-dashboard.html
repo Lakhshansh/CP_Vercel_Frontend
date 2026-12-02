@@ -141,41 +141,6 @@
   </header>
 
   <!-- ======================================================================
-       2. SECONDARY CLINICAL NAVIGATION BAR
-       ====================================================================== -->
-  <nav class="admin-subnav-bar" aria-label="Administration Quick Links">
-    <div class="admin-subnav-inner">
-      <a href="./admin-dashboard.html" class="admin-subnav-link active">
-        <span>📊</span> Overview &amp; Analytics
-      </a>
-      <a href="./admin-users.html" class="admin-subnav-link">
-        <span>🛡️</span> Users Management
-      </a>
-      <a href="./patients.html" class="admin-subnav-link">
-        <span>👥</span> Patients
-      </a>
-      <a href="./doctors.html" class="admin-subnav-link">
-        <span>🩺</span> Doctors
-      </a>
-      <a href="./therapists.html" class="admin-subnav-link">
-        <span>🧑‍⚕️</span> Therapists
-      </a>
-      <a href="./appointments.html" class="admin-subnav-link">
-        <span>📅</span> Appointments
-      </a>
-      <a href="./therapy-sessions.html" class="admin-subnav-link">
-        <span>⏱️</span> Therapy Sessions
-      </a>
-      <a href="./exercises.html" class="admin-subnav-link">
-        <span>🏃</span> Exercises
-      </a>
-      <a href="./subscription-pricing.html" class="admin-subnav-link">
-        <span>💎</span> Subscriptions
-      </a>
-    </div>
-  </nav>
-
-  <!-- ======================================================================
        3. MAIN DASHBOARD CONTAINER
        ====================================================================== -->
   <div class="mt-app-wrapper">
@@ -399,15 +364,16 @@
             <table class="admin-styled-table">
               <thead>
                 <tr>
-                  <th>Doctor Name</th>
+                  <th>Doctor &amp; Contact</th>
                   <th>Specialization</th>
-                  <th>Contact / Email</th>
-                  <th>Status</th>
+                  <th>Location &amp; Map Verify</th>
+                  <th>Rating &amp; Reviews</th>
+                  <th>Access &amp; Actions</th>
                 </tr>
               </thead>
               <tbody id="doctorQueueBody">
                 <tr>
-                  <td colspan="4" class="text-center text-muted py-3">Loading verification queue...</td>
+                  <td colspan="5" class="text-center text-muted py-3">Loading verification queue...</td>
                 </tr>
               </tbody>
             </table>
