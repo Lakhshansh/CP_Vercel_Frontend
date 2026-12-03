@@ -4,6 +4,7 @@ const crypto = require("crypto");
 const https = require("https");
 const { handleSuperAdminRoutes, handlePublicSubscriptionRoutes } = require("../lib/admin-super-api");
 const { createAdminNotification, handleAdminNotificationsRoute } = require("../lib/admin-notifications");
+const { requireAuth, CLINICAL_ROLES, applyCorsHeaders } = require("../lib/auth-middleware");
 
 function sendDoctorVerificationEmail(toEmail, doctorName, statusType, details = {}) {
   return new Promise((resolve) => {
@@ -215,18 +216,7 @@ function getLabeledDemoData() {
 }
 
 module.exports = async function handler(req, res) {
-  const origin = req.headers.origin;
-  if (origin) {
-    res.setHeader("Access-Control-Allow-Origin", origin);
-    res.setHeader("Access-Control-Allow-Credentials", "true");
-  } else {
-    res.setHeader("Access-Control-Allow-Origin", "*");
-  }
-  res.setHeader("Access-Control-Allow-Methods", "GET,OPTIONS,POST,PUT,DELETE");
-  res.setHeader(
-    "Access-Control-Allow-Headers",
-    "X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version, Authorization, X-Admin-Role, X-Admin-Token, X-Admin-User"
-  );
+  applyCorsHeaders(req, res, "GET,OPTIONS,POST,PUT,DELETE", "X-Admin-Role, X-Admin-Token, X-Admin-User");
 
   if (req.method === "OPTIONS") {
     return res.status(200).end();
@@ -260,34 +250,11 @@ module.exports = async function handler(req, res) {
     return handleAdminNotificationsRoute(req, res, getDbConnection);
   }
 
-  const authHeader = req.headers["authorization"] || req.headers["x-authorization"] || "";
-  const roleHeader = (req.headers["x-admin-role"] || req.headers["x-user-role"] || req.headers["x-role"] || req.query.role || "").toLowerCase();
-  const token = req.headers["x-admin-token"] || req.query.token || (authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "");
-  const cookieHeader = req.headers["cookie"] || "";
-
-  const isAdminRole = ["admin", "superadmin", "administrator"].includes(roleHeader);
-  const isForbiddenRole = ["patient", "doctor", "practitioner", "therapist", "caregiver"].includes(roleHeader);
-
-  // Return HTTP 403 Forbidden for explicitly non-admin roles
-  if (isForbiddenRole) {
-    return res.status(403).json({
-      success: false,
-      error: "forbidden",
-      message: "Forbidden: Access restricted to authorized Administrators only."
-    });
-  }
-
-  const hasAdminToken = Boolean(token && (token.startsWith("mt_admin_") || token.length >= 8));
-  const hasAdminCookie = cookieHeader.includes("admin_logged_in=true") || cookieHeader.includes("admin_token");
-
-  // Return HTTP 401 Unauthorized if neither token nor admin session is presented
-  if (!hasAdminToken && !isAdminRole && !hasAdminCookie) {
-    return res.status(401).json({
-      success: false,
-      error: "unauthorized",
-      message: "Authentication required. Please log in to access administrative statistics."
-    });
-  }
+  const adminUser = requireAuth(req, res, ["admin"], {
+    unauthorized: "Authentication required. Please log in to access administrative statistics.",
+    forbidden: "Forbidden: Access restricted to authorized Administrators only."
+  });
+  if (!adminUser) return;
 
   // -------------------------------------------------------------
   // Dispatch: Admin Users Management (/api/admin/users)
@@ -1239,6 +1206,12 @@ async function handleAdminAppointmentsAudit(req, res) {
 // Patients Directory & Real KPI Handler (/api/patients)
 // ---------------------------------------------------------------------------
 async function handlePatientsDirectory(req, res) {
+  const authUser = requireAuth(req, res, ["admin", "doctor", "therapist", "patient"], {
+    unauthorized: "Authentication required to access patient directory records.",
+    forbidden: "Forbidden: Your account role cannot access the patient directory."
+  });
+  if (!authUser) return;
+
   const conn = await getDbConnection();
   if (!conn) {
     return res.status(503).json({ success: false, message: "Database unavailable." });
@@ -1255,6 +1228,78 @@ async function handlePatientsDirectory(req, res) {
 
   try {
     if (req.method === "GET") {
+      if (targetId) {
+        const [[patientRow]] = await conn.query(
+          `SELECT patient_id, name, age, gender, contact, email, otp_verified, address,
+                  disability_details, registration_date, user_id, created_at, profile_photo
+           FROM patients
+           WHERE patient_id = ? LIMIT 1`,
+          [targetId]
+        );
+        if (!patientRow) {
+          await conn.end();
+          return res.status(404).json({ success: false, message: "Patient record not found." });
+        }
+        if (authUser.role === "patient" && Number(patientRow.user_id) !== authUser.user_id) {
+          await conn.end();
+          return res.status(403).json({
+            success: false,
+            error: "forbidden_ownership",
+            message: "Forbidden: You can only view your own patient record."
+          });
+        }
+        await conn.end();
+        return res.status(200).json({
+          success: true,
+          patient: patientRow,
+          patients: [patientRow]
+        });
+      }
+
+      if (authUser.role === "patient") {
+        const [ownPatients] = await conn.query(
+          `SELECT patient_id, name, age, gender, contact, email, otp_verified, address,
+                  disability_details, registration_date, user_id, created_at, profile_photo
+           FROM patients
+           WHERE user_id = ?
+           ORDER BY patient_id DESC`,
+          [authUser.user_id]
+        );
+        const ownIds = (ownPatients || []).map((p) => Number(p.patient_id));
+        const inPlaceholders = ownIds.length > 0 ? ownIds.map(() => "?").join(",") : "-1";
+        let ownTodayAppts = 0;
+        let ownActiveTherapies = 0;
+        let ownReports = 0;
+        if (ownIds.length > 0) {
+          const [[{ cnt: aCnt }]] = await conn.query(
+            `SELECT COUNT(*) AS cnt FROM appointments WHERE patient_id IN (${inPlaceholders}) AND DATE(appointment_date) = CURDATE() AND LOWER(COALESCE(status,'')) NOT IN ('cancelled','rejected','refunded')`,
+            ownIds
+          );
+          const [[{ cnt: tCnt }]] = await conn.query(
+            `SELECT COUNT(*) AS cnt FROM therapy_sessions WHERE patient_id IN (${inPlaceholders}) AND LOWER(COALESCE(status,'active')) NOT IN ('cancelled','completed')`,
+            ownIds
+          );
+          const [[{ cnt: rCnt }]] = await conn.query(
+            `SELECT COUNT(*) AS cnt FROM progress_reports WHERE patient_id IN (${inPlaceholders})`,
+            ownIds
+          );
+          ownTodayAppts = Number(aCnt || 0);
+          ownActiveTherapies = Number(tCnt || 0);
+          ownReports = Number(rCnt || 0);
+        }
+        await conn.end();
+        return res.status(200).json({
+          success: true,
+          patients: ownPatients || [],
+          stats: {
+            total_patients: (ownPatients || []).length,
+            today_appointments: ownTodayAppts,
+            active_therapies: ownActiveTherapies,
+            progress_reports: ownReports
+          }
+        });
+      }
+
       const [patients] = await conn.query(`
         SELECT patient_id, name, age, gender, contact, email, otp_verified, address,
                disability_details, registration_date, user_id, created_at, profile_photo
@@ -1285,6 +1330,26 @@ async function handlePatientsDirectory(req, res) {
     }
 
     if (req.method === "POST") {
+      if (!CLINICAL_ROLES.has(authUser.role)) {
+        await conn.end();
+        return res.status(403).json({
+          success: false,
+          error: "forbidden",
+          message: "Forbidden: Only authorized clinical staff or Administrators can create patient records."
+        });
+      }
+
+      const requestedUid = body.user_id ? parseInt(body.user_id, 10) : null;
+      if (authUser.role !== "admin" && requestedUid && requestedUid !== authUser.user_id) {
+        await conn.end();
+        return res.status(403).json({
+          success: false,
+          error: "forbidden_user_id",
+          message: "Forbidden: Cannot assign a patient record to another user ID."
+        });
+      }
+      const userId = authUser.role === "admin" ? requestedUid : null;
+
       const name = (body.name || "").toString().trim();
       const age = body.age ? parseInt(body.age, 10) : null;
       const gender = (body.gender || "").toString().trim() || null;
@@ -1294,7 +1359,6 @@ async function handlePatientsDirectory(req, res) {
       const regDate = body.registration_date || new Date().toISOString().split("T")[0];
       const email = (body.email || "").toString().trim() || null;
       const otpVerified = body.otp_verified ? 1 : 0;
-      const userId = body.user_id ? parseInt(body.user_id, 10) : null;
 
       if (!name || !contact) {
         await conn.end();
@@ -1321,6 +1385,20 @@ async function handlePatientsDirectory(req, res) {
     }
 
     if (req.method === "PUT" && targetId) {
+      const [[existing]] = await conn.query("SELECT patient_id, user_id FROM patients WHERE patient_id = ? LIMIT 1", [targetId]);
+      if (!existing) {
+        await conn.end();
+        return res.status(404).json({ success: false, message: "Patient record not found." });
+      }
+      if (authUser.role === "patient" && Number(existing.user_id) !== authUser.user_id) {
+        await conn.end();
+        return res.status(403).json({
+          success: false,
+          error: "forbidden_ownership",
+          message: "Forbidden: You can only update your own patient record."
+        });
+      }
+
       const name = (body.name || "").toString().trim();
       const age = body.age ? parseInt(body.age, 10) : null;
       const gender = (body.gender || "").toString().trim() || null;
@@ -1347,6 +1425,21 @@ async function handlePatientsDirectory(req, res) {
     }
 
     if (req.method === "DELETE" && targetId) {
+      if (authUser.role !== "admin") {
+        await conn.end();
+        return res.status(403).json({
+          success: false,
+          error: "forbidden",
+          message: "Forbidden: Only authorized Administrators can permanently delete patient records."
+        });
+      }
+
+      const [[existing]] = await conn.query("SELECT patient_id FROM patients WHERE patient_id = ? LIMIT 1", [targetId]);
+      if (!existing) {
+        await conn.end();
+        return res.status(404).json({ success: false, message: "Patient record not found." });
+      }
+
       await conn.beginTransaction();
       try {
         await conn.query("DELETE FROM appointments WHERE patient_id = ?", [targetId]);

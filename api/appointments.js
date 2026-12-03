@@ -11,6 +11,7 @@ const crypto = require("crypto");
 const https = require("https");
 const { handleReviewsRoutes } = require("../lib/reviews-api");
 const { createAdminNotification } = require("../lib/admin-notifications");
+const { verifyMtSession, requireAuth, resolveOwnedProfileIds, applyCorsHeaders } = require("../lib/auth-middleware");
 let mysql = null;
 try { mysql = require("mysql2/promise"); } catch (e) { mysql = null; }
 
@@ -22,23 +23,61 @@ const EMAIL_FROM = process.env.EMAIL_FROM || "Multi Therapy <onboarding@resend.d
 const DEFAULT_CONSULTATION_FEE = 1500.0;
 
 function verifyMtSessionCookie(req) {
-  try {
-    const cookieHeader = (req && req.headers && req.headers.cookie) || "";
-    const match = cookieHeader.match(/(?:^|;\s*)mt_session=([^;]+)/);
-    if (!match || !match[1]) return null;
-    const token = decodeURIComponent(match[1].trim());
-    if (!token.includes(".")) return null;
-    const [encoded, sig] = token.split(".");
-    const secret = process.env.SESSION_SECRET || process.env.RAZORPAY_KEY_SECRET || "mt_session_hmac_key_2026";
-    const expected = crypto.createHmac("sha256", secret).update(encoded).digest("base64url");
-    if (sig.length !== expected.length) return null;
-    if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
-    const parsed = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8"));
-    if (!parsed || !parsed.user_id || (parsed.exp && Date.now() > parsed.exp)) return null;
-    return parsed;
-  } catch (_) {
-    return null;
+  return verifyMtSession(req);
+}
+
+async function authorizeOrClose(req, res, conn, allowedRoles = null, messages = {}) {
+  const authUser = requireAuth(req, res, allowedRoles, messages);
+  if (!authUser && conn) {
+    try { await conn.end(); } catch (_) {}
   }
+  return authUser;
+}
+
+async function verifyPatientOwnershipForAppt(res, conn, appt, authUser) {
+  if (authUser.role === "admin") return true;
+  const owned = await resolveOwnedProfileIds(conn, authUser);
+  const owns =
+    Number(appt.user_id) === authUser.user_id ||
+    owned.patientIds.includes(Number(appt.patient_id));
+  if (!owns) {
+    await conn.end();
+    res.status(403).json({
+      success: false,
+      error: "forbidden_ownership",
+      message: "Forbidden: You do not own this appointment."
+    });
+    return false;
+  }
+  return true;
+}
+
+async function verifyDoctorOwnershipForAppt(res, conn, appt, authUser, requestedDoctorId) {
+  if (authUser.role === "admin") return true;
+  const owned = await resolveOwnedProfileIds(conn, authUser);
+  if (
+    requestedDoctorId &&
+    !owned.doctorIds.includes(Number(requestedDoctorId)) &&
+    Number(requestedDoctorId) !== authUser.user_id
+  ) {
+    await conn.end();
+    res.status(403).json({
+      success: false,
+      error: "forbidden_ownership",
+      message: "Forbidden: Requested doctor_id does not match your authenticated account."
+    });
+    return false;
+  }
+  if (!appt.doctor_id || !owned.doctorIds.includes(Number(appt.doctor_id))) {
+    await conn.end();
+    res.status(403).json({
+      success: false,
+      error: "forbidden_ownership",
+      message: "Forbidden: You are not the assigned doctor for this appointment."
+    });
+    return false;
+  }
+  return true;
 }
 
 async function getDbConnection() {
@@ -173,13 +212,7 @@ function isPaidStatusValidForContact(appt) {
 }
 
 module.exports = async function handler(req, res) {
-  res.setHeader("Access-Control-Allow-Credentials", "true");
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Methods", "GET,OPTIONS,POST,PUT,DELETE");
-  res.setHeader(
-    "Access-Control-Allow-Headers",
-    "X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version, Authorization, X-User-Id, X-Patient-Id, X-User-Role, X-Razorpay-Signature"
-  );
+  applyCorsHeaders(req, res, "GET,OPTIONS,POST,PUT,DELETE", "X-User-Id, X-Patient-Id, X-User-Role, X-Razorpay-Signature");
 
   if (req.method === "OPTIONS") return res.status(200).end();
 
@@ -209,49 +242,100 @@ module.exports = async function handler(req, res) {
   // 0a. PUBLIC THERAPIST PROFILES (Database-backed, Verified Only + Optional AI)
   // --------------------------------------------------------------------------
   if (action === "public-therapists" || reqUrl.includes("/therapists")) {
+    if (req.method !== "GET") {
+      const authUser = await authorizeOrClose(req, res, conn, ["admin", "doctor", "therapist"], {
+        unauthorized: "Authentication required to modify therapist directory records.",
+        forbidden: "Forbidden: Only authorized clinical staff or Administrators can modify therapists."
+      });
+      if (!authUser) return;
+
+      if (req.method === "POST") {
+        if (!conn) {
+          return res.status(503).json({ success: false, message: "Database unavailable." });
+        }
+        try {
+          const requestedUid = body.user_id ? parseInt(body.user_id, 10) : null;
+          if (authUser.role !== "admin" && requestedUid && requestedUid !== authUser.user_id) {
+            await conn.end();
+            return res.status(403).json({
+              success: false,
+              error: "forbidden_user_id",
+              message: "Forbidden: Cannot create a therapist profile for another user ID."
+            });
+          }
+          const ownerUid = authUser.role === "admin" ? requestedUid : authUser.user_id;
+
+          const tName = (body.name || "").toString().trim();
+          const tSpec = (body.specialization || "Physiotherapy").toString().trim();
+          const tContact = (body.contact || body.phone || "").toString().trim();
+          const tEmail = (body.email || "").toString().trim().toLowerCase() || null;
+          const otpVerified = body.otp_verified ? 1 : 0;
+
+          if (!tName || !tContact) {
+            await conn.end();
+            return res.status(400).json({ success: false, message: "Therapist name and contact are required." });
+          }
+
+          const [tIns] = await conn.query(
+            `INSERT INTO therapists (name, specialization, contact, email, otp_verified, user_id)
+             VALUES (?, ?, ?, ?, ?, ?)`,
+            [tName, tSpec, tContact, tEmail, otpVerified, ownerUid]
+          );
+          const [[createdT]] = await conn.query("SELECT * FROM therapists WHERE therapist_id = ? LIMIT 1", [tIns.insertId]);
+
+          await createAdminNotification(conn, {
+            event_type: "new_therapist",
+            title: "New Therapist Registration",
+            message: `${tName} (${tSpec}) registered in the Rehabilitation Therapists directory.`,
+            entity_type: "therapist",
+            entity_id: tIns.insertId,
+            action_url: "./therapists.html",
+            metadata: { therapist_id: tIns.insertId, name: tName, specialization: tSpec, email: tEmail }
+          });
+
+          await conn.end();
+          return res.status(201).json({ success: true, therapist: createdT || { therapist_id: tIns.insertId, name: tName, specialization: tSpec } });
+        } catch (err) {
+          if (conn) try { await conn.end(); } catch (_) {}
+          return res.status(500).json({ success: false, message: err.message });
+        }
+      }
+
+      if (req.method === "DELETE") {
+        if (authUser.role !== "admin") {
+          if (conn) try { await conn.end(); } catch (_) {}
+          return res.status(403).json({
+            success: false,
+            error: "forbidden",
+            message: "Forbidden: Only authorized Administrators can delete therapist records."
+          });
+        }
+        const pathMatch = (req.url || "").match(/\/api\/therapists\/(\d+)/i);
+        const therapistId = query.id ? parseInt(query.id, 10) : (pathMatch ? parseInt(pathMatch[1], 10) : null);
+        if (!therapistId || !conn) {
+          if (conn) try { await conn.end(); } catch (_) {}
+          return res.status(400).json({ success: false, message: "Valid therapist ID is required." });
+        }
+        try {
+          const [[existing]] = await conn.query("SELECT therapist_id FROM therapists WHERE therapist_id = ? LIMIT 1", [therapistId]);
+          if (!existing) {
+            await conn.end();
+            return res.status(404).json({ success: false, message: "Therapist not found." });
+          }
+          await conn.query("DELETE FROM therapists WHERE therapist_id = ?", [therapistId]);
+          await conn.end();
+          return res.status(200).json({ success: true, message: "Therapist deleted successfully." });
+        } catch (err) {
+          if (conn) try { await conn.end(); } catch (_) {}
+          return res.status(500).json({ success: false, message: err.message });
+        }
+      }
+
+      if (conn) try { await conn.end(); } catch (_) {}
+      return res.status(405).json({ success: false, message: "Method not allowed. Use GET, POST, or DELETE." });
+    }
     if (!conn) {
       return res.status(503).json({ success: false, message: "Database unavailable." });
-    }
-    if (req.method === "POST") {
-      try {
-        const tName = (body.name || "").toString().trim();
-        const tSpec = (body.specialization || "Physiotherapy").toString().trim();
-        const tContact = (body.contact || body.phone || "").toString().trim();
-        const tEmail = (body.email || "").toString().trim().toLowerCase() || null;
-        const otpVerified = body.otp_verified ? 1 : 0;
-
-        if (!tName || !tContact) {
-          await conn.end();
-          return res.status(400).json({ success: false, message: "Therapist name and contact are required." });
-        }
-
-        const [tIns] = await conn.query(
-          `INSERT INTO therapists (name, specialization, contact, email, otp_verified)
-           VALUES (?, ?, ?, ?, ?)`,
-          [tName, tSpec, tContact, tEmail, otpVerified]
-        );
-        const [[createdT]] = await conn.query("SELECT * FROM therapists WHERE therapist_id = ? LIMIT 1", [tIns.insertId]);
-
-        await createAdminNotification(conn, {
-          event_type: "new_therapist",
-          title: "New Therapist Registration",
-          message: `${tName} (${tSpec}) registered in the Rehabilitation Therapists directory.`,
-          entity_type: "therapist",
-          entity_id: tIns.insertId,
-          action_url: "./therapists.html",
-          metadata: { therapist_id: tIns.insertId, name: tName, specialization: tSpec, email: tEmail }
-        });
-
-        await conn.end();
-        return res.status(201).json({ success: true, therapist: createdT || { therapist_id: tIns.insertId, name: tName, specialization: tSpec } });
-      } catch (err) {
-        if (conn) try { await conn.end(); } catch (_) {}
-        return res.status(500).json({ success: false, message: err.message });
-      }
-    }
-    if (req.method !== "GET") {
-      if (conn) try { await conn.end(); } catch (_) {}
-      return res.status(405).json({ success: false, message: "Method not allowed. Use GET or POST." });
     }
     try {
       const therapyFilter = (query.therapy_type || query.specialization || "").toString().trim().toLowerCase();
@@ -475,18 +559,13 @@ module.exports = async function handler(req, res) {
       if (conn) try { await conn.end(); } catch (_) {}
       return res.status(405).json({ success: false, message: "Method not allowed. Use GET." });
     }
-    const appointmentId = parseInt(query.appointment_id || query.id, 10);
-    const callerUserId = parseInt(req.headers["x-user-id"] || query.user_id || 0, 10);
-    const callerPatientId = parseInt(req.headers["x-patient-id"] || query.patient_id || 0, 10);
+    const authUser = await authorizeOrClose(req, res, conn, ["patient", "admin"], {
+      unauthorized: "Authentication required to access doctor contact details.",
+      forbidden: "Forbidden: Only the owning patient or an Administrator can request doctor contact details."
+    });
+    if (!authUser) return;
 
-    if (!callerUserId && !callerPatientId) {
-      if (conn) try { await conn.end(); } catch (_) {}
-      return res.status(401).json({
-        success: false,
-        error: "unauthorized",
-        message: "Authentication required to access doctor contact details."
-      });
-    }
+    const appointmentId = parseInt(query.appointment_id || query.id, 10);
     if (!appointmentId) {
       if (conn) try { await conn.end(); } catch (_) {}
       return res.status(400).json({ success: false, message: "appointment_id is required." });
@@ -508,27 +587,7 @@ module.exports = async function handler(req, res) {
         return res.status(404).json({ success: false, message: "Appointment not found." });
       }
 
-      // Resolve patient_id associated with callerUserId
-      let resolvedPatientIds = [];
-      if (callerPatientId) resolvedPatientIds.push(callerPatientId);
-      if (callerUserId) {
-        resolvedPatientIds.push(callerUserId);
-        const [patRows] = await conn.query("SELECT patient_id FROM patients WHERE user_id = ?", [callerUserId]);
-        (patRows || []).forEach((r) => resolvedPatientIds.push(Number(r.patient_id)));
-      }
-
-      const ownsAppointment =
-        resolvedPatientIds.includes(Number(appt.patient_id)) ||
-        (appt.user_id && resolvedPatientIds.includes(Number(appt.user_id)));
-
-      if (!ownsAppointment) {
-        await conn.end();
-        return res.status(403).json({
-          success: false,
-          error: "forbidden_ownership",
-          message: "Access denied: You do not own this appointment."
-        });
-      }
+      if (!(await verifyPatientOwnershipForAppt(res, conn, appt, authUser))) return;
 
       // Verify payment status from appointments AND payments table
       let hasCapturedPayment = false;
@@ -567,6 +626,21 @@ module.exports = async function handler(req, res) {
   // 2. CREATE PAYMENT ORDER (Server-side Fee Calculation + Anti-Duplicate)
   // --------------------------------------------------------------------------
   if (action === "create-order" && req.method === "POST") {
+    const authUser = await authorizeOrClose(req, res, conn, ["patient", "doctor", "therapist", "admin"], {
+      unauthorized: "Authentication required to book an appointment."
+    });
+    if (!authUser) return;
+
+    const requestedUserId = body.user_id ? parseInt(body.user_id, 10) : null;
+    if (authUser.role !== "admin" && requestedUserId && requestedUserId !== authUser.user_id) {
+      if (conn) try { await conn.end(); } catch (_) {}
+      return res.status(403).json({
+        success: false,
+        error: "forbidden_user_id",
+        message: "Forbidden: Cannot create an appointment under another user ID."
+      });
+    }
+
     const patient_id = parseInt(body.patient_id, 10);
     const doctor_id = body.doctor_id ? parseInt(body.doctor_id, 10) : null;
     const appointment_date = body.appointment_date;
@@ -574,9 +648,9 @@ module.exports = async function handler(req, res) {
     const appointment_type = body.appointment_type || "Consultation";
     const reason = body.reason || "";
     const patient_name = body.patient_name || "Patient";
-    const user_id = body.user_id ? parseInt(body.user_id, 10) : patient_id;
+    const user_id = authUser.role === "admin" && requestedUserId ? requestedUserId : authUser.user_id;
 
-    if (!patient_id || !doctor_id || !appointment_date || !appointment_time) {
+    if (!doctor_id || !appointment_date || !appointment_time || (authUser.role !== "patient" && !patient_id)) {
       if (conn) try { await conn.end(); } catch (_) {}
       return res.status(400).json({
         success: false,
@@ -600,13 +674,36 @@ module.exports = async function handler(req, res) {
       const serverFee = Number(docRow.consultation_fee) > 0 ? Number(docRow.consultation_fee) : DEFAULT_CONSULTATION_FEE;
       const docName = docRow.name.startsWith("Dr.") ? docRow.name : `Dr. ${docRow.name}`;
 
-      // Resolve valid patient_id
+      // Resolve & verify valid patient_id strictly anchored to authenticated session for patients
       let validPatientId = null;
-      const [[patRow]] = await conn.query("SELECT patient_id, name FROM patients WHERE patient_id = ? OR user_id = ? LIMIT 1", [patient_id, user_id || 0]);
-      if (patRow) validPatientId = patRow.patient_id;
-      else {
-        const [newP] = await conn.query("INSERT INTO patients (name, user_id) VALUES (?, ?)", [patient_name, user_id || null]);
-        validPatientId = newP.insertId;
+      if (authUser.role === "patient") {
+        if (patient_id) {
+          const [[targetPat]] = await conn.query("SELECT patient_id, user_id FROM patients WHERE patient_id = ? LIMIT 1", [patient_id]);
+          if (targetPat && targetPat.user_id && Number(targetPat.user_id) !== authUser.user_id) {
+            await conn.end();
+            return res.status(403).json({
+              success: false,
+              error: "forbidden_ownership",
+              message: "Forbidden: Cannot book an appointment for another patient's record."
+            });
+          }
+          if (targetPat) validPatientId = targetPat.patient_id;
+        }
+        if (!validPatientId) {
+          const [[ownPat]] = await conn.query("SELECT patient_id FROM patients WHERE user_id = ? LIMIT 1", [authUser.user_id]);
+          if (ownPat) validPatientId = ownPat.patient_id;
+          else {
+            const [newP] = await conn.query("INSERT INTO patients (name, user_id) VALUES (?, ?)", [patient_name, authUser.user_id]);
+            validPatientId = newP.insertId;
+          }
+        }
+      } else {
+        const [[patRow]] = await conn.query("SELECT patient_id FROM patients WHERE patient_id = ? OR user_id = ? LIMIT 1", [patient_id || 0, user_id || 0]);
+        if (patRow) validPatientId = patRow.patient_id;
+        else {
+          const [newP] = await conn.query("INSERT INTO patients (name, user_id) VALUES (?, ?)", [patient_name, user_id || null]);
+          validPatientId = newP.insertId;
+        }
       }
 
       // Check existing appointment for same slot
@@ -725,6 +822,11 @@ module.exports = async function handler(req, res) {
   // 3. VERIFY PAYMENT (Strict HMAC Signature + Duplicate Callback Guard)
   // --------------------------------------------------------------------------
   if (action === "verify-payment" && req.method === "POST") {
+    const authUser = await authorizeOrClose(req, res, conn, ["patient", "doctor", "therapist", "admin"], {
+      unauthorized: "Authentication required to verify payment."
+    });
+    if (!authUser) return;
+
     const appointment_id = parseInt(body.appointment_id, 10);
     const razorpay_order_id = (body.razorpay_order_id || "").toString().trim();
     const razorpay_payment_id = (body.razorpay_payment_id || "").toString().trim();
@@ -763,6 +865,7 @@ module.exports = async function handler(req, res) {
         await conn.end();
         return res.status(404).json({ success: false, message: "Appointment record not found." });
       }
+      if (!(await verifyPatientOwnershipForAppt(res, conn, appt, authUser))) return;
 
       if (appt.razorpay_order_id && appt.razorpay_order_id !== razorpay_order_id) {
         await conn.end();
@@ -851,6 +954,11 @@ module.exports = async function handler(req, res) {
   // 4. PAYMENT FAILURE RECORDING (Allows Retry Payment, Keeps Contact Hidden)
   // --------------------------------------------------------------------------
   if (action === "fail-payment" && req.method === "POST") {
+    const authUser = await authorizeOrClose(req, res, conn, ["patient", "doctor", "therapist", "admin"], {
+      unauthorized: "Authentication required to update appointment payment status."
+    });
+    if (!authUser) return;
+
     const appointment_id = parseInt(body.appointment_id, 10);
     const razorpay_order_id = (body.razorpay_order_id || "").toString();
     const reason = (body.reason || "Payment cancelled or failed at gateway").toString().slice(0, 250);
@@ -859,6 +967,13 @@ module.exports = async function handler(req, res) {
       return res.status(400).json({ success: false, message: "appointment_id required." });
     }
     try {
+      const [[appt]] = await conn.query("SELECT * FROM appointments WHERE appointment_id = ? LIMIT 1", [appointment_id]);
+      if (!appt) {
+        await conn.end();
+        return res.status(404).json({ success: false, message: "Appointment record not found." });
+      }
+      if (!(await verifyPatientOwnershipForAppt(res, conn, appt, authUser))) return;
+
       await conn.query(
         "UPDATE appointments SET payment_status = 'Failed', status = 'Pending Payment' WHERE appointment_id = ? AND payment_status != 'Paid'",
         [appointment_id]
@@ -935,8 +1050,14 @@ module.exports = async function handler(req, res) {
   // 6. DOCTOR ACCEPTS / REJECTS / COMPLETES APPOINTMENT
   // --------------------------------------------------------------------------
   if (action === "accept" && req.method === "POST") {
+    const authUser = await authorizeOrClose(req, res, conn, ["doctor", "therapist", "admin"], {
+      unauthorized: "Authentication required to accept an appointment.",
+      forbidden: "Forbidden: Only authorized Doctors or Administrators can accept appointments."
+    });
+    if (!authUser) return;
+
     const appointment_id = parseInt(body.appointment_id, 10);
-    const doctor_id = body.doctor_id ? parseInt(body.doctor_id, 10) : null;
+    const requestedDoctorId = body.doctor_id ? parseInt(body.doctor_id, 10) : null;
     if (!appointment_id || !conn) {
       if (conn) try { await conn.end(); } catch (_) {}
       return res.status(400).json({ success: false, message: "Missing appointment_id." });
@@ -944,10 +1065,8 @@ module.exports = async function handler(req, res) {
     try {
       const [[appt]] = await conn.query("SELECT * FROM appointments WHERE appointment_id = ?", [appointment_id]);
       if (!appt) { await conn.end(); return res.status(404).json({ success: false, message: "Appointment not found." }); }
-      if (doctor_id && appt.doctor_id && Number(appt.doctor_id) !== doctor_id) {
-        await conn.end();
-        return res.status(403).json({ success: false, message: "Unauthorized." });
-      }
+      if (!(await verifyDoctorOwnershipForAppt(res, conn, appt, authUser, requestedDoctorId))) return;
+
       await conn.query("UPDATE appointments SET status = 'Confirmed' WHERE appointment_id = ?", [appointment_id]);
       await conn.end();
       return res.status(200).json({ success: true, status: "Confirmed", appointment_id, message: "Appointment accepted and confirmed." });
@@ -958,8 +1077,14 @@ module.exports = async function handler(req, res) {
   }
 
   if (action === "complete" && req.method === "POST") {
+    const authUser = await authorizeOrClose(req, res, conn, ["doctor", "therapist", "admin"], {
+      unauthorized: "Authentication required to complete an appointment.",
+      forbidden: "Forbidden: Only authorized Doctors or Administrators can complete appointments."
+    });
+    if (!authUser) return;
+
     const appointment_id = parseInt(body.appointment_id, 10);
-    const doctor_id = body.doctor_id ? parseInt(body.doctor_id, 10) : null;
+    const requestedDoctorId = body.doctor_id ? parseInt(body.doctor_id, 10) : null;
     if (!appointment_id || !conn) {
       if (conn) try { await conn.end(); } catch (_) {}
       return res.status(400).json({ success: false, message: "Missing appointment_id." });
@@ -967,10 +1092,8 @@ module.exports = async function handler(req, res) {
     try {
       const [[appt]] = await conn.query("SELECT * FROM appointments WHERE appointment_id = ?", [appointment_id]);
       if (!appt) { await conn.end(); return res.status(404).json({ success: false, message: "Appointment not found." }); }
-      if (doctor_id && appt.doctor_id && Number(appt.doctor_id) !== doctor_id) {
-        await conn.end();
-        return res.status(403).json({ success: false, message: "Unauthorized." });
-      }
+      if (!(await verifyDoctorOwnershipForAppt(res, conn, appt, authUser, requestedDoctorId))) return;
+
       await conn.query("UPDATE appointments SET status = 'Completed' WHERE appointment_id = ?", [appointment_id]);
       await conn.end();
       return res.status(200).json({ success: true, status: "Completed", appointment_id, message: "Appointment marked as Completed." });
@@ -981,8 +1104,14 @@ module.exports = async function handler(req, res) {
   }
 
   if (action === "reject" && req.method === "POST") {
+    const authUser = await authorizeOrClose(req, res, conn, ["doctor", "therapist", "admin"], {
+      unauthorized: "Authentication required to reject an appointment.",
+      forbidden: "Forbidden: Only authorized Doctors or Administrators can reject appointments."
+    });
+    if (!authUser) return;
+
     const appointment_id = parseInt(body.appointment_id, 10);
-    const doctor_id = body.doctor_id ? parseInt(body.doctor_id, 10) : null;
+    const requestedDoctorId = body.doctor_id ? parseInt(body.doctor_id, 10) : null;
     const reason = body.reason || body.rejection_reason || "Doctor unavailable for selected slot";
     if (!appointment_id || !conn) {
       if (conn) try { await conn.end(); } catch (_) {}
@@ -991,10 +1120,7 @@ module.exports = async function handler(req, res) {
     try {
       const [[appt]] = await conn.query("SELECT * FROM appointments WHERE appointment_id = ?", [appointment_id]);
       if (!appt) { await conn.end(); return res.status(404).json({ success: false, message: "Appointment not found." }); }
-      if (doctor_id && appt.doctor_id && Number(appt.doctor_id) !== doctor_id) {
-        await conn.end();
-        return res.status(403).json({ success: false, message: "Unauthorized." });
-      }
+      if (!(await verifyDoctorOwnershipForAppt(res, conn, appt, authUser, requestedDoctorId))) return;
       let newStatus = "Rejected";
       let refundStatus = "Not Applicable";
       let refundId = null;
@@ -1033,15 +1159,13 @@ module.exports = async function handler(req, res) {
   // 7. GET APPOINTMENTS (Strict Role & Phone Privacy Enforcement)
   // --------------------------------------------------------------------------
   if (req.method === "GET") {
-    const sessionUser = verifyMtSessionCookie(req);
+    const authUser = await authorizeOrClose(req, res, conn, ["patient", "doctor", "therapist", "admin"], {
+      unauthorized: "Authentication required to access appointments.",
+      forbidden: "Forbidden: Your account role cannot access appointments."
+    });
+    if (!authUser) return;
+
     const appointmentId = (query.id || query.appointment_id) ? parseInt(query.id || query.appointment_id, 10) : null;
-    const rawQueryUserId = query.user_id ? parseInt(query.user_id, 10) : null;
-    const sessionRole = (sessionUser && sessionUser.role) ? String(sessionUser.role).toLowerCase() : "";
-    const role = (sessionRole || query.role || "").toLowerCase();
-    // Never trust a browser-supplied patient user_id when an authenticated session cookie exists
-    const user_id = (sessionUser && sessionRole !== "admin" && sessionRole !== "superadmin")
-      ? parseInt(sessionUser.user_id, 10)
-      : (rawQueryUserId || (req.headers["x-user-id"] ? parseInt(req.headers["x-user-id"], 10) : null));
     const statusFilter = query.status || "";
 
     if (!conn) {
@@ -1049,6 +1173,8 @@ module.exports = async function handler(req, res) {
     }
 
     try {
+      const owned = await resolveOwnedProfileIds(conn, authUser);
+
       let sql = `
         SELECT
           a.appointment_id, a.patient_id, a.doctor_id, a.appointment_date, a.appointment_time,
@@ -1061,7 +1187,8 @@ module.exports = async function handler(req, res) {
           p.contact AS raw_patient_phone,
           d.contact AS raw_doctor_phone,
           p.profile_photo AS patient_photo,
-          d.profile_photo AS doctor_photo
+          d.profile_photo AS doctor_photo,
+          d.user_id AS doctor_user_id
         FROM appointments a
         LEFT JOIN patients p ON a.patient_id = p.patient_id
         LEFT JOIN doctors d ON a.doctor_id = d.doctor_id
@@ -1072,12 +1199,16 @@ module.exports = async function handler(req, res) {
       if (appointmentId) {
         sql += " AND a.appointment_id = ?";
         params.push(appointmentId);
-      } else if (role === "patient") {
-        sql += " AND (a.patient_id = ? OR a.user_id = ? OR p.user_id = ?)";
-        params.push(user_id || 0, user_id || 0, user_id || 0);
-      } else if (role === "doctor") {
-        sql += " AND (a.doctor_id = ? OR d.user_id = ?)";
-        params.push(user_id || 0, user_id || 0);
+      } else if (authUser.role === "patient") {
+        const patPlaceholders = owned.patientIds.length > 0 ? owned.patientIds.map(() => "?").join(",") : "?";
+        const patIdsParam = owned.patientIds.length > 0 ? owned.patientIds : [-1];
+        sql += ` AND (a.user_id = ? OR a.patient_id IN (${patPlaceholders}) OR p.user_id = ?)`;
+        params.push(authUser.user_id, ...patIdsParam, authUser.user_id);
+      } else if (authUser.role === "doctor" || authUser.role === "therapist") {
+        const docPlaceholders = owned.doctorIds.length > 0 ? owned.doctorIds.map(() => "?").join(",") : "?";
+        const docIdsParam = owned.doctorIds.length > 0 ? owned.doctorIds : [-1];
+        sql += ` AND (d.user_id = ? OR a.doctor_id IN (${docPlaceholders}))`;
+        params.push(authUser.user_id, ...docIdsParam);
       }
 
       if (statusFilter && statusFilter !== "all") {
@@ -1089,10 +1220,27 @@ module.exports = async function handler(req, res) {
       const [rows] = await conn.query(sql, params);
       await conn.end();
 
+      if (appointmentId && rows && rows.length > 0 && authUser.role !== "admin") {
+        const target = rows[0];
+        const ownsAsPatient =
+          authUser.role === "patient" &&
+          (Number(target.user_id) === authUser.user_id || owned.patientIds.includes(Number(target.patient_id)));
+        const ownsAsDoctor =
+          (authUser.role === "doctor" || authUser.role === "therapist") &&
+          (Number(target.doctor_user_id) === authUser.user_id || owned.doctorIds.includes(Number(target.doctor_id)));
+        if (!ownsAsPatient && !ownsAsDoctor) {
+          return res.status(403).json({
+            success: false,
+            error: "forbidden_ownership",
+            message: "Forbidden: You do not have permission to view this appointment."
+          });
+        }
+      }
+
       const sanitized = (rows || []).map((r) => {
         const contactAllowed = isPaidStatusValidForContact(r);
         let patientPhone = null;
-        if ((role === "doctor" || role === "admin") && contactAllowed) {
+        if ((authUser.role === "doctor" || authUser.role === "therapist" || authUser.role === "admin") && contactAllowed) {
           patientPhone = r.raw_patient_phone || null;
         }
         // Only reveal doctor phone when payment is verified Paid and not cancelled/rejected/refunded
@@ -1152,6 +1300,8 @@ module.exports = async function handler(req, res) {
     }
   }
 
+  const authUser = await authorizeOrClose(req, res, conn);
+  if (!authUser) return;
   if (conn) try { await conn.end(); } catch (_) {}
   return res.status(405).json({ success: false, message: "Method not allowed." });
 };

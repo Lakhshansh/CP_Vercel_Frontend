@@ -1,6 +1,7 @@
 // Serverless function for Vercel: /api/login, /api/patient-login, /api/doctor-login, /api/logout, /api/doctor/home, /api/patient/home
 // Consolidated authentication and role portal handler under Vercel Hobby 12-function limit
 const crypto = require("crypto");
+const { applyCorsHeaders } = require("../lib/auth-middleware");
 let mysql = null;
 try {
   mysql = require("mysql2/promise");
@@ -152,11 +153,7 @@ async function handleSessionCheck(req, res) {
   const cookies = parseCookies(req);
   const cookiePayload = verifySessionToken(cookies.mt_session);
 
-  const headerUserId = req.headers["x-user-id"] || (req.query && req.query.user_id) || "";
-  const headerUsername = req.headers["x-username"] || (req.query && req.query.username) || "";
-  const targetUserId = cookiePayload ? cookiePayload.user_id : headerUserId;
-
-  if (!targetUserId && !headerUsername) {
+  if (!cookiePayload || !cookiePayload.user_id) {
     return res.status(200).json({
       success: true,
       authenticated: false,
@@ -164,6 +161,8 @@ async function handleSessionCheck(req, res) {
       user: null
     });
   }
+  const targetUserId = cookiePayload.user_id;
+  const headerUsername = "";
 
   const db = await getDbConnection();
   if (!db) {
@@ -632,13 +631,7 @@ const {
 } = require("../lib/password-recovery");
 
 module.exports = async function handler(req, res) {
-  res.setHeader("Access-Control-Allow-Credentials", "true");
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Methods", "GET,OPTIONS,PATCH,DELETE,POST,PUT");
-  res.setHeader(
-    "Access-Control-Allow-Headers",
-    "X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version, Authorization"
-  );
+  applyCorsHeaders(req, res, "GET,OPTIONS,PATCH,DELETE,POST,PUT");
 
   if (req.method === "OPTIONS") {
     return res.status(200).end();

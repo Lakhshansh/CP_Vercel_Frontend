@@ -1,6 +1,7 @@
 // Serverless function for Vercel: /api/admin-login
 // Dedicated, secure authentication endpoint for the Multi Therapy Online Administration Portal
 const crypto = require("crypto");
+const { applyCorsHeaders } = require("../lib/auth-middleware");
 let mysql = null;
 try {
   mysql = require("mysql2/promise");
@@ -79,14 +80,7 @@ async function getDbConnection() {
 }
 
 module.exports = async function handler(req, res) {
-  // CORS headers
-  res.setHeader("Access-Control-Allow-Credentials", "true");
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Methods", "GET,OPTIONS,PATCH,DELETE,POST,PUT");
-  res.setHeader(
-    "Access-Control-Allow-Headers",
-    "X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version, Authorization"
-  );
+  applyCorsHeaders(req, res, "GET,OPTIONS,PATCH,DELETE,POST,PUT");
 
   if (req.method === "OPTIONS") {
     return res.status(200).end();
@@ -147,20 +141,10 @@ module.exports = async function handler(req, res) {
       }
     }
 
-    // Verify password against DB user hash
+    // Verify password against DB user hash (no hardcoded fallback credential)
     let passwordValid = false;
     if (user && user.password) {
       passwordValid = verifyPassword(passwordInput, user.password);
-    } else if (!user && (normalizedInput === "admin" || normalizedInput === "admin@multitherapy.org") && passwordInput === "admin123") {
-      // Offline / fallback verification for administrator
-      user = {
-        user_id: 1,
-        username: "admin",
-        email: "admin@multitherapy.org",
-        role: "admin",
-        profile_photo: null
-      };
-      passwordValid = true;
     }
 
     if (!passwordValid) {

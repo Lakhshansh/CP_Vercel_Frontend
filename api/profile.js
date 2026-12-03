@@ -2,25 +2,10 @@
 const https = require("https");
 const http = require("http");
 const crypto = require("crypto");
+const { verifyMtSession, requireAuth, normalizeRole, applyCorsHeaders } = require("../lib/auth-middleware");
 
 function verifyMtSessionCookie(req) {
-  try {
-    const cookieHeader = (req && req.headers && req.headers.cookie) || "";
-    const match = cookieHeader.match(/(?:^|;\s*)mt_session=([^;]+)/);
-    if (!match || !match[1]) return null;
-    const token = decodeURIComponent(match[1].trim());
-    if (!token.includes(".")) return null;
-    const [encoded, sig] = token.split(".");
-    const secret = process.env.SESSION_SECRET || process.env.RAZORPAY_KEY_SECRET || "mt_session_hmac_key_2026";
-    const expected = crypto.createHmac("sha256", secret).update(encoded).digest("base64url");
-    if (sig.length !== expected.length) return null;
-    if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
-    const parsed = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8"));
-    if (!parsed || !parsed.user_id || (parsed.exp && Date.now() > parsed.exp)) return null;
-    return parsed;
-  } catch (_) {
-    return null;
-  }
+  return verifyMtSession(req);
 }
 
 let mysql = null;
@@ -64,17 +49,17 @@ function safeVal(val) {
 }
 
 module.exports = async function handler(req, res) {
-  res.setHeader("Access-Control-Allow-Credentials", "true");
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Methods", "GET,OPTIONS,PATCH,DELETE,POST,PUT");
-  res.setHeader(
-    "Access-Control-Allow-Headers",
-    "X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version, Authorization"
-  );
+  applyCorsHeaders(req, res, "GET,OPTIONS,PATCH,DELETE,POST,PUT");
 
   if (req.method === "OPTIONS") {
     return res.status(200).end();
   }
+
+  // Require authenticated session for ALL profile endpoints
+  const authUser = requireAuth(req, res, null, {
+    unauthorized: "Authentication required. Please log in to access your profile."
+  });
+  if (!authUser) return;
 
   let body = req.body;
   if (typeof body === "string") {
@@ -83,113 +68,97 @@ module.exports = async function handler(req, res) {
   body = body || {};
 
   const queryParams = req.query || {};
-  const userId = body.user_id || queryParams.user_id;
-  const username = body.username || queryParams.username;
+  const requestedUid = queryParams.user_id ? parseInt(queryParams.user_id, 10) : null;
+  const requestedUsername = queryParams.username ? String(queryParams.username).trim() : null;
 
   // -------------------------------------------------------------
-  // GET: Fetch doctor or patient profile from MySQL database
+  // GET: Fetch authenticated user's profile (Admin may inspect any ID)
   // -------------------------------------------------------------
   if (req.method === "GET") {
+    if (authUser.role !== "admin") {
+      if (requestedUid && requestedUid !== authUser.user_id) {
+        return res.status(403).json({
+          success: false,
+          error: "forbidden_ownership",
+          message: "Forbidden: You can only view your own profile."
+        });
+      }
+      if (
+        requestedUsername &&
+        authUser.username &&
+        requestedUsername.toLowerCase() !== String(authUser.username).toLowerCase()
+      ) {
+        return res.status(403).json({
+          success: false,
+          error: "forbidden_ownership",
+          message: "Forbidden: You can only view your own profile."
+        });
+      }
+    }
+
     const db = await getDbConnection();
-    if (db) {
-      try {
-        let sql = `
-          SELECT user_id, username, role, email, phone, doctor_name, hospital_name, 
-                 hospital_address, registration_number, doctor_specialization, 
-                 profile_photo, cloudinary_public_id, created_at 
-          FROM users 
-          WHERE user_id = ? OR LOWER(username) = LOWER(?)
+    if (!db) {
+      return res.status(503).json({ success: false, message: "Database unavailable." });
+    }
+
+    try {
+      let sql;
+      let params;
+      if (authUser.role === "admin" && requestedUid) {
+        sql = `
+          SELECT user_id, username, role, email, phone, doctor_name, hospital_name,
+                 hospital_address, registration_number, doctor_specialization,
+                 profile_photo, cloudinary_public_id, created_at
+          FROM users
+          WHERE user_id = ?
           LIMIT 1
         `;
-        const [users] = await db.execute(sql, [safeVal(userId) || 0, safeVal(username) || "admin"]);
+        params = [requestedUid];
+      } else if (authUser.role === "admin" && requestedUsername) {
+        sql = `
+          SELECT user_id, username, role, email, phone, doctor_name, hospital_name,
+                 hospital_address, registration_number, doctor_specialization,
+                 profile_photo, cloudinary_public_id, created_at
+          FROM users
+          WHERE LOWER(username) = LOWER(?)
+          LIMIT 1
+        `;
+        params = [requestedUsername];
+      } else {
+        sql = `
+          SELECT user_id, username, role, email, phone, doctor_name, hospital_name,
+                 hospital_address, registration_number, doctor_specialization,
+                 profile_photo, cloudinary_public_id, created_at
+          FROM users
+          WHERE user_id = ?
+          LIMIT 1
+        `;
+        params = [authUser.user_id];
+      }
 
-        if (users && users.length > 0) {
-          const userRecord = { ...users[0] };
-          const targetUid = userRecord.user_id;
+      const [users] = await db.execute(sql, params);
 
-          const userRole = (userRecord.role || "").toLowerCase();
+      if (users && users.length > 0) {
+        const userRecord = { ...users[0] };
+        const targetUid = userRecord.user_id;
+        const userRole = (userRecord.role || "").toLowerCase();
 
-          // STRICT ADMIN ROLE ISOLATION:
-          // Admin must never load doctor or patient attributes, even if user_id collisions exist in legacy tables.
-          if (userRole === "admin" || userRole === "superadmin") {
-            userRecord.role = "Administrator";
-            userRecord.name = "Multi Therapy Administrator";
-            userRecord.username = userRecord.username || "admin";
-            userRecord.email = userRecord.email || "admin@multitherapy.org";
-            delete userRecord.doctor_id;
-            delete userRecord.doctor_name;
-            delete userRecord.doctor_specialization;
-            delete userRecord.specialization;
-            delete userRecord.specialty;
-            delete userRecord.patient_id;
-            delete userRecord.patient_name;
-            delete userRecord.hospital_name;
-            delete userRecord.hospital_address;
-            delete userRecord.registration_number;
-
-            await db.end();
-            return res.status(200).json({
-              success: true,
-              user: userRecord
-            });
-          }
-
-          // Check if doctor record exists (Doctor / Therapist roles only)
-          if (userRole === "doctor" || userRole === "practitioner" || userRole === "therapist" || userRole === "physiotherapist") {
-            const [docRows] = await db.execute(
-              `SELECT doctor_id, name, specialization, contact, email, gender, profile_photo, cloudinary_public_id, experience_years 
-               FROM doctors WHERE user_id = ? LIMIT 1`,
-              [targetUid]
-            );
-
-            if (docRows && docRows.length > 0) {
-              const doc = docRows[0];
-              userRecord.doctor_id = doc.doctor_id;
-              userRecord.doctor_name = doc.name || userRecord.doctor_name;
-              userRecord.name = doc.name || userRecord.doctor_name;
-              userRecord.specialization = doc.specialization || userRecord.doctor_specialization;
-              userRecord.specialty = userRecord.specialization;
-              userRecord.phone = doc.contact || userRecord.phone;
-              userRecord.email = doc.email || userRecord.email;
-              if (doc.experience_years !== undefined && doc.experience_years !== null) {
-                userRecord.experience_years = parseFloat(doc.experience_years) || 0;
-                userRecord.experience = `${userRecord.experience_years} Years`;
-              }
-              if (doc.profile_photo) {
-                userRecord.profile_photo = doc.profile_photo;
-              }
-              if (doc.cloudinary_public_id) {
-                userRecord.cloudinary_public_id = doc.cloudinary_public_id;
-              }
-            }
-          }
-
-          // Check if patient record exists (Patient role only)
-          if (userRole === "patient") {
-            const [patRows] = await db.execute(
-              `SELECT patient_id, name, contact, email, address, age, gender, profile_photo, cloudinary_public_id 
-               FROM patients WHERE user_id = ? LIMIT 1`,
-              [targetUid]
-            );
-
-            if (patRows && patRows.length > 0) {
-              const pat = patRows[0];
-              userRecord.patient_id = pat.patient_id;
-              userRecord.patient_name = pat.name;
-              userRecord.name = pat.name || userRecord.name;
-              userRecord.phone = pat.contact || userRecord.phone;
-              userRecord.email = pat.email || userRecord.email;
-              userRecord.address = pat.address || userRecord.hospital_address;
-              userRecord.age = pat.age;
-              userRecord.gender = pat.gender;
-              if (pat.profile_photo) {
-                userRecord.profile_photo = pat.profile_photo;
-              }
-              if (pat.cloudinary_public_id) {
-                userRecord.cloudinary_public_id = pat.cloudinary_public_id;
-              }
-            }
-          }
+        // STRICT ADMIN ROLE ISOLATION:
+        if (userRole === "admin" || userRole === "superadmin") {
+          userRecord.role = "Administrator";
+          userRecord.name = "Multi Therapy Administrator";
+          userRecord.username = userRecord.username || "admin";
+          userRecord.email = userRecord.email || "admin@multitherapy.org";
+          delete userRecord.doctor_id;
+          delete userRecord.doctor_name;
+          delete userRecord.doctor_specialization;
+          delete userRecord.specialization;
+          delete userRecord.specialty;
+          delete userRecord.patient_id;
+          delete userRecord.patient_name;
+          delete userRecord.hospital_name;
+          delete userRecord.hospital_address;
+          delete userRecord.registration_number;
 
           await db.end();
           return res.status(200).json({
@@ -197,27 +166,92 @@ module.exports = async function handler(req, res) {
             user: userRecord
           });
         }
-        await db.end();
-      } catch (dbErr) {
-        console.warn("MySQL GET profile query error:", dbErr.message);
-        if (db) { try { await db.end(); } catch (e) {} }
-      }
-    }
 
-    // Fallback: proxy to backend or return graceful response
-    return proxyOrFallback(req, res, body);
+        if (userRole === "doctor" || userRole === "practitioner" || userRole === "therapist" || userRole === "physiotherapist") {
+          const [docRows] = await db.execute(
+            `SELECT doctor_id, name, specialization, contact, email, gender, profile_photo, cloudinary_public_id, experience_years
+             FROM doctors WHERE user_id = ? LIMIT 1`,
+            [targetUid]
+          );
+
+          if (docRows && docRows.length > 0) {
+            const doc = docRows[0];
+            userRecord.doctor_id = doc.doctor_id;
+            userRecord.doctor_name = doc.name || userRecord.doctor_name;
+            userRecord.name = doc.name || userRecord.doctor_name;
+            userRecord.specialization = doc.specialization || userRecord.doctor_specialization;
+            userRecord.specialty = userRecord.specialization;
+            userRecord.phone = doc.contact || userRecord.phone;
+            userRecord.email = doc.email || userRecord.email;
+            if (doc.experience_years !== undefined && doc.experience_years !== null) {
+              userRecord.experience_years = parseFloat(doc.experience_years) || 0;
+              userRecord.experience = `${userRecord.experience_years} Years`;
+            }
+            if (doc.profile_photo) userRecord.profile_photo = doc.profile_photo;
+            if (doc.cloudinary_public_id) userRecord.cloudinary_public_id = doc.cloudinary_public_id;
+          }
+        }
+
+        if (userRole === "patient") {
+          const [patRows] = await db.execute(
+            `SELECT patient_id, name, contact, email, address, age, gender, profile_photo, cloudinary_public_id
+             FROM patients WHERE user_id = ? LIMIT 1`,
+            [targetUid]
+          );
+
+          if (patRows && patRows.length > 0) {
+            const pat = patRows[0];
+            userRecord.patient_id = pat.patient_id;
+            userRecord.patient_name = pat.name;
+            userRecord.name = pat.name || userRecord.name;
+            userRecord.phone = pat.contact || userRecord.phone;
+            userRecord.email = pat.email || userRecord.email;
+            userRecord.address = pat.address || userRecord.hospital_address;
+            userRecord.age = pat.age;
+            userRecord.gender = pat.gender;
+            if (pat.profile_photo) userRecord.profile_photo = pat.profile_photo;
+            if (pat.cloudinary_public_id) userRecord.cloudinary_public_id = pat.cloudinary_public_id;
+          }
+        }
+
+        await db.end();
+        return res.status(200).json({
+          success: true,
+          user: userRecord
+        });
+      }
+
+      await db.end();
+      if (authUser.role === "admin" && (!requestedUid || requestedUid === authUser.user_id)) {
+        return res.status(200).json({
+          success: true,
+          user: {
+            user_id: authUser.user_id,
+            username: authUser.username || "admin",
+            name: "Multi Therapy Administrator",
+            email: authUser.email || "admin@multitherapy.org",
+            role: "Administrator"
+          }
+        });
+      }
+      return res.status(404).json({ success: false, message: "Profile not found." });
+    } catch (dbErr) {
+      console.warn("MySQL GET profile query error:", dbErr.message);
+      if (db) { try { await db.end(); } catch (e) {} }
+      return res.status(500).json({ success: false, message: "Failed to retrieve profile." });
+    }
   }
 
   // -------------------------------------------------------------
   // POST / PUT: Update credentials and profile photo in database
   // -------------------------------------------------------------
   if (req.method === "POST" || req.method === "PUT") {
-    const sessionUser = verifyMtSessionCookie(req);
-    if (!sessionUser || !sessionUser.user_id) {
-      return res.status(401).json({
+    const bodyUid = body.user_id ? parseInt(body.user_id, 10) : null;
+    if (bodyUid && bodyUid !== authUser.user_id && authUser.role !== "admin") {
+      return res.status(403).json({
         success: false,
-        error: "unauthorized",
-        message: "Authentication required. Please log in."
+        error: "forbidden_ownership",
+        message: "Forbidden: Cannot modify another user's profile."
       });
     }
     if (body.profile_photo && typeof body.profile_photo === "string" && body.profile_photo.startsWith("blob:")) {
@@ -228,12 +262,14 @@ module.exports = async function handler(req, res) {
     }
 
     const db = await getDbConnection();
-    if (db) {
-      try {
-        const targetUid = Number(sessionUser.user_id);
-        let role = sessionUser.role || body.role || "patient";
+    if (!db) {
+      return res.status(503).json({ success: false, message: "Database unavailable." });
+    }
+    try {
+      const targetUid = (authUser.role === "admin" && bodyUid) ? bodyUid : authUser.user_id;
+      const role = (authUser.role === "admin" && body.role) ? normalizeRole(body.role) : authUser.role;
 
-        if (targetUid) {
+      if (targetUid) {
           const docName = safeVal(body.doctor_name || body.name);
           const email = safeVal(body.email);
           const phone = safeVal(body.phone || body.contact);
@@ -370,14 +406,13 @@ module.exports = async function handler(req, res) {
             }
           });
         }
-        await db.end();
-      } catch (dbErr) {
-        console.warn("MySQL POST update error:", dbErr.message);
-        if (db) { try { await db.end(); } catch (e) {} }
-      }
+      await db.end();
+      return res.status(404).json({ success: false, message: "Target user not found." });
+    } catch (dbErr) {
+      console.warn("MySQL POST update error:", dbErr.message);
+      if (db) { try { await db.end(); } catch (e) {} }
+      return res.status(500).json({ success: false, message: "Failed to update profile." });
     }
-
-    return proxyOrFallback(req, res, body);
   }
 
   return res.status(405).json({ success: false, message: "Method not allowed." });
