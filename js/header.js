@@ -672,7 +672,7 @@
     }
     if (!document.querySelector('script[src*="sidebar.js"]') && typeof window.renderMultiTherapySidebar !== 'function') {
       const script = document.createElement('script');
-      script.src = getBasePath() + 'js/sidebar.js?v=20261203e';
+      script.src = getBasePath() + 'js/sidebar.js?v=20261203f';
       script.defer = true;
       (document.body || document.documentElement).appendChild(script);
     }
@@ -686,7 +686,7 @@
     }
     if (!document.querySelector('script[src*="admin-notifications.js"]')) {
       const script = document.createElement('script');
-      script.src = getBasePath() + 'js/admin-notifications.js?v=20261203e';
+      script.src = getBasePath() + 'js/admin-notifications.js?v=20261203f';
       script.defer = true;
       (document.body || document.documentElement).appendChild(script);
     }

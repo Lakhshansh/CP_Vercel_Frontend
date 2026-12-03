@@ -958,6 +958,12 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (refreshIcon) refreshIcon.style.animation = "";
       if (btnRefresh) btnRefresh.disabled = false;
       if (btnRefreshText) btnRefreshText.textContent = "Refresh Live Data";
+      if (window.location.hash === "#adminReviewsModerationSection") {
+        const revEl = document.getElementById("adminReviewsModerationSection");
+        if (revEl) {
+          setTimeout(() => revEl.scrollIntoView({ behavior: "smooth", block: "start" }), 120);
+        }
+      }
     }
   }
 

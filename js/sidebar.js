@@ -66,7 +66,7 @@
       { id: 'sb-admin-hosp', label: 'Hospitals & Clinics', icon: '🏥', href: `${base}hospital-subscriptions.html`, match: ['hospital-subscriptions.html', 'hospital-subscriptions', 'hospital-pricing.html', 'hospital-pricing'] },
       { id: 'sb-admin-apt', label: 'Appointments', icon: '📅', href: `${base}appointments.html`, match: ['appointments.html', 'appointments'] },
       { id: 'sb-admin-ts', label: 'Therapy Sessions', icon: '⏱️', href: `${base}therapy-sessions.html`, match: ['therapy-sessions.html', 'therapy-sessions'] },
-      { id: 'sb-admin-rev', label: 'Doctor Reviews & Ratings', icon: '⭐', href: `${base}admin-dashboard.html#adminReviewsModerationSection`, match: [] },
+      { id: 'sb-admin-rev', label: 'Doctor Reviews & Ratings', icon: '⭐', href: `${base}admin-dashboard#adminReviewsModerationSection`, match: [] },
       { id: 'sb-admin-notif', label: 'Notifications', icon: '🔔', href: `${base}admin-notifications.html`, match: ['admin-notifications.html', 'admin-notifications'], badgeId: 'sbAdminNotifBadge' },
       { id: 'sb-admin-pay', label: 'Payments & Confirmation', icon: '💳', href: `${base}admin-payments.html`, match: ['admin-payments.html', 'admin-payment-management.html', 'admin-payment-management', 'admin-refund-management.html', 'admin-refund-management', 'admin-invoice-management.html', 'admin-invoice-management'] },
       { id: 'sb-admin-coup', label: 'Promotional Coupons', icon: '🏷️', href: `${base}admin-coupons.html`, match: ['admin-coupons.html', 'admin-coupons', 'admin-coupon-management.html', 'admin-coupon-management'] },
@@ -90,7 +90,9 @@
       <div class="mt-sidebar-nav">
         <div class="mt-sidebar-section-title">Administration</div>
         ${items.map(it => {
-          const isActive = it.match.includes(activeFile) || it.match.includes(cleanFile) || (it.match.length === 0 && window.location.hash.includes(it.id));
+          const hashPart = (typeof window !== 'undefined' && window.location.hash) ? window.location.hash : '';
+          const hashMatch = hashPart && it.href.includes(hashPart);
+          const isActive = hashMatch || (!hashPart && (it.match.includes(activeFile) || it.match.includes(cleanFile)));
           return `
             <a href="${it.href}" id="${it.id}" class="mt-sidebar-link ${isActive ? 'active' : ''}">
               <span class="icon">${it.icon}</span>
@@ -359,6 +361,24 @@
           if (window.innerWidth <= 991) {
             sidebar.classList.toggle('open');
             overlay.classList.toggle('active');
+          }
+        });
+      }
+
+      const revLink = sidebar.querySelector('#sb-admin-rev');
+      if (revLink) {
+        revLink.addEventListener('click', (e) => {
+          const revSection = document.getElementById('adminReviewsModerationSection');
+          if (revSection) {
+            e.preventDefault();
+            closeSidebar();
+            sidebar.querySelectorAll('.mt-sidebar-link').forEach((l) => l.classList.remove('active'));
+            revLink.classList.add('active');
+            try { history.replaceState(null, '', '#adminReviewsModerationSection'); } catch (_) {}
+            revSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            if (typeof window.loadAdminReviewModeration === 'function') {
+              window.loadAdminReviewModeration();
+            }
           }
         });
       }
