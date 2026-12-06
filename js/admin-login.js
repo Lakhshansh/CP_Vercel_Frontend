@@ -132,9 +132,11 @@ document.addEventListener("DOMContentLoaded", () => {
         let data = null;
 
         // 1. Try dedicated serverless /api/admin/login
+        let shouldFallback = false;
         try {
           const res = await fetch("/api/admin/login", {
             method: "POST",
+            credentials: "include",
             headers: {
               "Content-Type": "application/json",
               "Accept": "application/json"
@@ -145,9 +147,13 @@ document.addEventListener("DOMContentLoaded", () => {
           data = isJson ? await res.json() : null;
 
           if (!res.ok) {
+            if (res.status === 404 || res.status >= 502) shouldFallback = true;
             throw new Error((data && data.message) || `Admin authentication failed (${res.status})`);
           }
         } catch (serverlessErr) {
+          if (!shouldFallback && serverlessErr && serverlessErr.name !== "TypeError") {
+            throw serverlessErr;
+          }
           // If serverless route not found (e.g. running on local python backend), try /api/login
           if (typeof apiRequest === "function") {
             data = await apiRequest("/api/login", {
@@ -179,7 +185,7 @@ document.addEventListener("DOMContentLoaded", () => {
         };
 
         localStorage.setItem("currentUser", JSON.stringify(adminUser));
-        localStorage.setItem("adminRole", "superadmin");
+        localStorage.setItem("adminRole", userRole);
         localStorage.setItem("adminToken", data?.token || "mt_admin_session_active");
         sessionStorage.setItem("admin_logged_in", "true");
 

@@ -121,7 +121,7 @@ img, svg {
    ========================================================================== */
 .mt-navbar,
 .shared-header {
-  background: #06172F !important;
+  background: #0B2B50 !important;
   min-height: var(--mt-header-height);
   padding: 10px 24px;
   box-shadow: 0 4px 20px rgba(6, 23, 47, 0.35) !important;
@@ -217,17 +217,17 @@ img, svg {
 .mt-nav-link:hover,
 .shared-nav-link:hover {
   color: var(--mt-white) !important;
-  background: rgba(255, 255, 255, 0.12);
+  background: #1266D5 !important;
 }
 
 .mt-nav-link.active,
 .shared-nav-link.active {
   color: var(--mt-white) !important;
-  background: #0d6efd !important;
+  background: #1266D5 !important;
   border-radius: 9999px !important;
   padding: 6px 18px !important;
   font-weight: 700 !important;
-  box-shadow: 0 2px 10px rgba(13, 110, 253, 0.4);
+  box-shadow: 0 2px 10px rgba(18, 102, 213, 0.45);
 }
 
 /* Clinical Dropdown */

@@ -196,8 +196,8 @@
       } else if (normalizedRole === 'admin') {
         displayName = (user.name && !user.name.toLowerCase().startsWith('dr.') && !user.name.toLowerCase().includes('lakhshansh')) ? user.name : 'Multi Therapy Administrator';
         displayRole = 'Administrator';
-        profileUrl = 'admin-dashboard.html#adminProfileSection';
-        settingsUrl = 'admin-users.html';
+        profileUrl = 'admin-profile.html';
+        settingsUrl = 'admin-profile.html#securitySettings';
         dashboardUrl = 'admin-dashboard.html';
         dashboardName = 'Admin Dashboard';
         dashboardHint = 'Admin Portal';
@@ -215,9 +215,11 @@
     const cleanName = displayName.replace(/^Dr\.?\s*/i, '').trim();
     const initial = (normalizedRole === 'admin' ? 'A' : (cleanName.charAt(0) || displayName.charAt(0) || 'U')).toUpperCase();
 
-    // Admin accounts NEVER display doctor/patient profile photos; never use a generic shared fallback key
+    // Admin accounts load only their own uploaded profile_photo (never doctor/patient fallback keys)
     const docKey = (user && (user.user_id || user.username)) ? ('mt_doc_photo_' + (user.user_id || user.username)) : null;
-    const rawPhoto = (normalizedRole === 'admin') ? null : (user && (user.profile_photo || user.photo || user.profile_photo_url || ((normalizedRole === 'doctor' && storage && docKey) ? storage.getItem(docKey) : null)));
+    const rawPhoto = (normalizedRole === 'admin')
+      ? (user && user.profile_photo ? user.profile_photo : null)
+      : (user && (user.profile_photo || user.photo || user.profile_photo_url || ((normalizedRole === 'doctor' && storage && docKey) ? storage.getItem(docKey) : null)));
     const hasPhoto = !!(rawPhoto && typeof rawPhoto === 'string' && rawPhoto.trim() !== '' &&
       !rawPhoto.includes('doctor-avatar.svg') && !rawPhoto.includes('patient-avatar.svg') &&
       !rawPhoto.includes('undefined') && !rawPhoto.includes('null'));
@@ -269,9 +271,89 @@
     const profileHref = `${base}${auth.profileUrl}`;
     const settingsHref = `${base}${auth.settingsUrl}`;
     const dashboardHref = `${base}${auth.dashboardUrl}`;
-    const patientsLink = (auth.isLoggedIn && (auth.role === 'doctor' || auth.role === 'therapist' || auth.role === 'admin'))
-      ? `${base}patients.html`
-      : `${base}login.html?redirect=patients.html`;
+
+    // Protected Dashboard Route Guard (blocks unauthorized guests / wrong roles)
+    if (typeof window !== 'undefined') {
+      const roleDashMap = {
+        patient: `${base}patient-home.html`,
+        doctor: `${base}doctor-home.html`,
+        therapist: `${base}therapist-dashboard.html`,
+        admin: `${base}admin-dashboard.html`
+      };
+      if (isPatientHome && (!auth.isLoggedIn || auth.role !== 'patient')) {
+        window.location.replace(!auth.isLoggedIn ? `${base}patient-login.html?redirect=patient-home.html` : (roleDashMap[auth.role] || `${base}index.html`));
+        return '';
+      }
+      if (isDoctorHome && (!auth.isLoggedIn || auth.role !== 'doctor')) {
+        window.location.replace(!auth.isLoggedIn ? `${base}doctor-login.html?redirect=doctor-home.html` : (roleDashMap[auth.role] || `${base}index.html`));
+        return '';
+      }
+      if (isTherapistDash && (!auth.isLoggedIn || auth.role !== 'therapist')) {
+        window.location.replace(!auth.isLoggedIn ? `${base}login.html?redirect=therapist-dashboard.html` : (roleDashMap[auth.role] || `${base}index.html`));
+        return '';
+      }
+    }
+
+    // Role-Aware Clinical Management Submenu Builder
+    function buildClinicalDropdown() {
+      const role = auth.isLoggedIn ? auth.role : 'guest';
+      let links = [];
+      if (role === 'guest') {
+        links = [
+          { href: `${base}doctors.html`, icon: '👨‍⚕️', text: 'Doctors', active: isDoc, id: 'dropDoctors' },
+          { href: `${base}therapists.html`, icon: '🧑‍⚕️', text: 'Therapists', active: isTp, id: 'dropTherapists' },
+          { href: `${base}exercises.html`, icon: '🏃', text: 'Exercises', active: isEx, id: 'dropExercises' }
+        ];
+      } else if (role === 'patient') {
+        links = [
+          { href: `${base}doctors.html`, icon: '👨‍⚕️', text: 'Doctors', active: isDoc, id: 'dropDoctors' },
+          { href: `${base}therapists.html`, icon: '🧑‍⚕️', text: 'Therapists', active: isTp, id: 'dropTherapists' },
+          { href: `${base}patient-appointments.html`, icon: '📅', text: 'Appointments', active: isApt, id: 'dropAppointments' },
+          { href: `${base}exercises.html`, icon: '🏃', text: 'Exercises', active: isEx, id: 'dropExercises' }
+        ];
+      } else if (role === 'doctor') {
+        links = [
+          { href: `${base}patients.html`, icon: '👥', text: 'Patients', active: isPt, id: 'dropPatients' },
+          { href: `${base}doctor-appointments.html`, icon: '📅', text: 'Appointments', active: isApt, id: 'dropAppointments' },
+          { href: `${base}therapy-sessions.html`, icon: '💪', text: 'Therapy Sessions', active: isTs, id: 'dropTherapySessions' },
+          { href: `${base}exercises.html`, icon: '🏃', text: 'Exercises', active: isEx, id: 'dropExercises' }
+        ];
+      } else if (role === 'therapist') {
+        links = [
+          { href: `${base}therapy-sessions.html`, icon: '💪', text: 'Therapy Sessions', active: isTs, id: 'dropTherapySessions' },
+          { href: `${base}patients.html`, icon: '👥', text: 'Patients', active: isPt, id: 'dropPatients' },
+          { href: `${base}doctor-appointments.html`, icon: '📅', text: 'Appointments', active: isApt, id: 'dropAppointments' },
+          { href: `${base}exercises.html`, icon: '🏃', text: 'Exercises', active: isEx, id: 'dropExercises' }
+        ];
+      } else {
+        links = [
+          { href: `${base}doctors.html`, icon: '👨‍⚕️', text: 'Doctors', active: isDoc, id: 'dropDoctors' },
+          { href: `${base}patients.html`, icon: '👥', text: 'Patients', active: isPt, id: 'dropPatients' },
+          { href: `${base}therapists.html`, icon: '🧑‍⚕️', text: 'Therapists', active: isTp, id: 'dropTherapists' },
+          { href: `${base}appointments.html`, icon: '📅', text: 'Appointments', active: isApt, id: 'dropAppointments' },
+          { href: `${base}therapy-sessions.html`, icon: '💪', text: 'Therapy Sessions', active: isTs, id: 'dropTherapySessions' },
+          { href: `${base}exercises.html`, icon: '🏃', text: 'Exercises', active: isEx, id: 'dropExercises' }
+        ];
+      }
+      return `
+        <li class="nav-item-dropdown ${isClinical ? 'active' : ''}">
+          <a href="javascript:void(0)" class="nav-dropdown-toggle shared-nav-link mt-nav-link ${isClinical ? 'active' : ''}" aria-haspopup="true" aria-expanded="false" id="navClinicalDropdown">
+            <span>Clinical Management</span>
+            <svg class="dropdown-arrow-icon" viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2.5 4.5L6 8L9.5 4.5"></path>
+            </svg>
+          </a>
+          <div class="nav-dropdown-menu" aria-label="Clinical Management Submenu">
+            ${links.map(l => `
+              <a href="${l.href}" class="nav-dropdown-link ${l.active ? 'active' : ''}" id="${l.id}">
+                <span class="nav-dropdown-icon">${l.icon}</span>
+                <span class="nav-dropdown-text">${l.text}</span>
+              </a>
+            `).join('')}
+          </div>
+        </li>
+      `;
+    }
 
     return `
     <div class="shared-header-inner mt-navbar-inner">
@@ -288,192 +370,40 @@
       <!-- Center Navigation Links (Role-Aware) -->
       <nav class="shared-nav-center mt-nav-center" aria-label="Main Navigation">
         <ul class="shared-nav-list mt-nav-list" id="navMenu">
-          ${!auth.isLoggedIn && !isDashboard ? `
-            <!-- GUEST / LOGGED-OUT NAVIGATION (on public pages) -->
-            ${isHome || isPatientLogin || isDoctorLogin ? `
-              <!-- HOME, PATIENT LOGIN & DOCTOR LOGIN NAVIGATION -->
-              <li><a href="${base}index.html" class="shared-nav-link mt-nav-link ${isHome ? 'active' : ''}" id="navHome">Home</a></li>
-              <li><a href="${base}index.html#services" class="shared-nav-link mt-nav-link" id="navServices">Services</a></li>
-              <li><a href="${base}index.html#about" class="shared-nav-link mt-nav-link" id="navAbout">About</a></li>
-              <li><a href="${base}login.html" class="shared-nav-link mt-nav-link ${isPatientLogin ? 'active' : ''}" id="navPatientLogin">Patient Login</a></li>
-              <li><a href="${base}doctor-login.html" class="shared-nav-link mt-nav-link ${isDoctorLogin ? 'active' : ''}" id="navDoctorLogin">Doctor Login</a></li>
-              <li><a href="${base}admin-login.html" class="shared-nav-link mt-nav-link" id="navAdminLogin">Admin Login</a></li>
-              <li class="d-md-none"><a href="${base}index.html#contact" class="shared-nav-link mt-nav-link" id="navContact">Contact</a></li>
-            ` : isAdminLogin ? `
-              <!-- ADMIN LOGIN PAGE NAVIGATION ONLY -->
-              <li><a href="${base}index.html" class="shared-nav-link mt-nav-link" id="navHome">Home</a></li>
-              <li><a href="${base}index.html#services" class="shared-nav-link mt-nav-link" id="navServices">Services</a></li>
-              <li><a href="${base}index.html#about" class="shared-nav-link mt-nav-link" id="navAbout">About</a></li>
-              <li><a href="${base}login.html" class="shared-nav-link mt-nav-link" id="navPatientLogin">Patient Login</a></li>
-              <li><a href="${base}doctor-login.html" class="shared-nav-link mt-nav-link" id="navDoctorLogin">Doctor Login</a></li>
-              <li class="d-md-none"><a href="${base}index.html#contact" class="shared-nav-link mt-nav-link" id="navContact">Contact</a></li>
-            ` : isSignup ? `
-              <!-- SIGNUP PAGES NAVIGATION ONLY (doctor-signup.html & Patient-SignUP.html) -->
-              <li><a href="${base}index.html" class="shared-nav-link mt-nav-link" id="navHome">Home</a></li>
-              <li><a href="${base}login.html" class="shared-nav-link mt-nav-link" id="navPatientLogin">Patient Login</a></li>
-              <li><a href="${base}doctor-login.html" class="shared-nav-link mt-nav-link" id="navDoctorLogin">Doctor Login</a></li>
-              <li><a href="${base}admin-login.html" class="shared-nav-link mt-nav-link" id="navAdminLogin">Admin Login</a></li>
-              <li class="d-md-none"><a href="${base}index.html#contact" class="shared-nav-link mt-nav-link" id="navContact">Contact</a></li>
-            ` : `
-              <!-- NON-HOMEPAGE GUEST NAVIGATION (Directory & General Pages) -->
-              <li><a href="${base}index.html" class="shared-nav-link mt-nav-link ${isHome ? 'active' : ''}" id="navHome">Home</a></li>
-              <li><a href="${base}patient-home.html" class="shared-nav-link mt-nav-link" id="navPatientHome">Patient Home</a></li>
-              <li><a href="${base}doctor-home.html" class="shared-nav-link mt-nav-link" id="navDoctorHome">Doctor Home</a></li>
-
-              <!-- Clinical Management Dropdown -->
-              <li class="nav-item-dropdown ${isClinical ? 'active' : ''}">
-                <a href="javascript:void(0)" class="nav-dropdown-toggle shared-nav-link mt-nav-link ${isClinical ? 'active' : ''}" aria-haspopup="true" aria-expanded="false" id="navClinicalDropdown">
-                  <span>Clinical Management</span>
-                  <svg class="dropdown-arrow-icon" viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M2.5 4.5L6 8L9.5 4.5"></path>
-                  </svg>
-                </a>
-                <div class="nav-dropdown-menu" aria-label="Clinical Management Submenu">
-                  <a href="${base}doctors.html" class="nav-dropdown-link ${isDoc ? 'active' : ''}" id="dropDoctors">
-                    <span class="nav-dropdown-icon">👨‍⚕️</span>
-                    <span class="nav-dropdown-text">Doctors</span>
-                  </a>
-                  <a href="${patientsLink}" class="nav-dropdown-link ${isPt ? 'active' : ''}" id="dropPatients">
-                    <span class="nav-dropdown-icon">👥</span>
-                    <span class="nav-dropdown-text">Patients</span>
-                  </a>
-                  <a href="${base}therapists.html" class="nav-dropdown-link ${isTp ? 'active' : ''}" id="dropTherapists">
-                    <span class="nav-dropdown-icon">👨‍⚕️</span>
-                    <span class="nav-dropdown-text">Therapists</span>
-                  </a>
-                  <a href="${base}patient-appointments.html" class="nav-dropdown-link ${isApt ? 'active' : ''}" id="dropAppointments">
-                    <span class="nav-dropdown-icon">📅</span>
-                    <span class="nav-dropdown-text">Appointments</span>
-                  </a>
-                  <a href="${base}therapy-sessions.html" class="nav-dropdown-link ${isTs ? 'active' : ''}" id="dropTherapySessions">
-                    <span class="nav-dropdown-icon">💪</span>
-                    <span class="nav-dropdown-text">Therapy Sessions</span>
-                  </a>
-                  <a href="${base}exercises.html" class="nav-dropdown-link ${isEx ? 'active' : ''}" id="dropExercises">
-                    <span class="nav-dropdown-icon">🏃</span>
-                    <span class="nav-dropdown-text">Exercises</span>
-                  </a>
-                </div>
-              </li>
-
-              ${!isLoginPage ? `
-                <li><a href="${base}patient-login.html" class="shared-nav-link mt-nav-link ${isPatientLogin ? 'active' : ''}" id="navPatientLogin">Patient Login</a></li>
-                <li><a href="${base}doctor-login.html" class="shared-nav-link mt-nav-link ${isDoctorLogin ? 'active' : ''}" id="navDoctorLogin">Doctor Login</a></li>
-                <li><a href="${base}admin-login.html" class="shared-nav-link mt-nav-link ${isAdminLogin ? 'active' : ''}" id="navAdminLogin">Admin Login</a></li>
-              ` : ''}
-            `}
-          ` : ''}
-
-          ${!auth.isLoggedIn && isPatientHome ? `
-            <!-- GUEST / INITIAL DOM ON PATIENT HOME: Show ONLY Patient Home -->
-            <li><a href="${base}patient-home.html" class="shared-nav-link mt-nav-link active" id="navPatientHome" title="Patient Home">Patient Home</a></li>
-          ` : ''}
-
-          ${!auth.isLoggedIn && isDoctorHome ? `
-            <!-- GUEST / INITIAL DOM ON DOCTOR HOME: Show ONLY Doctor Home and Clinical Management -->
-            <li><a href="${base}doctor-home.html" class="shared-nav-link mt-nav-link active" id="navDoctorHome" title="Doctor Home">Doctor Home</a></li>
-            <li class="nav-item-dropdown ${isClinical ? 'active' : ''}">
-              <a href="javascript:void(0)" class="nav-dropdown-toggle shared-nav-link mt-nav-link ${isClinical ? 'active' : ''}" aria-haspopup="true" aria-expanded="false" id="navClinicalDropdown">
-                <span>Clinical Management</span>
-                <svg class="dropdown-arrow-icon" viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M2.5 4.5L6 8L9.5 4.5"></path>
-                </svg>
-              </a>
-              <div class="nav-dropdown-menu" aria-label="Clinical Management Submenu">
-                <a href="${base}patients.html" class="nav-dropdown-link" id="dropPatients">
-                  <span class="nav-dropdown-icon">👥</span>
-                  <span class="nav-dropdown-text">Patients</span>
-                </a>
-                <a href="${base}doctor-appointments.html" class="nav-dropdown-link" id="dropAppointments">
-                  <span class="nav-dropdown-icon">📅</span>
-                  <span class="nav-dropdown-text">Appointments</span>
-                </a>
-                <a href="${base}therapy-sessions.html" class="nav-dropdown-link" id="dropTherapySessions">
-                  <span class="nav-dropdown-icon">💪</span>
-                  <span class="nav-dropdown-text">Therapy Sessions</span>
-                </a>
-                <a href="${base}exercises.html" class="nav-dropdown-link" id="dropExercises">
-                  <span class="nav-dropdown-icon">🏃</span>
-                  <span class="nav-dropdown-text">Exercises</span>
-                </a>
-              </div>
-            </li>
+          ${!auth.isLoggedIn ? `
+            <!-- PUBLIC / LOGGED-OUT NAVIGATION (No Patient Home or Doctor Home) -->
+            <li><a href="${base}index.html" class="shared-nav-link mt-nav-link ${isHome ? 'active' : ''}" id="navHome">Home</a></li>
+            <li><a href="${base}index.html#services" class="shared-nav-link mt-nav-link" id="navServices">Services</a></li>
+            <li><a href="${base}about.html" class="shared-nav-link mt-nav-link ${activeKey === 'about' ? 'active' : ''}" id="navAbout">About</a></li>
+            ${buildClinicalDropdown()}
+            <li><a href="${base}contact.html" class="shared-nav-link mt-nav-link ${activeKey === 'contact' ? 'active' : ''}" id="navContact">Contact</a></li>
+            <li><a href="${base}patient-login.html" class="shared-nav-link mt-nav-link ${isPatientLogin ? 'active' : ''}" id="navPatientLogin">Patient Login</a></li>
+            <li><a href="${base}doctor-login.html" class="shared-nav-link mt-nav-link ${isDoctorLogin ? 'active' : ''}" id="navDoctorLogin">Doctor Login</a></li>
+            <li><a href="${base}admin-login.html" class="shared-nav-link mt-nav-link ${isAdminLogin ? 'active' : ''}" id="navAdminLogin">Admin Login</a></li>
           ` : ''}
 
           ${auth.isLoggedIn && auth.role === 'doctor' ? `
-            <!-- DOCTOR NAVIGATION: Show Doctor Home and Clinical Management -->
+            <!-- DOCTOR NAVIGATION -->
             <li><a href="${base}doctor-home.html" class="shared-nav-link mt-nav-link ${isDoctorHome ? 'active' : ''}" id="navDoctorHome" title="Doctor Home">Doctor Home</a></li>
-
-            <!-- Clinical Management Dropdown -->
-            <li class="nav-item-dropdown ${isClinical ? 'active' : ''}">
-              <a href="javascript:void(0)" class="nav-dropdown-toggle shared-nav-link mt-nav-link ${isClinical ? 'active' : ''}" aria-haspopup="true" aria-expanded="false" id="navClinicalDropdown">
-                <span>Clinical Management</span>
-                <svg class="dropdown-arrow-icon" viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M2.5 4.5L6 8L9.5 4.5"></path>
-                </svg>
-              </a>
-              <div class="nav-dropdown-menu" aria-label="Clinical Management Submenu">
-                <a href="${base}patients.html" class="nav-dropdown-link ${isPt ? 'active' : ''}" id="dropPatients">
-                  <span class="nav-dropdown-icon">👥</span>
-                  <span class="nav-dropdown-text">Patients</span>
-                </a>
-                <a href="${base}doctor-appointments.html" class="nav-dropdown-link ${isApt ? 'active' : ''}" id="dropAppointments">
-                  <span class="nav-dropdown-icon">📅</span>
-                  <span class="nav-dropdown-text">Appointments</span>
-                </a>
-                <a href="${base}therapy-sessions.html" class="nav-dropdown-link ${isTs ? 'active' : ''}" id="dropTherapySessions">
-                  <span class="nav-dropdown-icon">💪</span>
-                  <span class="nav-dropdown-text">Therapy Sessions</span>
-                </a>
-                <a href="${base}exercises.html" class="nav-dropdown-link ${isEx ? 'active' : ''}" id="dropExercises">
-                  <span class="nav-dropdown-icon">🏃</span>
-                  <span class="nav-dropdown-text">Exercises</span>
-                </a>
-              </div>
-            </li>
+            ${buildClinicalDropdown()}
           ` : ''}
 
           ${auth.isLoggedIn && auth.role === 'therapist' ? `
-            <!-- THERAPIST NAVIGATION: Show Therapist Dashboard and Clinical Management -->
+            <!-- THERAPIST NAVIGATION -->
             <li><a href="${base}therapist-dashboard.html" class="shared-nav-link mt-nav-link ${isTherapistDash ? 'active' : ''}" id="navTherapistHome" title="Therapist Dashboard">Therapist Dashboard</a></li>
-
-            <!-- Clinical Management Dropdown -->
-            <li class="nav-item-dropdown ${isClinical ? 'active' : ''}">
-              <a href="javascript:void(0)" class="nav-dropdown-toggle shared-nav-link mt-nav-link ${isClinical ? 'active' : ''}" aria-haspopup="true" aria-expanded="false" id="navClinicalDropdown">
-                <span>Clinical Management</span>
-                <svg class="dropdown-arrow-icon" viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M2.5 4.5L6 8L9.5 4.5"></path>
-                </svg>
-              </a>
-              <div class="nav-dropdown-menu" aria-label="Clinical Management Submenu">
-                <a href="${base}therapy-sessions.html" class="nav-dropdown-link ${isTs ? 'active' : ''}" id="dropTherapySessions">
-                  <span class="nav-dropdown-icon">💪</span>
-                  <span class="nav-dropdown-text">Therapy Sessions</span>
-                </a>
-                <a href="${base}patients.html" class="nav-dropdown-link ${isPt ? 'active' : ''}" id="dropPatients">
-                  <span class="nav-dropdown-icon">👥</span>
-                  <span class="nav-dropdown-text">Patients</span>
-                </a>
-                <a href="${base}doctor-appointments.html" class="nav-dropdown-link ${isApt ? 'active' : ''}" id="dropAppointments">
-                  <span class="nav-dropdown-icon">📅</span>
-                  <span class="nav-dropdown-text">Appointments</span>
-                </a>
-                <a href="${base}exercises.html" class="nav-dropdown-link ${isEx ? 'active' : ''}" id="dropExercises">
-                  <span class="nav-dropdown-icon">🏃</span>
-                  <span class="nav-dropdown-text">Exercises</span>
-                </a>
-              </div>
-            </li>
+            ${buildClinicalDropdown()}
           ` : ''}
 
           ${auth.isLoggedIn && auth.role === 'admin' ? `
-            <!-- ADMIN NAVIGATION: Show ONLY Admin Dashboard -->
+            <!-- ADMIN NAVIGATION -->
             <li><a href="${base}admin-dashboard.html" class="shared-nav-link mt-nav-link ${isAdminDash ? 'active' : ''}" id="navAdminDash" title="Admin Dashboard">Admin Dashboard</a></li>
+            ${buildClinicalDropdown()}
           ` : ''}
 
           ${auth.isLoggedIn && auth.role === 'patient' ? `
-            <!-- PATIENT NAVIGATION: Show ONLY Patient Home -->
+            <!-- PATIENT NAVIGATION -->
             <li><a href="${base}patient-home.html" class="shared-nav-link mt-nav-link ${isPatientHome ? 'active' : ''}" id="navPatientHome" title="Patient Home">Patient Home</a></li>
+            ${buildClinicalDropdown()}
           ` : ''}
         </ul>
       </nav>

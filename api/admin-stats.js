@@ -5,6 +5,21 @@ const https = require("https");
 const { handleSuperAdminRoutes, handlePublicSubscriptionRoutes } = require("../lib/admin-super-api");
 const { createAdminNotification, handleAdminNotificationsRoute } = require("../lib/admin-notifications");
 const { requireAuth, CLINICAL_ROLES, applyCorsHeaders } = require("../lib/auth-middleware");
+const {
+  isSuperAdminUser,
+  recordAuditLog,
+  handleAdminPagesRoutes,
+  handleAdminContentRoutes,
+  handlePublicCmsRoutes,
+  handleAdminTherapistsRoutes,
+  handleAdminHospitalsRoutes,
+  handleAdminAuditLogsRoutes,
+  handleAdminSettingsRoutes,
+  handleAdminBroadcastRoutes,
+  handleAdminProfileRoutes,
+  handleAdminSetupRoutes
+} = require("../lib/admin-cms-api");
+const { handleAdminReportsRoutes } = require("../lib/admin-reports-api");
 
 function sendDoctorVerificationEmail(toEmail, doctorName, statusType, details = {}) {
   return new Promise((resolve) => {
@@ -245,6 +260,28 @@ module.exports = async function handler(req, res) {
     return handleViewDoctorDoc(req, res);
   }
 
+  if (action === "cms-public" || reqUrl.includes("/api/cms/public")) {
+    const pubConn = await getDbConnection();
+    return handlePublicCmsRoutes(req, res, pubConn);
+  }
+
+  // First-time Admin Password Setup (token-verified GET/POST, or Super Admin invite)
+  if (action === "setup-password" || reqUrl.includes("/api/admin/setup-password")) {
+    const bodyObj = parseJsonBody(req);
+    const subOp = String((req.query && req.query.op) || bodyObj.action || "").toLowerCase();
+    let inviter = null;
+    if (req.method === "POST" && subOp === "invite") {
+      inviter = requireAuth(req, res, ["admin"], {
+        unauthorized: "Authentication required to issue Admin setup invitations.",
+        forbidden: "Forbidden: Only Super Admin can issue Admin setup invitations."
+      });
+      if (!inviter) return;
+    }
+    const sc = await getDbConnection();
+    if (!sc) return res.status(503).json({ success: false, message: "Database unavailable." });
+    return handleAdminSetupRoutes(req, res, sc, inviter);
+  }
+
   // Admin Notifications API (Strictly authorized Admins only)
   if (action === "notifications" || reqUrl.includes("/api/admin/notifications")) {
     return handleAdminNotificationsRoute(req, res, getDbConnection);
@@ -257,10 +294,59 @@ module.exports = async function handler(req, res) {
   if (!adminUser) return;
 
   // -------------------------------------------------------------
+  // Dispatch: Extended Admin Management System Routes
+  // -------------------------------------------------------------
+  if (action === "pages" || reqUrl.includes("/admin/pages")) {
+    const c = await getDbConnection();
+    if (!c) return res.status(503).json({ success: false, message: "Database unavailable." });
+    return handleAdminPagesRoutes(req, res, c, adminUser);
+  }
+  if (action === "content" || reqUrl.includes("/admin/content")) {
+    const c = await getDbConnection();
+    if (!c) return res.status(503).json({ success: false, message: "Database unavailable." });
+    return handleAdminContentRoutes(req, res, c, adminUser);
+  }
+  if (action === "admin-therapists" || reqUrl.includes("/admin/therapists")) {
+    const c = await getDbConnection();
+    if (!c) return res.status(503).json({ success: false, message: "Database unavailable." });
+    return handleAdminTherapistsRoutes(req, res, c, adminUser);
+  }
+  if (action === "hospitals" || reqUrl.includes("/admin/hospitals")) {
+    const c = await getDbConnection();
+    if (!c) return res.status(503).json({ success: false, message: "Database unavailable." });
+    return handleAdminHospitalsRoutes(req, res, c);
+  }
+  if (action === "audit-logs" || reqUrl.includes("/admin/audit-logs")) {
+    const c = await getDbConnection();
+    if (!c) return res.status(503).json({ success: false, message: "Database unavailable." });
+    return handleAdminAuditLogsRoutes(req, res, c);
+  }
+  if (action === "settings" || reqUrl.includes("/admin/settings")) {
+    const c = await getDbConnection();
+    if (!c) return res.status(503).json({ success: false, message: "Database unavailable." });
+    return handleAdminSettingsRoutes(req, res, c, adminUser);
+  }
+  if (action === "broadcast" || reqUrl.includes("/admin/broadcast")) {
+    const c = await getDbConnection();
+    if (!c) return res.status(503).json({ success: false, message: "Database unavailable." });
+    return handleAdminBroadcastRoutes(req, res, c, adminUser);
+  }
+  if (action === "reports" || reqUrl.includes("/admin/reports")) {
+    const c = await getDbConnection();
+    if (!c) return res.status(503).json({ success: false, message: "Database unavailable." });
+    return handleAdminReportsRoutes(req, res, c);
+  }
+  if (action === "admin-profile" || reqUrl.includes("/admin/profile")) {
+    const c = await getDbConnection();
+    if (!c) return res.status(503).json({ success: false, message: "Database unavailable." });
+    return handleAdminProfileRoutes(req, res, c, adminUser);
+  }
+
+  // -------------------------------------------------------------
   // Dispatch: Admin Users Management (/api/admin/users)
   // -------------------------------------------------------------
   if (action === "users" || reqUrl.includes("/admin/users")) {
-    return handleAdminUsers(req, res);
+    return handleAdminUsers(req, res, adminUser);
   }
   if (action === "doctors" || reqUrl.includes("/api/doctors")) {
     return handleAdminDoctors(req, res);
@@ -506,6 +592,24 @@ module.exports = async function handler(req, res) {
       created_at: p.created_at
     }));
 
+    let totalUsers = 0;
+    let totalHospitals = 0;
+    let pendingTherapists = 0;
+    let completedAppointments = 0;
+    let cancelledAppointments = 0;
+    let expiredSubscriptions = 0;
+    let totalRevenue = 0;
+    let pendingPayments = 0;
+
+    try { const [[u]] = await conn.query("SELECT COUNT(*) AS total FROM users"); totalUsers = Number(u?.total || 0); } catch (_) {}
+    try { const [[h]] = await conn.query("SELECT COUNT(*) AS total FROM users WHERE LOWER(COALESCE(role,'')) IN ('hospital','clinic') OR (hospital_name IS NOT NULL AND hospital_name != '')"); totalHospitals = Number(h?.total || 0); } catch (_) {}
+    try { const [[pt]] = await conn.query("SELECT COUNT(*) AS total FROM therapists WHERE COALESCE(otp_verified,0) = 0 OR LOWER(COALESCE(verification_status,'pending')) NOT IN ('verified','approved')"); pendingTherapists = Number(pt?.total || 0); } catch (_) {}
+    try { const [[ca]] = await conn.query("SELECT COUNT(*) AS total FROM appointments WHERE LOWER(COALESCE(status,'')) LIKE '%complet%'"); completedAppointments = Number(ca?.total || 0); } catch (_) {}
+    try { const [[xa]] = await conn.query("SELECT COUNT(*) AS total FROM appointments WHERE LOWER(COALESCE(status,'')) LIKE '%cancel%' OR LOWER(COALESCE(status,'')) LIKE '%reject%'"); cancelledAppointments = Number(xa?.total || 0); } catch (_) {}
+    try { const [[es]] = await conn.query("SELECT COUNT(*) AS total FROM subscriptions WHERE LOWER(status) = 'expired'"); expiredSubscriptions = Number(es?.total || 0); } catch (_) {}
+    try { const [[rev]] = await conn.query("SELECT COALESCE(SUM(amount), 0) AS total FROM payments WHERE LOWER(status) IN ('captured','paid','completed')"); totalRevenue = Number(rev?.total || 0); } catch (_) {}
+    try { const [[pp]] = await conn.query("SELECT COUNT(*) AS total FROM payments WHERE LOWER(status) IN ('created','pending','authorized')"); pendingPayments = Number(pp?.total || 0); } catch (_) {}
+
     await conn.end();
 
     return res.status(200).json({
@@ -513,20 +617,28 @@ module.exports = async function handler(req, res) {
       is_live_data: true,
       data_source_label: "Live TiDB Cloud Database",
       admin_profile: {
-        user_id: 1,
+        user_id: adminUser.user_id || 1,
         name: "Multi Therapy Administrator",
-        username: "admin",
-        role: "Administrator",
-        email: "admin@multitherapy.org"
+        username: adminUser.username || "admin",
+        role: isSuperAdminUser(adminUser) ? "Super Admin" : "Administrator",
+        email: adminUser.email || "admin@multitherapy.org"
       },
       summary: {
+        total_users: totalUsers,
         total_patients: totalPatients,
         total_doctors: totalDoctors,
-        pending_doctors: pendingDoctors,
         total_therapists: totalTherapists,
+        total_hospitals: totalHospitals,
+        pending_doctors: pendingDoctors,
+        pending_therapists: pendingTherapists,
         total_appointments: totalAppointments,
+        completed_appointments: completedAppointments,
+        cancelled_appointments: cancelledAppointments,
         total_sessions: totalSessions,
-        active_subscriptions: activeSubscriptions
+        active_subscriptions: activeSubscriptions,
+        expired_subscriptions: expiredSubscriptions,
+        total_revenue: totalRevenue,
+        pending_payments: pendingPayments
       },
       patient_analytics: {
         gender_distribution: genderDist,
@@ -582,7 +694,7 @@ function parseJsonBody(req) {
   return body && typeof body === "object" ? body : {};
 }
 
-async function handleAdminUsers(req, res) {
+async function handleAdminUsers(req, res, adminUser = null) {
   if (!["GET", "POST", "PUT", "DELETE"].includes(req.method)) {
     return res.status(405).json({
       success: false,
@@ -749,8 +861,23 @@ async function handleAdminUsers(req, res) {
       const fullName = (body.full_name || body.name || username).toString().trim();
       const phone = (body.phone || "").toString().trim();
       const rawRole = (body.role || existing[0].role || "Patient").toString().trim();
-      const roleMap = { patient: "Patient", doctor: "Doctor", therapist: "Therapist", admin: "Admin" };
+      const roleMap = { patient: "Patient", doctor: "Doctor", therapist: "Therapist", hospital: "Hospital", admin: "Admin", superadmin: "SuperAdmin" };
       const normalizedRole = roleMap[rawRole.toLowerCase()] || rawRole;
+      const existingRoleLower = String(existing[0].role || "").toLowerCase();
+      const targetRoleLower = String(normalizedRole || "").toLowerCase();
+      if (
+        (existingRoleLower === "admin" || existingRoleLower === "superadmin" || targetRoleLower === "admin" || targetRoleLower === "superadmin") &&
+        !isSuperAdminUser(adminUser)
+      ) {
+        await conn.end();
+        return res.status(403).json({
+          success: false,
+          error: "super_admin_required",
+          message: "Forbidden: Only Super Admin can manage Admin roles or escalate administrative privileges."
+        });
+      }
+      const accountStatus = body.account_status ? String(body.account_status).trim().toLowerCase() : null;
+      const isVerified = body.is_verified !== undefined ? (body.is_verified ? 1 : 0) : null;
 
       const [dups] = await conn.execute(
         "SELECT user_id FROM users WHERE (LOWER(username) = LOWER(?) OR LOWER(email) = LOWER(?)) AND user_id != ? LIMIT 1",
@@ -762,9 +889,10 @@ async function handleAdminUsers(req, res) {
       }
 
       await conn.execute(
-        "UPDATE users SET username = ?, email = ?, role = ?, phone = ?, doctor_name = ? WHERE user_id = ?",
-        [username, email, normalizedRole, phone || null, fullName, userId]
+        "UPDATE users SET username = ?, email = ?, role = ?, phone = ?, doctor_name = ?, account_status = COALESCE(?, account_status), is_verified = COALESCE(?, is_verified) WHERE user_id = ?",
+        [username, email, normalizedRole, phone || null, fullName, accountStatus, isVerified, userId]
       );
+      await recordAuditLog(conn, adminUser, "user_updated", "user", userId, { username, role: normalizedRole, accountStatus, isVerified }, req);
 
       try {
         await conn.execute("UPDATE patients SET name = ?, email = ?, contact = ? WHERE user_id = ?", [fullName, email, phone || "", userId]);

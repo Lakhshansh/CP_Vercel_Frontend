@@ -17,6 +17,19 @@
   <link rel="stylesheet" href="./css/patient-home.css?v=2.5">
   <link rel="stylesheet" href="./css/clinical-dropdown.css?v=2.5">
   <link rel="stylesheet" href="./css/healthcare-theme.css">
+  <script>
+    (function () {
+      try {
+        var raw = localStorage.getItem("currentUser") || sessionStorage.getItem("currentUser");
+        var u = raw ? JSON.parse(raw) : null;
+        var role = (u && u.role ? String(u.role) : "").toLowerCase();
+        if (!u || (!u.user_id && !u.username && !u.email)) { window.location.replace("./patient-login.html?redirect=patient-home.html"); return; }
+        if (role === "doctor" || role === "practitioner") { window.location.replace("./doctor-home.html"); return; }
+        if (role === "therapist" || role === "physiotherapist") { window.location.replace("./therapist-dashboard.html"); return; }
+        if (role === "admin" || role === "superadmin" || sessionStorage.getItem("admin_logged_in") === "true") { window.location.replace("./admin-dashboard.html"); return; }
+      } catch (e) { window.location.replace("./patient-login.html?redirect=patient-home.html"); }
+    })();
+  </script>
 </head>
 <body class="page-patient-home">
 

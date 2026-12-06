@@ -57,23 +57,50 @@
 
   function getAdminSidebarHTML(base, activeFile) {
     const cleanFile = activeFile.replace(/\.html$/, '');
-    const items = [
-      { id: 'sb-admin-dash', label: 'Overview & Analytics', icon: '📊', href: `${base}admin-dashboard.html`, match: ['admin-dashboard.html', 'admin-dashboard'] },
-      { id: 'sb-admin-users', label: 'Users Management', icon: '🛡️', href: `${base}admin-users.html`, match: ['admin-users.html', 'admin-users'] },
-      { id: 'sb-admin-doc', label: 'Doctor Verification', icon: '🩺', href: `${base}doctors.html`, match: ['doctors.html', 'doctors'] },
-      { id: 'sb-admin-pt', label: 'Manage Patients', icon: '👥', href: `${base}patients.html`, match: ['patients.html', 'patients'] },
-      { id: 'sb-admin-tp', label: 'Manage Therapists', icon: '🧑‍⚕️', href: `${base}therapists.html`, match: ['therapists.html', 'therapists'] },
-      { id: 'sb-admin-hosp', label: 'Hospitals & Clinics', icon: '🏥', href: `${base}hospital-subscriptions.html`, match: ['hospital-subscriptions.html', 'hospital-subscriptions', 'hospital-pricing.html', 'hospital-pricing'] },
-      { id: 'sb-admin-apt', label: 'Appointments', icon: '📅', href: `${base}appointments.html`, match: ['appointments.html', 'appointments'] },
-      { id: 'sb-admin-ts', label: 'Therapy Sessions', icon: '⏱️', href: `${base}therapy-sessions.html`, match: ['therapy-sessions.html', 'therapy-sessions'] },
-      { id: 'sb-admin-rev', label: 'Doctor Reviews & Ratings', icon: '⭐', href: `${base}admin-dashboard#adminReviewsModerationSection`, match: [] },
-      { id: 'sb-admin-notif', label: 'Notifications', icon: '🔔', href: `${base}admin-notifications.html`, match: ['admin-notifications.html', 'admin-notifications'], badgeId: 'sbAdminNotifBadge' },
-      { id: 'sb-admin-pay', label: 'Payments & Confirmation', icon: '💳', href: `${base}admin-payments.html`, match: ['admin-payments.html', 'admin-payment-management.html', 'admin-payment-management', 'admin-refund-management.html', 'admin-refund-management', 'admin-invoice-management.html', 'admin-invoice-management'] },
-      { id: 'sb-admin-coup', label: 'Promotional Coupons', icon: '🏷️', href: `${base}admin-coupons.html`, match: ['admin-coupons.html', 'admin-coupons', 'admin-coupon-management.html', 'admin-coupon-management'] },
-      { id: 'sb-admin-sub', label: 'Subscriptions', icon: '💎', href: `${base}admin-subscriptions.html`, match: ['admin-subscriptions.html', 'admin-subscriptions', 'admin-subscription-dashboard.html', 'admin-subscription-dashboard', 'admin-subscription-list.html', 'admin-subscription-list'] },
-      { id: 'sb-admin-plan', label: 'Membership Plans', icon: '📋', href: `${base}admin-plans.html`, match: ['admin-plans.html', 'admin-plans', 'admin-plan-management.html', 'admin-plan-management'] },
-      { id: 'sb-admin-rev-ana', label: 'Revenue Analytics', icon: '📉', href: `${base}admin-revenue-analytics.html`, match: ['admin-revenue-analytics.html', 'admin-revenue-analytics'] }
+    const groups = [
+      {
+        title: 'Core & CMS',
+        items: [
+          { id: 'sb-admin-dash', label: '1. Dashboard', icon: '📊', href: `${base}admin-dashboard.html`, match: ['admin-dashboard.html', 'admin-dashboard'] },
+          { id: 'sb-admin-pages', label: '2. Pages Management', icon: '🗂️', href: `${base}admin-pages.html`, match: ['admin-pages.html', 'admin-pages'] },
+          { id: 'sb-admin-content', label: '3. Content Management', icon: '🎨', href: `${base}admin-content.html`, match: ['admin-content.html', 'admin-content'] }
+        ]
+      },
+      {
+        title: 'Users & Clinical',
+        items: [
+          { id: 'sb-admin-users', label: '4. Users Management', icon: '🛡️', href: `${base}admin-users.html`, match: ['admin-users.html', 'admin-users'] },
+          { id: 'sb-admin-pt', label: '5. Patients', icon: '👥', href: `${base}patients.html`, match: ['patients.html', 'patients'] },
+          { id: 'sb-admin-doc', label: '6. Doctors', icon: '🩺', href: `${base}doctors.html`, match: ['doctors.html', 'doctors'] },
+          { id: 'sb-admin-tp', label: '7. Therapists', icon: '🧑‍⚕️', href: `${base}therapists.html`, match: ['therapists.html', 'therapists'] },
+          { id: 'sb-admin-hosp', label: '8. Hospitals/Clinics', icon: '🏥', href: `${base}hospital-subscriptions.html`, match: ['hospital-subscriptions.html', 'hospital-subscriptions', 'hospital-pricing.html', 'hospital-pricing'] },
+          { id: 'sb-admin-apt', label: '9. Appointments', icon: '📅', href: `${base}appointments.html`, match: ['appointments.html', 'appointments'] },
+          { id: 'sb-admin-ts', label: '10. Therapy Sessions', icon: '⏱️', href: `${base}therapy-sessions.html`, match: ['therapy-sessions.html', 'therapy-sessions'] },
+          { id: 'sb-admin-verif', label: '11. Verification Center', icon: '✅', href: `${base}admin-verification.html`, match: ['admin-verification.html', 'admin-verification'] }
+        ]
+      },
+      {
+        title: 'Finance & Billing',
+        items: [
+          { id: 'sb-admin-sub', label: '12. Subscriptions', icon: '💎', href: `${base}admin-subscriptions.html`, match: ['admin-subscriptions.html', 'admin-subscriptions', 'admin-subscription-dashboard.html', 'admin-subscription-list.html', 'admin-plans.html', 'admin-plan-management.html', 'admin-coupons.html', 'admin-coupon-management.html'] },
+          { id: 'sb-admin-pay', label: '13. Payments', icon: '💳', href: `${base}admin-payments.html`, match: ['admin-payments.html', 'admin-payment-management.html', 'admin-invoice-management.html', 'admin-revenue-analytics.html'] },
+          { id: 'sb-admin-ref', label: '14. Refunds', icon: '↩️', href: `${base}admin-refund-management.html`, match: ['admin-refund-management.html', 'admin-refund-management'] }
+        ]
+      },
+      {
+        title: 'Operations & Governance',
+        items: [
+          { id: 'sb-admin-notif', label: '15. Notifications', icon: '🔔', href: `${base}admin-notifications.html`, match: ['admin-notifications.html', 'admin-notifications'], badgeId: 'sbAdminNotifBadge' },
+          { id: 'sb-admin-rep', label: '16. Reports & Analytics', icon: '📈', href: `${base}admin-reports.html`, match: ['admin-reports.html', 'admin-reports'] },
+          { id: 'sb-admin-rev', label: '17. Reviews Management', icon: '⭐', href: `${base}admin-dashboard.html#adminReviewsModerationSection`, match: [] },
+          { id: 'sb-admin-set', label: '18. Website Settings', icon: '⚙️', href: `${base}admin-settings.html`, match: ['admin-settings.html', 'admin-settings'] },
+          { id: 'sb-admin-logs', label: '19. Admin Activity Logs', icon: '📜', href: `${base}admin-audit-logs.html`, match: ['admin-audit-logs.html', 'admin-audit-logs'] },
+          { id: 'sb-admin-prof', label: '20. Admin Profile', icon: '👤', href: `${base}admin-profile.html`, match: ['admin-profile.html', 'admin-profile'] }
+        ]
+      }
     ];
+
+    const hashPart = (typeof window !== 'undefined' && window.location.hash) ? window.location.hash : '';
 
     return `
       <div class="mt-sidebar-header">
@@ -88,19 +115,24 @@
       </div>
 
       <div class="mt-sidebar-nav">
-        <div class="mt-sidebar-section-title">Administration</div>
-        ${items.map(it => {
-          const hashPart = (typeof window !== 'undefined' && window.location.hash) ? window.location.hash : '';
-          const hashMatch = hashPart && it.href.includes(hashPart);
-          const isActive = hashMatch || (!hashPart && (it.match.includes(activeFile) || it.match.includes(cleanFile)));
-          return `
-            <a href="${it.href}" id="${it.id}" class="mt-sidebar-link ${isActive ? 'active' : ''}">
-              <span class="icon">${it.icon}</span>
-              <span>${it.label}</span>
-              ${it.badgeId ? `<span id="${it.badgeId}" class="mt-sidebar-badge" style="display:none;background:#ef4444;color:#fff;">0</span>` : ''}
-            </a>
-          `;
-        }).join('')}
+        ${groups.map(grp => `
+          <details open style="margin-bottom: 6px;">
+            <summary class="mt-sidebar-section-title" style="cursor:pointer; list-style:none; display:flex; justify-content:space-between; align-items:center;">
+              <span>${grp.title}</span><span style="font-size:10px;opacity:.7;">▾</span>
+            </summary>
+            ${grp.items.map(it => {
+              const hashMatch = hashPart && it.href.includes(hashPart);
+              const isActive = hashMatch || (!hashPart && (it.match.includes(activeFile) || it.match.includes(cleanFile)));
+              return `
+                <a href="${it.href}" id="${it.id}" class="mt-sidebar-link ${isActive ? 'active' : ''}">
+                  <span class="icon">${it.icon}</span>
+                  <span>${it.label}</span>
+                  ${it.badgeId ? `<span id="${it.badgeId}" class="mt-sidebar-badge" style="display:none;background:#ef4444;color:#fff;">0</span>` : ''}
+                </a>
+              `;
+            }).join('')}
+          </details>
+        `).join('')}
       </div>
 
       <div class="mt-sidebar-footer">

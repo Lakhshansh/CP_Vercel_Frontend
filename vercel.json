@@ -181,6 +181,50 @@
       "destination": "/api/login?action=reset-password"
     },
     {
+      "source": "/api/cms/public",
+      "destination": "/api/admin-stats?action=cms-public"
+    },
+    {
+      "source": "/api/admin/pages",
+      "destination": "/api/admin-stats?action=pages"
+    },
+    {
+      "source": "/api/admin/content",
+      "destination": "/api/admin-stats?action=content"
+    },
+    {
+      "source": "/api/admin/therapists",
+      "destination": "/api/admin-stats?action=admin-therapists"
+    },
+    {
+      "source": "/api/admin/hospitals",
+      "destination": "/api/admin-stats?action=hospitals"
+    },
+    {
+      "source": "/api/admin/audit-logs",
+      "destination": "/api/admin-stats?action=audit-logs"
+    },
+    {
+      "source": "/api/admin/settings",
+      "destination": "/api/admin-stats?action=settings"
+    },
+    {
+      "source": "/api/admin/broadcast",
+      "destination": "/api/admin-stats?action=broadcast"
+    },
+    {
+      "source": "/api/admin/reports",
+      "destination": "/api/admin-stats?action=reports"
+    },
+    {
+      "source": "/api/admin/profile",
+      "destination": "/api/admin-stats?action=admin-profile"
+    },
+    {
+      "source": "/api/admin/setup-password",
+      "destination": "/api/admin-stats?action=setup-password"
+    },
+    {
       "source": "/api/admin/stats",
       "destination": "/api/admin-stats"
     },
@@ -335,6 +379,18 @@
     {
       "source": "/doctor-forgot",
       "destination": "/doctor-forgot.html"
+    },
+    {
+      "source": "/admin-forgot",
+      "destination": "/admin-forgot-password.html"
+    },
+    {
+      "source": "/admin-forgot-password",
+      "destination": "/admin-forgot-password.html"
+    },
+    {
+      "source": "/admin-setup-password",
+      "destination": "/admin-setup-password.html"
     }
   ]
 }

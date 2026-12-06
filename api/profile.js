@@ -108,7 +108,8 @@ module.exports = async function handler(req, res) {
         sql = `
           SELECT user_id, username, role, email, phone, doctor_name, hospital_name,
                  hospital_address, registration_number, doctor_specialization,
-                 profile_photo, cloudinary_public_id, created_at
+                 designation, bio, COALESCE(account_status, 'active') AS account_status,
+                 last_login_at, profile_photo, cloudinary_public_id, created_at
           FROM users
           WHERE user_id = ?
           LIMIT 1
@@ -128,7 +129,8 @@ module.exports = async function handler(req, res) {
         sql = `
           SELECT user_id, username, role, email, phone, doctor_name, hospital_name,
                  hospital_address, registration_number, doctor_specialization,
-                 profile_photo, cloudinary_public_id, created_at
+                 designation, bio, COALESCE(account_status, 'active') AS account_status,
+                 last_login_at, profile_photo, cloudinary_public_id, created_at
           FROM users
           WHERE user_id = ?
           LIMIT 1
@@ -145,8 +147,8 @@ module.exports = async function handler(req, res) {
 
         // STRICT ADMIN ROLE ISOLATION:
         if (userRole === "admin" || userRole === "superadmin") {
-          userRecord.role = "Administrator";
-          userRecord.name = "Multi Therapy Administrator";
+          userRecord.role = userRole === "superadmin" ? "Super Admin" : "Administrator";
+          userRecord.name = userRecord.doctor_name || "Multi Therapy Administrator";
           userRecord.username = userRecord.username || "admin";
           userRecord.email = userRecord.email || "admin@multitherapy.org";
           delete userRecord.doctor_id;

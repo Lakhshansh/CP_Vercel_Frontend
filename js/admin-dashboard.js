@@ -175,9 +175,16 @@ async function fetchAdminStats(isRefresh = false) {
   const adminToken = localStorage.getItem("adminToken") || (user && user.token) || "mt_admin_session_active";
   const adminRole = localStorage.getItem("adminRole") || (user && user.role) || "admin";
 
-  const url = isRefresh ? `/api/admin/stats?_t=${Date.now()}` : "/api/admin/stats";
+  const fromEl = document.getElementById("dashFromDate");
+  const toEl = document.getElementById("dashToDate");
+  const qs = new URLSearchParams();
+  if (isRefresh) qs.set("_t", String(Date.now()));
+  if (fromEl && fromEl.value) qs.set("from", fromEl.value);
+  if (toEl && toEl.value) qs.set("to", toEl.value);
+  const url = qs.toString() ? `/api/admin/stats?${qs.toString()}` : "/api/admin/stats";
   const res = await fetch(url, {
     method: "GET",
+    credentials: "include",
     headers: {
       "Accept": "application/json",
       "Cache-Control": "no-cache",
@@ -234,6 +241,20 @@ function populateDashboardUI(data) {
   if (elActiveSubs) elActiveSubs.textContent = valActiveSubs.toLocaleString("en-IN");
   if (elPending) elPending.textContent = valPending.toLocaleString("en-IN");
 
+  const setNum = (id, val, prefix = "") => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = `${prefix}${Number(val || 0).toLocaleString("en-IN")}`;
+  };
+  setNum("statTotalUsers", summary.total_users);
+  setNum("statTotalHospitals", summary.total_hospitals);
+  setNum("statPendingTherapists", summary.pending_therapists);
+  setNum("statCompletedAppts", summary.completed_appointments);
+  setNum("statCancelledAppts", summary.cancelled_appointments);
+  setNum("statExpiredSubs", summary.expired_subscriptions);
+  setNum("statTotalRevenue", summary.total_revenue, "₹");
+  const pendPayEl = document.getElementById("statPendingPaymentsNote");
+  if (pendPayEl) pendPayEl.textContent = `${Number(summary.pending_payments || 0).toLocaleString("en-IN")} Pending Payments`;
+
   if (elPendingBadge) {
     if (valPending > 0) {
       elPendingBadge.className = "badge-review-needed";
@@ -284,6 +305,31 @@ function populateDashboardUI(data) {
 
   // Render Activity
   renderActivityList(data.recent_activity || []);
+
+  // Wire Dashboard Date Filter & Quick Search once
+  if (!window.__dashFiltersWired) {
+    window.__dashFiltersWired = true;
+    const btnApply = document.getElementById("btnApplyDashFilter");
+    const btnReset = document.getElementById("btnResetDashFilter");
+    const searchEl = document.getElementById("dashQuickSearch");
+    if (btnApply) btnApply.addEventListener("click", () => fetchAdminStats(true).then(renderDashboard).catch(() => {}));
+    if (btnReset) {
+      btnReset.addEventListener("click", () => {
+        if (document.getElementById("dashFromDate")) document.getElementById("dashFromDate").value = "";
+        if (document.getElementById("dashToDate")) document.getElementById("dashToDate").value = "";
+        if (searchEl) searchEl.value = "";
+        fetchAdminStats(true).then(renderDashboard).catch(() => {});
+      });
+    }
+    if (searchEl) {
+      searchEl.addEventListener("input", () => {
+        const q = searchEl.value.trim().toLowerCase();
+        document.querySelectorAll(".admin-dashboard-main table tbody tr").forEach((tr) => {
+          tr.style.display = !q || tr.textContent.toLowerCase().includes(q) ? "" : "none";
+        });
+      });
+    }
+  }
 }
 
 // ----------------------------------------------------------------------------

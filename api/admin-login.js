@@ -2,6 +2,7 @@
 // Dedicated, secure authentication endpoint for the Multi Therapy Online Administration Portal
 const crypto = require("crypto");
 const { applyCorsHeaders } = require("../lib/auth-middleware");
+const { recordAuditLog } = require("../lib/admin-cms-api");
 let mysql = null;
 try {
   mysql = require("mysql2/promise");
@@ -14,10 +15,6 @@ try {
  */
 function verifyPassword(password, storedHash) {
   if (!password || !storedHash) return false;
-
-  // Plain string match fallback
-  if (password === storedHash) return true;
-
   try {
     if (storedHash.startsWith("scrypt:")) {
       const parts = storedHash.split("$");
@@ -114,7 +111,7 @@ module.exports = async function handler(req, res) {
     if (db) {
       try {
         const [rows] = await db.query(
-          "SELECT user_id, username, email, password, role, profile_photo FROM users WHERE (LOWER(username) = LOWER(?) OR LOWER(email) = LOWER(?)) AND LOWER(role) IN ('admin', 'superadmin') LIMIT 1",
+          "SELECT user_id, username, email, password, role, doctor_name, profile_photo, COALESCE(session_version, 1) AS session_version FROM users WHERE (LOWER(username) = LOWER(?) OR LOWER(email) = LOWER(?)) AND LOWER(role) IN ('admin', 'superadmin') LIMIT 1",
           [usernameInput, usernameInput]
         );
         if (rows && rows.length > 0) {
@@ -154,13 +151,25 @@ module.exports = async function handler(req, res) {
       });
     }
 
+    // Record real last_login_at and admin_login audit event (non-blocking)
+    try {
+      const logDb = await getDbConnection();
+      if (logDb) {
+        await logDb.execute("UPDATE users SET last_login_at = NOW() WHERE user_id = ?", [user.user_id]).catch(() => {});
+        await recordAuditLog(logDb, { user_id: user.user_id, username: user.username, role: user.role }, "admin_login", "user", user.user_id, { portal: "admin" }, req);
+        await logDb.end();
+      }
+    } catch (_) {}
+
     // Authentication Success - set signed HttpOnly admin session cookie
     const sessionSecret = process.env.SESSION_SECRET || process.env.RAZORPAY_KEY_SECRET || "mt_session_hmac_key_2026";
+    const resolvedAdminRole = String(user.role || "").toLowerCase() === "superadmin" ? "superadmin" : "admin";
     const sessionPayload = {
       user_id: user.user_id || 1,
       username: user.username || "admin",
       email: user.email || "admin@multitherapy.org",
-      role: "admin",
+      role: resolvedAdminRole,
+      sv: Number(user.session_version || 1),
       exp: Date.now() + 7 * 24 * 60 * 60 * 1000
     };
     const encodedSession = Buffer.from(JSON.stringify(sessionPayload)).toString("base64url");
@@ -180,7 +189,7 @@ module.exports = async function handler(req, res) {
         user_id: user.user_id,
         username: user.username,
         email: user.email || "admin@multitherapy.org",
-        name: "Multi Therapy Administrator",
+        name: user.doctor_name || "Multi Therapy Administrator",
         role: "admin",
         profile_photo: user.profile_photo || null
       },

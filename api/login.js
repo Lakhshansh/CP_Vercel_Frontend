@@ -191,7 +191,7 @@ async function handleSessionCheck(req, res) {
     let rows = [];
     if (targetUserId) {
       const [r] = await db.execute(
-        "SELECT user_id, username, email, role, profile_photo FROM users WHERE user_id = ? LIMIT 1",
+        "SELECT user_id, username, email, role, profile_photo, COALESCE(session_version, 1) AS session_version FROM users WHERE user_id = ? LIMIT 1",
         [targetUserId]
       );
       rows = r || [];
@@ -214,6 +214,15 @@ async function handleSessionCheck(req, res) {
     }
 
     const u = rows[0];
+    if (cookiePayload && cookiePayload.sv && Number(u.session_version || 1) !== Number(cookiePayload.sv)) {
+      await db.end();
+      return res.status(200).json({
+        success: true,
+        authenticated: false,
+        guest: true,
+        user: null
+      });
+    }
     // If no cookie was present yet, require username match if provided
     if (!cookiePayload && headerUsername && String(u.username || "").toLowerCase() !== String(headerUsername).trim().toLowerCase()) {
       await db.end();

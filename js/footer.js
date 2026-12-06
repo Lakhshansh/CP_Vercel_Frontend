@@ -303,4 +303,21 @@
   } else {
     initFooter();
   }
+
+  // Non-blocking public CMS announcement banner loader (sanitized textContent only)
+  if (typeof fetch === 'function' && typeof document !== 'undefined') {
+    fetch('/api/cms/public')
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (data) {
+        var msg = data && data.settings && data.settings.site_announcement ? String(data.settings.site_announcement).trim() : '';
+        if (!msg || document.getElementById('mtCmsAnnouncementBanner')) return;
+        var bar = document.createElement('div');
+        bar.id = 'mtCmsAnnouncementBanner';
+        bar.setAttribute('role', 'status');
+        bar.style.cssText = 'background:#0B2B50;color:#fff;text-align:center;padding:8px 16px;font-size:13px;font-weight:600;border-bottom:2px solid #1266D5;';
+        bar.textContent = msg;
+        document.body.insertBefore(bar, document.body.firstChild);
+      })
+      .catch(function () {});
+  }
 })();
