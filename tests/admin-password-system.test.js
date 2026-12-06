@@ -1,10 +1,40 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const crypto = require("node:crypto");
+const dns = require("node:dns");
+const https = require("node:https");
+const { EventEmitter } = require("node:events");
 
 const TEST_SECRET = crypto.randomBytes(32).toString("hex");
 process.env.SESSION_SECRET = TEST_SECRET;
 process.env.RAZORPAY_KEY_SECRET = TEST_SECRET;
+process.env.RESEND_API_KEY = "re_test_mock_key";
+
+let mockResendResponse = { statusCode: 200, body: { id: "email_mock_123" } };
+
+dns.promises.resolveMx = async (domain) => {
+  if (domain === "nomx.invalid") {
+    const err = new Error(`queryMx ENODATA ${domain}`);
+    err.code = "ENODATA";
+    throw err;
+  }
+  return [{ exchange: `mail.${domain}`, priority: 10 }];
+};
+
+https.request = (_url, _opts, cb) => {
+  const req = new EventEmitter();
+  req.write = () => {};
+  req.end = () => {
+    const res = new EventEmitter();
+    res.statusCode = mockResendResponse.statusCode;
+    cb(res);
+    process.nextTick(() => {
+      res.emit("data", JSON.stringify(mockResendResponse.body));
+      res.emit("end");
+    });
+  };
+  return req;
+};
 
 function scryptHash(pw) {
   const salt = crypto.randomBytes(16).toString("hex");
@@ -15,6 +45,7 @@ function scryptHash(pw) {
 const USERS = [
   { user_id: 1, username: "superadmin", password: scryptHash("SuperPass1"), role: "SuperAdmin", email: "super@test.org", doctor_name: "Super Admin", session_version: 1, account_status: "active", is_verified: 1 },
   { user_id: 2, username: "admin2", password: scryptHash("AdminPass1"), role: "Admin", email: "admin2@test.org", doctor_name: "Admin Two", session_version: 1, account_status: "active", is_verified: 1 },
+  { user_id: 3, username: "admin_nomx", password: scryptHash("AdminPass1"), role: "Admin", email: "admin@nomx.invalid", doctor_name: "Admin NoMX", session_version: 1, account_status: "active", is_verified: 1 },
   { user_id: 10, username: "patient1", password: scryptHash("PatPass1"), role: "Patient", email: "pat@test.org", session_version: 1 }
 ];
 const SETUP_TOKENS = [];
@@ -259,6 +290,41 @@ test("Admin Forgot Password: OTP verification, wrong/expired OTP, role boundary,
   // Old password rejected, new password succeeds
   assert.equal((await call(adminLoginHandler, { method: "POST", url: "/api/admin-login", body: { username: "admin2", password: "AdminPass1" } })).status, 401);
   assert.equal((await call(adminLoginHandler, { method: "POST", url: "/api/admin-login", body: { username: "admin2", password: "ResetPass99" } })).status, 200);
+});
+
+test("Admin Forgot Password enforces MX check, provider acceptance, and zero OTP leakage", async () => {
+  // 1. Domain with no MX record -> 422
+  const noMxRes = await call(recovery.handleForgotPasswordRequest, {
+    method: "POST", url: "/api/forgot-password",
+    body: { identifier: "admin@nomx.invalid", portal: "admin" }
+  });
+  assert.equal(noMxRes.status, 422);
+  assert.equal(noMxRes.body.success, false);
+  assert.equal(noMxRes.body.reset_token, undefined);
+
+  // 2. Resend rejects send (403) -> 502 and cleans up OTP record
+  mockResendResponse = { statusCode: 403, body: { message: "The resend domain is not verified." } };
+  const rejRes = await call(recovery.handleForgotPasswordRequest, {
+    method: "POST", url: "/api/forgot-password",
+    body: { identifier: "admin2@test.org", portal: "admin" }
+  });
+  assert.equal(rejRes.status, 502);
+  assert.equal(rejRes.body.success, false);
+  assert.equal(rejRes.body.reset_token, undefined);
+  assert.equal(RESET_OTPS.length, 0);
+
+  // 3. Missing RESEND_API_KEY -> 503 and cleans up OTP record
+  const prevKey = process.env.RESEND_API_KEY;
+  delete process.env.RESEND_API_KEY;
+  const noKeyRes = await call(recovery.handleForgotPasswordRequest, {
+    method: "POST", url: "/api/forgot-password",
+    body: { identifier: "admin2@test.org", portal: "admin" }
+  });
+  process.env.RESEND_API_KEY = prevKey;
+  mockResendResponse = { statusCode: 200, body: { id: "email_mock_123" } };
+  assert.equal(noKeyRes.status, 503);
+  assert.equal(noKeyRes.body.success, false);
+  assert.equal(RESET_OTPS.length, 0);
 });
 
 test("Change Password invalidates old session_version tokens", async () => {
