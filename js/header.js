@@ -259,6 +259,8 @@
     const isAdminLogin = activeKey === 'admin-login';
     const isSignup = activeKey === 'signup';
     const isLoginPage = isPatientLogin || isDoctorLogin || isAdminLogin || ['patient-login', 'login', 'doctor-login', 'admin-login'].includes(activeKey);
+    const currentPath = (typeof window !== 'undefined' && window.location && window.location.pathname ? window.location.pathname : '').toLowerCase();
+    const isRecoveryPage = /(^|\/)(forgot|patient-forgot|doctor-forgot|admin-forgot|admin-forgot-password)(\.html)?$/.test(currentPath);
 
     const isDoc = activeKey === 'doctors';
     const isPt = activeKey === 'patients';
@@ -375,7 +377,7 @@
             <li><a href="${base}index.html" class="shared-nav-link mt-nav-link ${isHome ? 'active' : ''}" id="navHome">Home</a></li>
             <li><a href="${base}index.html#services" class="shared-nav-link mt-nav-link" id="navServices">Services</a></li>
             <li><a href="${base}about.html" class="shared-nav-link mt-nav-link ${activeKey === 'about' ? 'active' : ''}" id="navAbout">About</a></li>
-            ${buildClinicalDropdown()}
+            ${!isRecoveryPage ? buildClinicalDropdown() : ''}
             <li><a href="${base}contact.html" class="shared-nav-link mt-nav-link ${activeKey === 'contact' ? 'active' : ''}" id="navContact">Contact</a></li>
             <li><a href="${base}patient-login.html" class="shared-nav-link mt-nav-link ${isPatientLogin ? 'active' : ''}" id="navPatientLogin">Patient Login</a></li>
             <li><a href="${base}doctor-login.html" class="shared-nav-link mt-nav-link ${isDoctorLogin ? 'active' : ''}" id="navDoctorLogin">Doctor Login</a></li>
@@ -385,25 +387,25 @@
           ${auth.isLoggedIn && auth.role === 'doctor' ? `
             <!-- DOCTOR NAVIGATION -->
             <li><a href="${base}doctor-home.html" class="shared-nav-link mt-nav-link ${isDoctorHome ? 'active' : ''}" id="navDoctorHome" title="Doctor Home">Doctor Home</a></li>
-            ${buildClinicalDropdown()}
+            ${!isRecoveryPage ? buildClinicalDropdown() : ''}
           ` : ''}
 
           ${auth.isLoggedIn && auth.role === 'therapist' ? `
             <!-- THERAPIST NAVIGATION -->
             <li><a href="${base}therapist-dashboard.html" class="shared-nav-link mt-nav-link ${isTherapistDash ? 'active' : ''}" id="navTherapistHome" title="Therapist Dashboard">Therapist Dashboard</a></li>
-            ${buildClinicalDropdown()}
+            ${!isRecoveryPage ? buildClinicalDropdown() : ''}
           ` : ''}
 
           ${auth.isLoggedIn && auth.role === 'admin' ? `
             <!-- ADMIN NAVIGATION -->
             <li><a href="${base}admin-dashboard.html" class="shared-nav-link mt-nav-link ${isAdminDash ? 'active' : ''}" id="navAdminDash" title="Admin Dashboard">Admin Dashboard</a></li>
-            ${buildClinicalDropdown()}
+            ${!isRecoveryPage ? buildClinicalDropdown() : ''}
           ` : ''}
 
           ${auth.isLoggedIn && auth.role === 'patient' ? `
             <!-- PATIENT NAVIGATION -->
             <li><a href="${base}patient-home.html" class="shared-nav-link mt-nav-link ${isPatientHome ? 'active' : ''}" id="navPatientHome" title="Patient Home">Patient Home</a></li>
-            ${buildClinicalDropdown()}
+            ${!isRecoveryPage ? buildClinicalDropdown() : ''}
           ` : ''}
         </ul>
       </nav>
