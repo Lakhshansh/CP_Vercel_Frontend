@@ -125,7 +125,16 @@ function verifySessionToken(token) {
 }
 
 function buildSessionCookieHeader(payload, req) {
-  const token = signSessionToken(payload);
+  // Never store large fields like base64 profile_photo in HTTP cookies (exceeds header/cookie limits)
+  const compactPayload = {
+    user_id: payload && payload.user_id,
+    username: payload && payload.username,
+    email: payload && payload.email,
+    name: payload && payload.name,
+    role: payload && payload.role,
+    sv: (payload && (payload.sv || payload.session_version)) || 1
+  };
+  const token = signSessionToken(compactPayload);
   const proto = (req && req.headers && req.headers["x-forwarded-proto"]) || "";
   const secureFlag = proto.includes("https") ? "; Secure" : "";
   return `mt_session=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800${secureFlag}`;

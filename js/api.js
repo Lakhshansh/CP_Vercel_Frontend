@@ -58,9 +58,24 @@ let API_BASE_URL = resolveInitialApiBase();
 /**
  * Custom ApiError containing HTTP status and classified error category
  */
+function extractApiErrorMessage(value, fallback = "An unexpected error occurred. Please try again.") {
+  if (!value) return fallback;
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    return trimmed && trimmed !== "[object Object]" ? trimmed : fallback;
+  }
+  if (typeof value === "object") {
+    const nested = value.message || value.error || value.detail || value.msg;
+    if (nested && nested !== value) {
+      return extractApiErrorMessage(nested, fallback);
+    }
+  }
+  return fallback;
+}
+
 class ApiError extends Error {
   constructor(message, { status = 0, type = "UNKNOWN", details = null } = {}) {
-    super(message);
+    super(extractApiErrorMessage(message, "") || extractApiErrorMessage(details, "Request failed."));
     this.name = "ApiError";
     this.status = status;
     this.type = type; // "INVALID_CREDENTIALS" | "SERVER_UNAVAILABLE" | "NETWORK_ERROR" | "SERVER_CONFIG_ERROR"
@@ -148,21 +163,21 @@ async function apiRequest(path, options = {}) {
       // If backend responded with 401 or 403 or 400 (Client Authentication Error)
       if (response.status === 401 || response.status === 403) {
         throw new ApiError(
-          data.message || data.error || "Invalid username or password.",
+          extractApiErrorMessage(data.message || data.error, "Invalid username or password."),
           { status: response.status, type: "INVALID_CREDENTIALS", details: data }
         );
       }
 
       if (response.status === 400) {
         throw new ApiError(
-          data.message || data.error || "Username and password are required.",
+          extractApiErrorMessage(data.message || data.error, "Username and password are required."),
           { status: 400, type: "INVALID_CREDENTIALS", details: data }
         );
       }
 
       if (response.status === 500) {
         throw new ApiError(
-          data.message || data.error || "Server configuration error. The server encountered an internal error.",
+          extractApiErrorMessage(data.message || data.error, "Server configuration error. The server encountered an internal error."),
           { status: 500, type: "SERVER_CONFIG_ERROR", details: data }
         );
       }
@@ -179,7 +194,7 @@ async function apiRequest(path, options = {}) {
         }
 
         throw new ApiError(
-          data.message || data.error || `Request failed with status ${response.status}`,
+          extractApiErrorMessage(data.message || data.error, `Request failed with status ${response.status}`),
           { status: response.status, type: "UNKNOWN", details: data }
         );
       }

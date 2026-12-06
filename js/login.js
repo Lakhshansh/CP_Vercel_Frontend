@@ -3,12 +3,27 @@
 // Handles validation, authentication with Python backend, session, and error handling.
 // ============================================================================
 
+function safeErrorText(value, fallback = "Login failed. Please check your credentials and try again.") {
+  if (!value) return fallback;
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    return trimmed && trimmed !== "[object Object]" ? trimmed : fallback;
+  }
+  if (typeof value === "object") {
+    const nested = value.message || value.error || value.detail || (value.details && (value.details.message || value.details.error));
+    if (nested && nested !== value) {
+      return safeErrorText(nested, fallback);
+    }
+  }
+  return fallback;
+}
+
 function showMessage(id, message, type = "danger") {
   const el = document.getElementById(id);
   if (!el) return;
   el.hidden = false;
   el.className = `patient-alert alert-${type}`;
-  el.textContent = message;
+  el.textContent = safeErrorText(message, "An unexpected error occurred. Please try again.");
   // Ensure message is scrolled into view smoothly if needed
   if (typeof el.scrollIntoView === "function") {
     el.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -41,19 +56,19 @@ function formatLoginErrorMessage(error) {
   if (error.type) {
     switch (error.type) {
       case "INVALID_CREDENTIALS":
-        return error.message || "Invalid username or password. Please verify your credentials and try again.";
+        return safeErrorText(error, "Invalid username or password. Please verify your credentials and try again.");
       case "SERVER_UNAVAILABLE":
         return "Backend server unavailable. Please make sure the Multi Therapy server is running on http://127.0.0.1:5000 and try again.";
       case "NETWORK_ERROR":
         return "Network connection problem. Please check your internet connection.";
       case "SERVER_CONFIG_ERROR":
-        return error.message || "Server configuration error. Please check CORS configuration or contact support.";
+        return safeErrorText(error, "Server configuration error. Please check CORS configuration or contact support.");
       default:
         break;
     }
   }
 
-  const rawMsg = (error.message || "").toString().trim();
+  const rawMsg = safeErrorText(error, "");
   const lowerMsg = rawMsg.toLowerCase();
 
   // 2. Client is offline
