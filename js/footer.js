@@ -304,19 +304,68 @@
     initFooter();
   }
 
-  // Non-blocking public CMS announcement banner loader (sanitized textContent only)
+  // Non-blocking public CMS content & announcement loader (sanitized textContent/URLs only)
   if (typeof fetch === 'function' && typeof document !== 'undefined') {
     fetch('/api/cms/public')
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (data) {
-        var msg = data && data.settings && data.settings.site_announcement ? String(data.settings.site_announcement).trim() : '';
-        if (!msg || document.getElementById('mtCmsAnnouncementBanner')) return;
-        var bar = document.createElement('div');
-        bar.id = 'mtCmsAnnouncementBanner';
-        bar.setAttribute('role', 'status');
-        bar.style.cssText = 'background:#0B2B50;color:#fff;text-align:center;padding:8px 16px;font-size:13px;font-weight:600;border-bottom:2px solid #1266D5;';
-        bar.textContent = msg;
-        document.body.insertBefore(bar, document.body.firstChild);
+        var s = data && data.settings ? data.settings : null;
+        if (!s) return;
+
+        var msg = s.site_announcement ? String(s.site_announcement).trim() : '';
+        if (msg && !document.getElementById('mtCmsAnnouncementBanner')) {
+          var bar = document.createElement('div');
+          bar.id = 'mtCmsAnnouncementBanner';
+          bar.setAttribute('role', 'status');
+          bar.style.cssText = 'background:#0B2B50;color:#fff;text-align:center;padding:8px 16px;font-size:13px;font-weight:600;border-bottom:2px solid #1266D5;';
+          bar.textContent = msg;
+          document.body.insertBefore(bar, document.body.firstChild);
+        }
+
+        if (s.footer_text) {
+          var copySpan = document.querySelector('.mt-footer-copyright span:first-child');
+          if (copySpan) copySpan.textContent = String(s.footer_text).trim();
+        }
+
+        var safeHttps = function (u) {
+          var val = String(u || '').trim();
+          return /^https:\/\/[^\s"'<>]+$/i.test(val) ? val : '';
+        };
+        var igUrl = safeHttps(s.social_instagram);
+        if (igUrl) {
+          var igEl = document.querySelector('.mt-footer-social-wrap a[title="Instagram"]');
+          if (igEl) igEl.setAttribute('href', igUrl);
+        }
+        var fbUrl = safeHttps(s.social_facebook);
+        if (fbUrl) {
+          var fbEl = document.querySelector('.mt-footer-social-wrap a[title="Facebook"]');
+          if (fbEl) fbEl.setAttribute('href', fbUrl);
+        }
+        var ytUrl = safeHttps(s.social_youtube);
+        if (ytUrl) {
+          var ytEl = document.querySelector('.mt-footer-social-wrap a[title="YouTube"]');
+          if (ytEl) ytEl.setAttribute('href', ytUrl);
+        }
+        var liUrl = safeHttps(s.social_linkedin);
+        if (liUrl) {
+          var liEl = document.querySelector('.mt-footer-social-wrap a[title="LinkedIn"]');
+          if (liEl) liEl.setAttribute('href', liUrl);
+        }
+        var waUrl = safeHttps(s.social_whatsapp);
+        if (waUrl) {
+          document.querySelectorAll('a[href*="wa.me"]').forEach(function (el) {
+            el.setAttribute('href', waUrl);
+          });
+        }
+
+        if (s.homepage_banner_title) {
+          var heroH1 = document.getElementById('heroHeading') || document.querySelector('.cp-hero-title');
+          if (heroH1) heroH1.textContent = String(s.homepage_banner_title).trim();
+        }
+        if (s.homepage_banner_subtitle) {
+          var heroSub = document.querySelector('.cp-hero-subtitle');
+          if (heroSub) heroSub.textContent = String(s.homepage_banner_subtitle).trim();
+        }
       })
       .catch(function () {});
   }
