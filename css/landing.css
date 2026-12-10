@@ -388,7 +388,7 @@ html, body {
 }
 
 .cp-title-sub {
-  color: var(--cp-blue-brand);
+  color: #38BDF8;
   font-size: 32px;
   display: block;
   font-weight: 700;

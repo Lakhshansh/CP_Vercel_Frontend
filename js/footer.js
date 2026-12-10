@@ -398,7 +398,8 @@
         }
 
         if (s.homepage_banner_title) {
-          var heroH1 = document.getElementById('heroHeading') || document.querySelector('.cp-hero-title');
+          var heroSubSpan = document.querySelector('#heroHeading .cp-title-sub');
+          var heroH1 = heroSubSpan || document.getElementById('heroHeading') || document.querySelector('.cp-hero-title');
           if (heroH1) heroH1.textContent = String(s.homepage_banner_title).trim();
         }
         if (s.homepage_banner_subtitle) {
