@@ -312,14 +312,53 @@
         var s = data && data.settings ? data.settings : null;
         if (!s) return;
 
-        var msg = s.site_announcement ? String(s.site_announcement).trim() : '';
-        if (msg && !document.getElementById('mtCmsAnnouncementBanner')) {
-          var bar = document.createElement('div');
-          bar.id = 'mtCmsAnnouncementBanner';
-          bar.setAttribute('role', 'status');
-          bar.style.cssText = 'background:#0B2B50;color:#fff;text-align:center;padding:8px 16px;font-size:13px;font-weight:600;border-bottom:2px solid #1266D5;';
-          bar.textContent = msg;
-          document.body.insertBefore(bar, document.body.firstChild);
+        var ann = data && data.announcement && data.announcement.status === 'published' ? data.announcement : null;
+        var msg = ann
+          ? ((ann.title ? ann.title + ': ' : '') + (ann.message || '')).trim()
+          : (s && s.site_announcement ? String(s.site_announcement).trim() : '');
+        var existingBar = document.getElementById('mtCmsAnnouncementBanner');
+        if (!msg) {
+          if (existingBar) existingBar.remove();
+        } else if (!existingBar) {
+          var dismissKey = 'mt_dismiss_ann_' + (ann && ann.id ? ann.id : '') + '_' + msg.slice(0, 40);
+          var dismissed = false;
+          try { dismissed = sessionStorage.getItem(dismissKey) === '1'; } catch (_) {}
+          if (!dismissed) {
+            var bar = document.createElement('div');
+            bar.id = 'mtCmsAnnouncementBanner';
+            bar.setAttribute('role', 'status');
+            bar.style.cssText = 'background:#0B2B50;color:#fff;padding:10px 16px;font-size:13.5px;font-weight:500;border-bottom:2px solid #1266D5;display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;position:relative;';
+
+            var textWrap = document.createElement('span');
+            textWrap.style.cssText = 'text-align:center;';
+            textWrap.textContent = (ann && ann.date ? '[' + ann.date + '] ' : '') + msg;
+            bar.appendChild(textWrap);
+
+            if (ann && ann.link && /^(https?:\/\/|\/|\.\/)/i.test(ann.link) && !/javascript:/i.test(ann.link)) {
+              var linkEl = document.createElement('a');
+              linkEl.href = ann.link;
+              linkEl.textContent = 'Learn More →';
+              linkEl.style.cssText = 'color:#93c5fd;font-weight:700;text-decoration:underline;white-space:nowrap;';
+              if (/^https?:\/\//i.test(ann.link)) {
+                linkEl.target = '_blank';
+                linkEl.rel = 'noopener noreferrer';
+              }
+              bar.appendChild(linkEl);
+            }
+
+            var closeBtn = document.createElement('button');
+            closeBtn.type = 'button';
+            closeBtn.setAttribute('aria-label', 'Close announcement');
+            closeBtn.textContent = '×';
+            closeBtn.style.cssText = 'background:rgba(255,255,255,0.14);border:1px solid rgba(255,255,255,0.28);color:#fff;border-radius:6px;width:24px;height:24px;line-height:20px;cursor:pointer;font-size:16px;padding:0;';
+            closeBtn.addEventListener('click', function () {
+              try { sessionStorage.setItem(dismissKey, '1'); } catch (_) {}
+              bar.remove();
+            });
+            bar.appendChild(closeBtn);
+
+            document.body.insertBefore(bar, document.body.firstChild);
+          }
         }
 
         if (s.footer_text) {

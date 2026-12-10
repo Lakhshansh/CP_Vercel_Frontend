@@ -1,6 +1,7 @@
 (function () {
   "use strict";
   let loadedSettings = [];
+  let loadedAnnouncements = [];
 
   function setStatusAlert(msg, type = "info") {
     const el = document.getElementById("contentStatusAlert");
@@ -20,6 +21,97 @@
       .replace(/\b\w/g, (c) => c.toUpperCase());
   }
 
+  function renderAnnouncementsList() {
+    const container = document.getElementById("announcementsListContainer");
+    if (!container) return;
+    if (!loadedAnnouncements.length) {
+      container.innerHTML = `<div class="small text-muted">No announcements created yet.</div>`;
+      return;
+    }
+    container.innerHTML = loadedAnnouncements.map((a) => {
+      const isPub = a.status === "published";
+      const badgeCls = isPub ? "bg-success-subtle text-success border-success-subtle" : "bg-secondary-subtle text-secondary border-secondary-subtle";
+      return `
+        <div class="border rounded p-2 mb-2 bg-light-subtle">
+          <div class="d-flex justify-content-between align-items-start gap-2">
+            <div>
+              <div class="fw-semibold small" style="color:#0B2B50;">${MTAdmin.esc(a.title)}</div>
+              <div class="text-muted" style="font-size:12px;">${MTAdmin.esc(a.message)}</div>
+              <div class="mt-1" style="font-size:11px;color:#64748b;">
+                <span>Date: ${MTAdmin.esc(a.date || "—")}</span> ·
+                <span>Role: ${MTAdmin.esc(a.target_role || "all")}</span>
+                ${a.link ? ` · <span>Link: <code>${MTAdmin.esc(a.link)}</code></span>` : ""}
+              </div>
+            </div>
+            <span class="badge border ${badgeCls}">${isPub ? "PUBLISHED" : "UNPUBLISHED"}</span>
+          </div>
+          <div class="d-flex gap-2 mt-2">
+            <button type="button" class="btn btn-sm btn-outline-primary btn-ann-edit" data-id="${MTAdmin.esc(a.id)}">Edit</button>
+            <button type="button" class="btn btn-sm ${isPub ? "btn-outline-warning" : "btn-outline-success"} btn-ann-toggle" data-id="${MTAdmin.esc(a.id)}" data-action="${isPub ? "unpublish" : "publish"}">
+              ${isPub ? "Unpublish" : "Publish"}
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-danger btn-ann-delete" data-id="${MTAdmin.esc(a.id)}">Delete</button>
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    container.querySelectorAll(".btn-ann-edit").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const item = loadedAnnouncements.find((x) => String(x.id) === String(btn.getAttribute("data-id")));
+        if (!item) return;
+        document.getElementById("broadcastEditingId").value = item.id;
+        document.getElementById("broadcastTitle").value = item.title || "";
+        document.getElementById("broadcastRole").value = item.target_role || "all";
+        document.getElementById("broadcastMsg").value = item.message || "";
+        document.getElementById("broadcastLink").value = item.link || "";
+        document.getElementById("btnSendBroadcast").textContent = "Update & Publish Announcement";
+        document.getElementById("btnCancelBroadcastEdit").classList.remove("d-none");
+        document.getElementById("broadcastTitle").focus();
+      });
+    });
+
+    container.querySelectorAll(".btn-ann-toggle").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const id = btn.getAttribute("data-id");
+        const action = btn.getAttribute("data-action");
+        btn.disabled = true;
+        try {
+          const res = await MTAdmin.api("/api/admin/broadcast", {
+            method: "PATCH",
+            body: JSON.stringify({ announcement_id: Number(id), action })
+          });
+          MTAdmin.toast(res.message || "Announcement updated.", "success");
+          await loadContent();
+        } catch (err) {
+          MTAdmin.toast((err && err.message) || "Failed to update announcement.", "danger");
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    });
+
+    container.querySelectorAll(".btn-ann-delete").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        if (!window.confirm("Delete this announcement? If it is currently live, it will also be removed from the public banner.")) return;
+        const id = btn.getAttribute("data-id");
+        btn.disabled = true;
+        try {
+          const res = await MTAdmin.api("/api/admin/broadcast", {
+            method: "DELETE",
+            body: JSON.stringify({ announcement_id: Number(id) })
+          });
+          MTAdmin.toast(res.message || "Announcement deleted.", "success");
+          await loadContent();
+        } catch (err) {
+          MTAdmin.toast((err && err.message) || "Failed to delete announcement.", "danger");
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    });
+  }
+
   async function loadContent() {
     const box = document.getElementById("cmsSettingsContainer");
     try {
@@ -28,6 +120,7 @@
         MTAdmin.api("/api/admin/broadcast")
       ]);
       loadedSettings = Array.isArray(cmsData.settings) ? cmsData.settings : [];
+      loadedAnnouncements = Array.isArray(bData.announcements) ? bData.announcements : [];
 
       if (!loadedSettings.length) {
         box.innerHTML = `<div class="alert alert-warning mb-0">No editable website settings found in the database.</div>`;
@@ -46,9 +139,10 @@
       const emailNotice = document.getElementById("emailCfgNotice");
       if (emailNotice) {
         emailNotice.textContent = bData.email_configured
-          ? "Resend email delivery is configured."
-          : "External email/SMS delivery is disabled (not configured). Notifications deliver in-app only.";
+          ? "Resend API key detected. Email delivery results are reported per publish."
+          : "RESEND_API_KEY is not configured. Announcements publish to the live website and in-app notifications only.";
       }
+      renderAnnouncementsList();
       renderPreviewBox();
     } catch (err) {
       const msg = (err && err.message) || "Failed to load website content.";
@@ -80,11 +174,20 @@
 
   function buildPreviewHtml() {
     const entries = collectSettings();
-    if (!entries.length) {
-      return `<div class="alert alert-warning mb-0 small">No editable content fields are currently loaded to preview.</div>`;
-    }
     const map = {};
     entries.forEach((s) => { map[s.setting_key] = s.setting_value; });
+
+    const draftTitle = (document.getElementById("broadcastTitle")?.value || "").trim();
+    const draftMsg = (document.getElementById("broadcastMsg")?.value || "").trim();
+    const draftLink = (document.getElementById("broadcastLink")?.value || "").trim();
+    const draftDate = new Date().toISOString().slice(0, 10);
+    const announcementText = (draftTitle || draftMsg)
+      ? `${draftTitle ? draftTitle + ": " : ""}${draftMsg}`
+      : (map.site_announcement || "").trim();
+
+    if (!entries.length && !announcementText) {
+      return `<div class="alert alert-warning mb-0 small">No editable content fields are currently loaded to preview.</div>`;
+    }
 
     const safeImg = (u) => {
       const s = String(u || "").trim();
@@ -93,7 +196,14 @@
     const bannerImg = safeImg(map.homepage_banner_image);
 
     return `
-      ${map.site_announcement ? `<div class="alert alert-info py-2 small mb-3"><strong>Live Announcement Banner:</strong> ${MTAdmin.esc(map.site_announcement)}</div>` : ""}
+      ${announcementText ? `
+        <div class="py-2 px-3 rounded mb-3 text-white d-flex flex-wrap justify-content-between align-items-center gap-2" style="background:#0B2B50;border-bottom:2px solid #1266D5;">
+          <div class="small">
+            <strong>Announcement (${MTAdmin.esc(draftDate)}):</strong> ${MTAdmin.esc(announcementText)}
+            ${draftLink ? `<span class="ms-2 text-info text-decoration-underline">${MTAdmin.esc(draftLink)}</span>` : ""}
+          </div>
+          <span class="badge bg-primary">Preview Banner</span>
+        </div>` : ""}
       <div class="p-3 rounded text-white mb-3" style="background:linear-gradient(135deg,#0B2B50,#1266D5);">
         <div class="small text-uppercase opacity-75 mb-1">Homepage Hero Banner</div>
         <h5 class="fw-bold mb-1">${MTAdmin.esc(map.homepage_banner_title || "(No title)")}</h5>
@@ -158,8 +268,7 @@
       return;
     }
 
-    const confirmed = window.confirm("Publish all edited website content to the live Multi Therapy website?");
-    if (!confirmed) return;
+    if (!window.confirm("Publish all edited website content to the live Multi Therapy website?")) return;
 
     const btn = document.getElementById("btnSaveAllContent");
     const origText = btn ? btn.textContent : "Publish All Content";
@@ -191,37 +300,86 @@
     }
   }
 
+  function resetBroadcastForm() {
+    document.getElementById("broadcastEditingId").value = "";
+    document.getElementById("broadcastTitle").value = "";
+    document.getElementById("broadcastMsg").value = "";
+    document.getElementById("broadcastLink").value = "";
+    document.getElementById("btnSendBroadcast").textContent = "Publish Announcement & Notify";
+    document.getElementById("btnCancelBroadcastEdit").classList.add("d-none");
+  }
+
   async function sendBroadcast() {
     const btn = document.getElementById("btnSendBroadcast");
+    const statusEl = document.getElementById("announcementDeliveryStatus");
     const origText = btn ? btn.textContent : "Publish Announcement & Notify";
+    const editingId = document.getElementById("broadcastEditingId").value;
     const title = (document.getElementById("broadcastTitle")?.value || "").trim();
     const message = (document.getElementById("broadcastMsg")?.value || "").trim();
+    const link = (document.getElementById("broadcastLink")?.value || "").trim();
+    const targetRole = document.getElementById("broadcastRole").value;
+    const saveAsBanner = document.getElementById("broadcastBannerCheck").checked;
+
     if (!title || !message) {
       MTAdmin.toast("Please enter both an announcement title and message.", "danger");
       return;
     }
+
     if (btn) {
       btn.disabled = true;
-      btn.textContent = "Publishing...";
+      btn.textContent = "Publishing & Notifying...";
     }
+    if (statusEl) {
+      statusEl.classList.add("d-none");
+      statusEl.innerHTML = "";
+    }
+
     try {
       const res = await MTAdmin.api("/api/admin/broadcast", {
         method: "POST",
         body: JSON.stringify({
+          announcement_id: editingId ? Number(editingId) : undefined,
           title,
-          target_role: document.getElementById("broadcastRole").value,
+          target_role: targetRole,
           message,
-          save_as_announcement: document.getElementById("broadcastBannerCheck").checked
+          link,
+          status: "published",
+          save_as_announcement: saveAsBanner
         })
       });
-      MTAdmin.toast(res.message || "Announcement sent.", "success");
+
+      const ed = res.email_delivery || {};
+      const emailSummary = ed.status === "delivered"
+        ? `Delivered to ${ed.sent}/${ed.total} recipients via Resend.`
+        : ed.status === "partial"
+          ? `Partial delivery: ${ed.sent} sent, ${ed.failed} failed (${(ed.errors || []).join("; ")}).`
+          : ed.status === "failed"
+            ? `Email failed (${ed.failed} failed): ${(ed.errors || [ed.error || "Resend rejected request"]).join("; ")}`
+            : (ed.error || `Email skipped (${ed.status || "not_configured"}).`);
+
+      if (statusEl) {
+        const emailBadge = ed.status === "delivered" ? "text-success" : ed.status === "partial" ? "text-warning" : "text-danger";
+        statusEl.className = "small mt-2 p-2 rounded border bg-light";
+        statusEl.innerHTML = `
+          <div><strong>Publish Status:</strong> <span class="text-success">PUBLISHED (${MTAdmin.esc(res.announcement?.date || "")})</span></div>
+          <div><strong>Email Delivery:</strong> <span class="${emailBadge}">${MTAdmin.esc(emailSummary)}</span></div>
+        `;
+      }
+
+      MTAdmin.toast(res.message || "Announcement published.", "success");
+      resetBroadcastForm();
       await loadContent();
     } catch (err) {
-      MTAdmin.toast((err && err.message) || "Failed to send announcement.", "danger");
+      const errMsg = (err && err.message) || "Failed to publish announcement.";
+      if (statusEl) {
+        statusEl.className = "alert alert-danger small mt-2 mb-0";
+        statusEl.textContent = errMsg;
+      }
+      MTAdmin.toast(errMsg, "danger");
     } finally {
       if (btn) {
         btn.disabled = false;
-        btn.textContent = origText;
+        btn.textContent = editingId ? "Update & Publish Announcement" : "Publish Announcement & Notify";
       }
     }
   }
@@ -230,9 +388,11 @@
     const previewBtn = document.getElementById("btnPreviewContent");
     const saveBtn = document.getElementById("btnSaveAllContent");
     const broadcastBtn = document.getElementById("btnSendBroadcast");
+    const cancelBtn = document.getElementById("btnCancelBroadcastEdit");
     if (previewBtn) previewBtn.addEventListener("click", openPreviewModal);
     if (saveBtn) saveBtn.addEventListener("click", publishAllContent);
     if (broadcastBtn) broadcastBtn.addEventListener("click", sendBroadcast);
+    if (cancelBtn) cancelBtn.addEventListener("click", resetBroadcastForm);
     loadContent();
   });
 })();

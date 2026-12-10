@@ -43,6 +43,7 @@
         <div class="card border-0 shadow-sm mb-4">
           <div class="card-header bg-white fw-bold" style="color:#0B2B50;">Send Role Notification / Announcement</div>
           <div class="card-body">
+            <input type="hidden" id="broadcastEditingId" value="">
             <div class="mb-2">
               <label for="broadcastTitle" class="form-label small fw-semibold">Announcement Title</label>
               <input id="broadcastTitle" class="form-control" placeholder="e.g. Clinic Holiday Schedule">
@@ -59,14 +60,32 @@
             </div>
             <div class="mb-2">
               <label for="broadcastMsg" class="form-label small fw-semibold">Message</label>
-              <textarea id="broadcastMsg" class="form-control" rows="3"></textarea>
+              <textarea id="broadcastMsg" class="form-control" rows="3" placeholder="Enter announcement details..."></textarea>
+            </div>
+            <div class="mb-2">
+              <label for="broadcastLink" class="form-label small fw-semibold">Optional Link (URL or /path)</label>
+              <input id="broadcastLink" class="form-control" placeholder="e.g. https://www.eidbc.com/appointments or /about">
             </div>
             <div class="form-check mb-3">
               <input id="broadcastBannerCheck" class="form-check-input" type="checkbox" checked>
               <label for="broadcastBannerCheck" class="form-check-label small">Also set as live Website Announcement banner</label>
             </div>
-            <button id="btnSendBroadcast" type="button" class="btn btn-primary w-100">Publish Announcement &amp; Notify</button>
+            <div class="d-flex gap-2">
+              <button id="btnSendBroadcast" type="button" class="btn btn-primary flex-grow-1">Publish Announcement &amp; Notify</button>
+              <button id="btnCancelBroadcastEdit" type="button" class="btn btn-outline-secondary d-none">Cancel</button>
+            </div>
+            <div id="announcementDeliveryStatus" class="small mt-2 d-none"></div>
             <div id="emailCfgNotice" class="small text-muted mt-2"></div>
+          </div>
+        </div>
+
+        <div class="card border-0 shadow-sm mb-4">
+          <div class="card-header bg-white fw-bold d-flex justify-content-between align-items-center" style="color:#0B2B50;">
+            <span>Announcements Manager</span>
+            <span class="badge bg-light text-secondary border">Published / Draft</span>
+          </div>
+          <div class="card-body p-3" id="announcementsListContainer">
+            <div class="small text-muted">Loading announcements...</div>
           </div>
         </div>
 
@@ -103,7 +122,7 @@
   <script src="./js/header.js"></script>
   <script src="./js/sidebar.js"></script>
   <script src="./js/admin-notifications.js"></script>
-  <script src="./js/footer.js?v=20261210a"></script>
-  <script src="./js/admin-content.js?v=20261210a"></script>
+  <script src="./js/footer.js?v=20261210b"></script>
+  <script src="./js/admin-content.js?v=20261210b"></script>
 </body>
 </html>
