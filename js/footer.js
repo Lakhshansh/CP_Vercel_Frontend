@@ -415,9 +415,10 @@
             el.textContent = phoneVal;
           });
           document.querySelectorAll('a[href*="wa.me"]').forEach(function (el) {
-            var strongs = el.querySelectorAll('strong');
-            strongs.forEach(function (st) {
-              if (/\+?\d[\d\s-]{7,}/.test(st.textContent)) st.textContent = phoneVal;
+            el.querySelectorAll('strong, span').forEach(function (st) {
+              if (st.children.length === 0 && /\+?\d[\d\s-]{7,}/.test(st.textContent)) {
+                st.textContent = phoneVal;
+              }
             });
           });
         }
