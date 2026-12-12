@@ -398,9 +398,18 @@
         }
 
         if (s.homepage_banner_title) {
-          var heroSubSpan = document.querySelector('#heroHeading .cp-title-sub');
-          var heroH1 = heroSubSpan || document.getElementById('heroHeading') || document.querySelector('.cp-hero-title');
-          if (heroH1) heroH1.textContent = String(s.homepage_banner_title).trim();
+          var titleVal = String(s.homepage_banner_title).trim();
+          var applyTitle = function () {
+            var heroSubSpan = document.querySelector('#heroHeading .cp-title-sub');
+            var heroH1 = heroSubSpan || document.getElementById('heroHeading') || document.querySelector('.cp-hero-title');
+            if (heroH1) heroH1.textContent = titleVal;
+            document.querySelectorAll('.shared-brand-subtitle, .mt-brand-subtitle').forEach(function (el) {
+              el.textContent = titleVal;
+            });
+          };
+          applyTitle();
+          setTimeout(applyTitle, 250);
+          setTimeout(applyTitle, 800);
         }
         if (s.homepage_banner_subtitle) {
           var heroSub = document.querySelector('.cp-hero-subtitle');
@@ -408,19 +417,26 @@
         }
         if (s.contact_phone) {
           var phoneVal = String(s.contact_phone).trim();
-          document.querySelectorAll('a[href^="tel:"], .mt-footer-phone, [data-cms="contact_phone"]').forEach(function (el) {
-            if (el.tagName === 'A' && el.getAttribute('href').indexOf('tel:') === 0) {
-              el.setAttribute('href', 'tel:' + phoneVal.replace(/[^+\d]/g, ''));
-            }
-            el.textContent = phoneVal;
-          });
-          document.querySelectorAll('a[href*="wa.me"]').forEach(function (el) {
-            el.querySelectorAll('strong, span').forEach(function (st) {
-              if (st.children.length === 0 && /\+?\d[\d\s-]{7,}/.test(st.textContent)) {
-                st.textContent = phoneVal;
+          var applyPhone = function () {
+            document.querySelectorAll('a[href^="tel:"], .mt-footer-phone, [data-cms="contact_phone"]').forEach(function (el) {
+              if (el.tagName === 'A' && el.getAttribute('href').indexOf('tel:') === 0) {
+                el.setAttribute('href', 'tel:' + phoneVal.replace(/[^+\d]/g, ''));
               }
+              el.textContent = phoneVal;
             });
-          });
+            document.querySelectorAll('a[href*="wa.me"]').forEach(function (el) {
+              if (el.children.length === 0 && /\+?\d[\d\s-]{7,}/.test(el.textContent)) {
+                el.textContent = phoneVal;
+              }
+              el.querySelectorAll('strong, span').forEach(function (st) {
+                if (st.children.length === 0 && /\+?\d[\d\s-]{7,}/.test(st.textContent)) {
+                  st.textContent = phoneVal;
+                }
+              });
+            });
+          };
+          applyPhone();
+          setTimeout(applyPhone, 250);
         }
         if (s.contact_email) {
           var emailVal = String(s.contact_email).trim();
