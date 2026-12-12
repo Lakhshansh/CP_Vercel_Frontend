@@ -213,6 +213,10 @@
       "destination": "/api/admin-stats?action=broadcast"
     },
     {
+      "source": "/api/admin/inquiries",
+      "destination": "/api/admin-stats?action=inquiries"
+    },
+    {
       "source": "/api/admin/reports",
       "destination": "/api/admin-stats?action=reports"
     },

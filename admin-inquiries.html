@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Contact Inquiries &amp; Support Inbox | Multi Therapy Admin</title>
+  <link rel="icon" href="./images/multi_therapy_logo_100x100.png" type="image/png">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="./css/style.css">
+  <link rel="stylesheet" href="./css/clinical-dropdown.css?v=20261203e">
+  <link rel="stylesheet" href="./css/admin-dashboard.css?v=20261203c">
+  <link rel="stylesheet" href="./css/healthcare-theme.css?v=20261203d">
+  <script src="./js/admin-shell.js"></script>
+  <script>MTAdmin.guard("admin-inquiries.html");</script>
+</head>
+<body class="admin-dashboard-body" style="background:#F4F8FC;">
+  <header class="shared-header mt-navbar" role="banner"></header>
+  <div class="container-fluid py-4 px-3 px-lg-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+      <div>
+        <h1 class="h3 fw-bold mb-1" style="color:#0B2B50;">Contact Inquiries &amp; Support Inbox</h1>
+        <p class="text-muted mb-0">View, respond to, resolve, and manage all messages submitted via the website Contact form.</p>
+      </div>
+      <button id="btnRefreshInquiries" type="button" class="btn btn-outline-primary btn-sm">Refresh</button>
+    </div>
+
+    <div class="row g-3 mb-4">
+      <div class="col-6 col-md-3">
+        <div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-muted">Total Inquiries</div><div id="inqStatTotal" class="h4 fw-bold mb-0" style="color:#0B2B50;">0</div></div></div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-muted">New</div><div id="inqStatNew" class="h4 fw-bold text-primary mb-0">0</div></div></div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-muted">In Progress</div><div id="inqStatProg" class="h4 fw-bold text-warning mb-0">0</div></div></div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-muted">Resolved / Closed</div><div id="inqStatResolved" class="h4 fw-bold text-success mb-0">0</div></div></div>
+      </div>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white py-3 d-flex flex-wrap gap-2 justify-content-between align-items-center">
+        <input id="inqSearch" type="search" class="form-control form-control-sm" style="max-width:300px;" placeholder="Search name, email, subject, message...">
+        <select id="inqStatusFilter" class="form-select form-select-sm" style="max-width:190px;">
+          <option value="all">All Statuses</option>
+          <option value="new">New</option>
+          <option value="in_progress">In Progress</option>
+          <option value="resolved">Resolved</option>
+          <option value="closed">Closed</option>
+        </select>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 small">
+          <thead class="table-light">
+            <tr>
+              <th>ID</th>
+              <th>Sender</th>
+              <th>Role / Type</th>
+              <th>Subject</th>
+              <th>Date</th>
+              <th>Status</th>
+              <th class="text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="inquiriesTableBody">
+            <tr><td colspan="7" class="text-center text-muted py-4">Loading inquiries...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal fade" id="inquiryDetailModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content border-0 shadow-lg">
+        <div class="modal-header text-white" style="background:linear-gradient(135deg,#0B2B50,#1266D5);">
+          <h5 class="modal-title fw-bold mb-0" id="inqModalSubject">Inquiry Details</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body" id="inqModalBody"></div>
+        <div class="modal-footer bg-light d-flex flex-wrap justify-content-between gap-2">
+          <a id="inqModalReply" href="#" class="btn btn-primary btn-sm">Reply via Email</a>
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="mt-unified-footer" role="contentinfo"></footer>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="./js/header.js"></script>
+  <script src="./js/sidebar.js"></script>
+  <script src="./js/admin-notifications.js"></script>
+  <script src="./js/footer.js"></script>
+  <script src="./js/admin-inquiries.js"></script>
+</body>
+</html>

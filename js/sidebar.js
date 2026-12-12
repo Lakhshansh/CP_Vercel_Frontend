@@ -82,20 +82,25 @@
       {
         title: 'Finance & Billing',
         items: [
-          { id: 'sb-admin-sub', label: '12. Subscriptions', icon: '💎', href: `${base}admin-subscriptions.html`, match: ['admin-subscriptions.html', 'admin-subscriptions', 'admin-subscription-dashboard.html', 'admin-subscription-list.html', 'admin-plans.html', 'admin-plan-management.html', 'admin-coupons.html', 'admin-coupon-management.html'] },
-          { id: 'sb-admin-pay', label: '13. Payments', icon: '💳', href: `${base}admin-payments.html`, match: ['admin-payments.html', 'admin-payment-management.html', 'admin-invoice-management.html', 'admin-revenue-analytics.html'] },
-          { id: 'sb-admin-ref', label: '14. Refunds', icon: '↩️', href: `${base}admin-refund-management.html`, match: ['admin-refund-management.html', 'admin-refund-management'] }
+          { id: 'sb-admin-sub', label: '12. Subscriptions', icon: '💎', href: `${base}admin-subscriptions.html`, match: ['admin-subscriptions.html', 'admin-subscriptions', 'admin-subscription-dashboard.html', 'admin-subscription-list.html'] },
+          { id: 'sb-admin-plans', label: '13. Subscription Plans', icon: '📋', href: `${base}admin-plans.html`, match: ['admin-plans.html', 'admin-plan-management.html'] },
+          { id: 'sb-admin-coupons', label: '14. Coupons & Discounts', icon: '🎟️', href: `${base}admin-coupons.html`, match: ['admin-coupons.html', 'admin-coupon-management.html'] },
+          { id: 'sb-admin-pay', label: '15. Payments', icon: '💳', href: `${base}admin-payments.html`, match: ['admin-payments.html', 'admin-payment-management.html'] },
+          { id: 'sb-admin-inv', label: '16. Invoices', icon: '🧾', href: `${base}admin-invoice-management.html`, match: ['admin-invoice-management.html'] },
+          { id: 'sb-admin-rev-ana', label: '17. Revenue Analytics', icon: '💹', href: `${base}admin-revenue-analytics.html`, match: ['admin-revenue-analytics.html'] },
+          { id: 'sb-admin-ref', label: '18. Refunds', icon: '↩️', href: `${base}admin-refund-management.html`, match: ['admin-refund-management.html', 'admin-refund-management'] }
         ]
       },
       {
         title: 'Operations & Governance',
         items: [
-          { id: 'sb-admin-notif', label: '15. Notifications', icon: '🔔', href: `${base}admin-notifications.html`, match: ['admin-notifications.html', 'admin-notifications'], badgeId: 'sbAdminNotifBadge' },
-          { id: 'sb-admin-rep', label: '16. Reports & Analytics', icon: '📈', href: `${base}admin-reports.html`, match: ['admin-reports.html', 'admin-reports'] },
-          { id: 'sb-admin-rev', label: '17. Reviews Management', icon: '⭐', href: `${base}admin-dashboard.html#adminReviewsModerationSection`, match: [] },
-          { id: 'sb-admin-set', label: '18. Website Settings', icon: '⚙️', href: `${base}admin-settings.html`, match: ['admin-settings.html', 'admin-settings'] },
-          { id: 'sb-admin-logs', label: '19. Admin Activity Logs', icon: '📜', href: `${base}admin-audit-logs.html`, match: ['admin-audit-logs.html', 'admin-audit-logs'] },
-          { id: 'sb-admin-prof', label: '20. Admin Profile', icon: '👤', href: `${base}admin-profile.html`, match: ['admin-profile.html', 'admin-profile'] }
+          { id: 'sb-admin-inq', label: '19. Contact Inquiries', icon: '✉️', href: `${base}admin-inquiries.html`, match: ['admin-inquiries.html', 'admin-inquiries'] },
+          { id: 'sb-admin-notif', label: '20. Notifications', icon: '🔔', href: `${base}admin-notifications.html`, match: ['admin-notifications.html', 'admin-notifications'], badgeId: 'sbAdminNotifBadge' },
+          { id: 'sb-admin-rep', label: '21. Reports & Analytics', icon: '📈', href: `${base}admin-reports.html`, match: ['admin-reports.html', 'admin-reports'] },
+          { id: 'sb-admin-rev', label: '22. Reviews Management', icon: '⭐', href: `${base}admin-dashboard.html#adminReviewsModerationSection`, match: [] },
+          { id: 'sb-admin-set', label: '23. Website Settings', icon: '⚙️', href: `${base}admin-settings.html`, match: ['admin-settings.html', 'admin-settings'] },
+          { id: 'sb-admin-logs', label: '24. Admin Activity Logs', icon: '📜', href: `${base}admin-audit-logs.html`, match: ['admin-audit-logs.html', 'admin-audit-logs'] },
+          { id: 'sb-admin-prof', label: '25. Admin Profile', icon: '👤', href: `${base}admin-profile.html`, match: ['admin-profile.html', 'admin-profile'] }
         ]
       }
     ];

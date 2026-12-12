@@ -17,7 +17,8 @@ const {
   handleAdminSettingsRoutes,
   handleAdminBroadcastRoutes,
   handleAdminProfileRoutes,
-  handleAdminSetupRoutes
+  handleAdminSetupRoutes,
+  handleAdminInquiriesRoutes
 } = require("../lib/admin-cms-api");
 const { handleAdminReportsRoutes } = require("../lib/admin-reports-api");
 
@@ -330,6 +331,11 @@ module.exports = async function handler(req, res) {
     const c = await getDbConnection();
     if (!c) return res.status(503).json({ success: false, message: "Database unavailable." });
     return handleAdminBroadcastRoutes(req, res, c, adminUser);
+  }
+  if (action === "inquiries" || reqUrl.includes("/admin/inquiries")) {
+    const c = await getDbConnection();
+    if (!c) return res.status(503).json({ success: false, message: "Database unavailable." });
+    return handleAdminInquiriesRoutes(req, res, c, adminUser);
   }
   if (action === "reports" || reqUrl.includes("/admin/reports")) {
     const c = await getDbConnection();
