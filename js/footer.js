@@ -306,7 +306,7 @@
 
   // Non-blocking public CMS content & announcement loader (sanitized textContent/URLs only)
   if (typeof fetch === 'function' && typeof document !== 'undefined') {
-    fetch('/api/cms/public')
+    fetch('/api/cms/public', { cache: 'no-store' })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (data) {
         var s = data && data.settings ? data.settings : null;
@@ -405,6 +405,30 @@
         if (s.homepage_banner_subtitle) {
           var heroSub = document.querySelector('.cp-hero-subtitle');
           if (heroSub) heroSub.textContent = String(s.homepage_banner_subtitle).trim();
+        }
+        if (s.contact_phone) {
+          var phoneVal = String(s.contact_phone).trim();
+          document.querySelectorAll('a[href^="tel:"], .mt-footer-phone, [data-cms="contact_phone"]').forEach(function (el) {
+            if (el.tagName === 'A' && el.getAttribute('href').indexOf('tel:') === 0) {
+              el.setAttribute('href', 'tel:' + phoneVal.replace(/[^+\d]/g, ''));
+            }
+            el.textContent = phoneVal;
+          });
+          document.querySelectorAll('a[href*="wa.me"]').forEach(function (el) {
+            var strongs = el.querySelectorAll('strong');
+            strongs.forEach(function (st) {
+              if (/\+?\d[\d\s-]{7,}/.test(st.textContent)) st.textContent = phoneVal;
+            });
+          });
+        }
+        if (s.contact_email) {
+          var emailVal = String(s.contact_email).trim();
+          if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal)) {
+            document.querySelectorAll('a[href^="mailto:"]').forEach(function (el) {
+              el.setAttribute('href', 'mailto:' + emailVal);
+              if (el.textContent.indexOf('@') !== -1) el.textContent = emailVal;
+            });
+          }
         }
       })
       .catch(function () {});
