@@ -167,7 +167,7 @@ module.exports = async function handler(req, res) {
     const sessionPayload = {
       user_id: user.user_id || 1,
       username: user.username || "admin",
-      email: user.email || "admin@multitherapy.org",
+      email: user.email || "",
       role: resolvedAdminRole,
       sv: Number(user.session_version || 1),
       exp: Date.now() + 7 * 24 * 60 * 60 * 1000
@@ -188,7 +188,7 @@ module.exports = async function handler(req, res) {
       user: {
         user_id: user.user_id,
         username: user.username,
-        email: user.email || "admin@multitherapy.org",
+        email: user.email || "",
         name: user.doctor_name || "Multi Therapy Administrator",
         role: "admin",
         profile_photo: user.profile_photo || null
