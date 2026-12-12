@@ -1,0 +1,43 @@
+name: Multi Therapy CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  audit-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify JavaScript syntax & Vercel config
+        run: |
+          node -e "
+            const fs = require('fs'), { execFileSync } = require('child_process'), path = require('path');
+            for (const d of ['api', 'lib', 'js']) {
+              for (const f of fs.readdirSync(d).filter(x => x.endsWith('.js'))) {
+                execFileSync(process.execPath, ['-c', path.join(d, f)]);
+              }
+            }
+            const v = JSON.parse(fs.readFileSync('vercel.json', 'utf8'));
+            const apiCount = fs.readdirSync('api').filter(x => x.endsWith('.js')).length;
+            if (apiCount > 12) throw new Error('Exceeds Vercel Hobby 12-function limit: ' + apiCount);
+            console.log('Syntax & config OK. API count:', apiCount, 'Rewrites:', (v.rewrites || []).length);
+          "
+
+      - name: Run automated unit & RBAC tests
+        run: node --test tests/*.test.js
+
+      - name: Dependency vulnerability check
+        run: npm audit --audit-level=high

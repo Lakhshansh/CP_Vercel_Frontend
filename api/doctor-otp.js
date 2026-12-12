@@ -1,6 +1,7 @@
 // Serverless function for Vercel: /api/doctor/send-otp and /api/doctor/verify-otp
 // Dedicated Doctor Instant OTP Authentication Controller
 const crypto = require("crypto");
+const { applyCorsHeaders } = require("../lib/auth-middleware");
 const https = require("https");
 let mysql = null;
 try {
@@ -178,13 +179,7 @@ async function sendDoctorOtpEmail(email, doctorName, otpCode) {
  */
 module.exports = async function handler(req, res) {
   // CORS configuration
-  res.setHeader("Access-Control-Allow-Credentials", "true");
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Methods", "GET,OPTIONS,PATCH,DELETE,POST,PUT");
-  res.setHeader(
-    "Access-Control-Allow-Headers",
-    "X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version, Authorization"
-  );
+  applyCorsHeaders(req, res, "GET,OPTIONS,PATCH,DELETE,POST,PUT");
 
   if (req.method === "OPTIONS") {
     return res.status(200).end();

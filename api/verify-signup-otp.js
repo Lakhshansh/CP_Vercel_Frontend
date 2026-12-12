@@ -3,6 +3,7 @@
 // and marks the patient account as otp_verified = 1.
 
 const https = require("https");
+const { applyCorsHeaders } = require("../lib/auth-middleware");
 const http = require("http");
 let mysql = null;
 try { mysql = require("mysql2/promise"); } catch (e) { mysql = null; }
@@ -26,13 +27,7 @@ async function getDb() {
 }
 
 module.exports = async function handler(req, res) {
-  res.setHeader("Access-Control-Allow-Credentials", "true");
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Methods", "GET,OPTIONS,PATCH,DELETE,POST,PUT");
-  res.setHeader(
-    "Access-Control-Allow-Headers",
-    "X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version, Authorization"
-  );
+  applyCorsHeaders(req, res, "GET,OPTIONS,PATCH,DELETE,POST,PUT");
 
   if (req.method === "OPTIONS") {
     return res.status(200).end();

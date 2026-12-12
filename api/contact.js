@@ -9,6 +9,7 @@ try {
   mysql = null;
 }
 
+const { applyCorsHeaders } = require("../lib/auth-middleware");
 const RESEND_API_KEY = process.env.RESEND_API_KEY || "";
 const EMAIL_FROM = process.env.EMAIL_FROM || process.env.RESEND_FROM_EMAIL || "Multi Therapy <onboarding@resend.dev>";
 const SUPPORT_EMAIL = process.env.SUPPORT_EMAIL || "info@multitherapy.org";
@@ -108,13 +109,7 @@ function sendResendEmail(toEmail, subject, htmlContent) {
 
 module.exports = async function handler(req, res) {
   // CORS Headers
-  res.setHeader("Access-Control-Allow-Credentials", "true");
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Methods", "GET,OPTIONS,POST");
-  res.setHeader(
-    "Access-Control-Allow-Headers",
-    "X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version, Authorization"
-  );
+  applyCorsHeaders(req, res, "GET,OPTIONS,POST");
 
   if (req.method === "OPTIONS") {
     return res.status(200).end();

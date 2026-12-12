@@ -4,6 +4,7 @@
 // and returns requires_otp: true to trigger email verification flow.
 
 const crypto = require("crypto");
+const { applyCorsHeaders } = require("../lib/auth-middleware");
 const { createAdminNotification } = require("../lib/admin-notifications");
 let mysql = null;
 try { mysql = require("mysql2/promise"); } catch (e) { mysql = null; }
@@ -12,13 +13,7 @@ try { mysql = require("mysql2/promise"); } catch (e) { mysql = null; }
 // Helpers
 // ---------------------------------------------------------------------------
 function setCors(res) {
-  res.setHeader("Access-Control-Allow-Credentials", "true");
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Methods", "GET,OPTIONS,PATCH,DELETE,POST,PUT");
-  res.setHeader(
-    "Access-Control-Allow-Headers",
-    "X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version, Authorization"
-  );
+  applyCorsHeaders(req, res, "GET,OPTIONS,PATCH,DELETE,POST,PUT");
 }
 
 async function getDb() {
