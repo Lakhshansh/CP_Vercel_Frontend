@@ -14,7 +14,7 @@ try {
  */
 function verifyPassword(password, storedHash) {
   if (!password || !storedHash) return false;
-  if (password === storedHash) return true;
+  // Never allow plain-text equality (prevents matching sentinel values like !RESET_REQUIRED!)
 
   try {
     if (storedHash.startsWith("scrypt:")) {
@@ -816,39 +816,7 @@ module.exports = async function handler(req, res) {
       }
     }
 
-    // 5. Offline fallback mock accounts for local/sandbox environments
-    if (!user) {
-      const lowerId = identifier.toLowerCase();
-      if (lowerId === "admin" && password === "admin123") {
-        user = {
-          user_id: 1,
-          username: "admin",
-          email: "admin@multitherapy.org",
-          role: "Admin",
-          password: password
-        };
-      } else if (lowerId === "doctor1" && password === "doctor123") {
-        user = {
-          user_id: 2,
-          username: "doctor1",
-          email: "doctor1@multitherapy.org",
-          role: "Doctor",
-          doctor_name: "Dr. John Smith",
-          doctor_specialization: "Neurologist",
-          password: password
-        };
-      } else if (lowerId === "patient1" && password === "patient123") {
-        user = {
-          user_id: 120006,
-          username: "patient1",
-          email: "patient@multitherapy.org",
-          role: "Patient",
-          patient_name: "Test Patient Lakhshansh",
-          password: password
-        };
-      }
-    }
-
+    // 5. Reject missing users (no hardcoded offline/demo backdoor accounts)
     if (!user) {
       return res.status(401).json({
         success: false,
@@ -856,18 +824,8 @@ module.exports = async function handler(req, res) {
       });
     }
 
-    // 6. Verify password
-    let passwordValid = false;
-    if (user.password) {
-      passwordValid = verifyPassword(password, user.password);
-    } else {
-      // If user in DB has no password hash set yet, accept standard portal demo password
-      const isDocPort = portal === "doctor" || reqUrl.includes("doctor-login");
-      const isPatPort = portal === "patient" || reqUrl.includes("patient-login");
-      if ((isDocPort && password === "doctor123") || (isPatPort && password === "patient123") || password === "admin123") {
-        passwordValid = true;
-      }
-    }
+    // 6. Verify password strictly against stored cryptographic hash
+    const passwordValid = user.password ? verifyPassword(password, user.password) : false;
 
     if (!passwordValid) {
       return res.status(401).json({

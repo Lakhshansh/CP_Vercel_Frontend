@@ -1,6 +1,7 @@
 // Serverless function for Vercel: /api/remove-profile-photo and /api/cloudinary/delete
 const https = require("https");
 const crypto = require("crypto");
+const { requireAuth, applyCorsHeaders } = require("../lib/auth-middleware");
 
 let mysql = null;
 try {
@@ -87,17 +88,21 @@ async function deleteFromCloudinary(publicId) {
 }
 
 module.exports = async function handler(req, res) {
-  res.setHeader("Access-Control-Allow-Credentials", "true");
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Methods", "GET,OPTIONS,PATCH,DELETE,POST,PUT");
-  res.setHeader(
-    "Access-Control-Allow-Headers",
-    "X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version, Authorization"
-  );
+  applyCorsHeaders(req, res, "GET,OPTIONS,PATCH,DELETE,POST,PUT");
 
   if (req.method === "OPTIONS") {
     return res.status(200).end();
   }
+
+  if (req.method !== "POST" && req.method !== "DELETE") {
+    return res.status(405).json({ success: false, message: "Method not allowed." });
+  }
+
+  // Strictly require authenticated session cookie (prevents unauthenticated arbitrary deletion)
+  const authUser = requireAuth(req, res, null, {
+    unauthorized: "Authentication required. Please log in to remove your profile photo."
+  });
+  if (!authUser) return;
 
   try {
     let body = req.body;
@@ -107,43 +112,46 @@ module.exports = async function handler(req, res) {
     body = body || {};
     const query = req.query || {};
 
-    const publicId = body.cloudinary_public_id || body.public_id || query.public_id;
-    const userId = body.user_id || query.user_id;
-    const username = body.username || query.username;
+    const requestedUid = body.user_id || query.user_id ? parseInt(body.user_id || query.user_id, 10) : null;
+    const isAdmin = String(authUser.role || "").toLowerCase() === "admin" || String(authUser.role || "").toLowerCase() === "superadmin";
+    const targetUid = isAdmin && requestedUid ? requestedUid : Number(authUser.user_id);
 
-    // 1. Delete from Cloudinary if public ID is present
-    if (publicId) {
-      try {
-        await deleteFromCloudinary(publicId);
-      } catch (e) {}
+    if (requestedUid && requestedUid !== Number(authUser.user_id) && !isAdmin) {
+      return res.status(403).json({
+        success: false,
+        error: "forbidden",
+        message: "Forbidden: You can only remove your own profile photo."
+      });
     }
 
-    // 2. Remove profile photo from MySQL database
+    // Remove profile photo from MySQL database & delete owned Cloudinary asset
     const db = await getDbConnection();
     if (db) {
       try {
-        let targetUid = userId ? parseInt(userId, 10) : null;
-        if (!targetUid && username) {
-          const [uRows] = await db.execute("SELECT user_id FROM users WHERE LOWER(username) = LOWER(?) LIMIT 1", [username]);
-          if (uRows && uRows.length > 0) {
-            targetUid = uRows[0].user_id;
+        let dbPublicId = null;
+        try {
+          const [uRows] = await db.execute("SELECT cloudinary_public_id FROM users WHERE user_id = ? LIMIT 1", [targetUid]);
+          if (uRows && uRows.length > 0 && uRows[0].cloudinary_public_id) {
+            dbPublicId = uRows[0].cloudinary_public_id;
           }
+        } catch (_) {}
+
+        if (dbPublicId) {
+          try { await deleteFromCloudinary(dbPublicId); } catch (e) {}
         }
 
-        if (targetUid) {
-          await db.execute(
-            "UPDATE users SET profile_photo = NULL, cloudinary_public_id = NULL WHERE user_id = ?",
-            [targetUid]
-          );
-          await db.execute(
-            "UPDATE doctors SET profile_photo = NULL, cloudinary_public_id = NULL WHERE user_id = ?",
-            [targetUid]
-          );
-          await db.execute(
-            "UPDATE patients SET profile_photo = NULL, cloudinary_public_id = NULL WHERE user_id = ?",
-            [targetUid]
-          );
-        }
+        await db.execute(
+          "UPDATE users SET profile_photo = NULL, cloudinary_public_id = NULL WHERE user_id = ?",
+          [targetUid]
+        );
+        await db.execute(
+          "UPDATE doctors SET profile_photo = NULL, cloudinary_public_id = NULL WHERE user_id = ?",
+          [targetUid]
+        );
+        await db.execute(
+          "UPDATE patients SET profile_photo = NULL, cloudinary_public_id = NULL WHERE user_id = ?",
+          [targetUid]
+        );
         await db.end();
       } catch (dbErr) {
         console.warn("MySQL photo removal error:", dbErr.message);
@@ -153,7 +161,7 @@ module.exports = async function handler(req, res) {
 
     return res.status(200).json({
       success: true,
-      message: "Doctor profile photo removed successfully from database and Cloudinary.",
+      message: "Profile photo removed successfully.",
       profile_photo: null,
       cloudinary_public_id: null
     });

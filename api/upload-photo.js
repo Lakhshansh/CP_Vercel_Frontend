@@ -1,6 +1,7 @@
 // Serverless function for Vercel: /api/upload-photo and /api/upload-profile-photo
 const https = require("https");
 const crypto = require("crypto");
+const { applyCorsHeaders } = require("../lib/auth-middleware");
 
 let mysql = null;
 try {
@@ -153,13 +154,7 @@ async function safeUpdatePhotoRow(db, table, photoUrl, cloudPid, userId) {
 }
 
 module.exports = async function handler(req, res) {
-  res.setHeader("Access-Control-Allow-Credentials", "true");
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Methods", "GET,OPTIONS,PATCH,DELETE,POST,PUT");
-  res.setHeader(
-    "Access-Control-Allow-Headers",
-    "X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version, Authorization"
-  );
+  applyCorsHeaders(req, res, "GET,OPTIONS,PATCH,DELETE,POST,PUT");
 
   if (req.method === "OPTIONS") {
     return res.status(200).end();
