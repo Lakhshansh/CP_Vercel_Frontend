@@ -86,7 +86,7 @@ async function getDbConnection() {
     return await mysql.createConnection({
       host: process.env.DB_HOST || "gateway01.ap-northeast-1.prod.aws.tidbcloud.com",
       user: process.env.DB_USER || "4EUekCnG6wabVPE.root",
-      password: process.env.DB_PASSWORD || "HA8jMiinRaOyEdgP",
+      password: process.env.DB_PASSWORD || "",
       database: process.env.DB_NAME || "cerebral_palsy_db",
       port: parseInt(process.env.DB_PORT || "4000", 10),
       ssl: { rejectUnauthorized: false },

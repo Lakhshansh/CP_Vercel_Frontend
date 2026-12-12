@@ -57,7 +57,7 @@ async function getDbConnection() {
   if (!mysql) return null;
   const host = process.env.DB_HOST || "gateway01.ap-northeast-1.prod.aws.tidbcloud.com";
   const user = process.env.DB_USER || "4EUekCnG6wabVPE.root";
-  const password = process.env.DB_PASSWORD || "HA8jMiinRaOyEdgP";
+  const password = process.env.DB_PASSWORD || "";
   const database = process.env.DB_NAME || "cerebral_palsy_db";
   const port = parseInt(process.env.DB_PORT || "4000", 10);
 
@@ -81,7 +81,7 @@ async function getDbConnection() {
 // SESSION COOKIE HELPERS (HMAC-SHA256 Signed HttpOnly Cookie)
 // ---------------------------------------------------------------------------
 function getSessionSecret() {
-  return process.env.SESSION_SECRET || process.env.RAZORPAY_KEY_SECRET || "mt_session_hmac_key_2026";
+  return process.env.SESSION_SECRET || process.env.RAZORPAY_KEY_SECRET || "";
 }
 
 function parseCookies(req) {

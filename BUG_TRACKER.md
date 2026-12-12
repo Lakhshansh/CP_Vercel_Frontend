@@ -11,7 +11,7 @@
 | BUG-007 | Medium | `api/upload-photo.js` | Paired `Access-Control-Allow-Origin: *` with `Access-Control-Allow-Credentials: true`. | **FIXED (`ba441eb`)** |
 | BUG-008 | Medium | `js/api.js`, `js/login.js` | Object errors rendered literally as `[object Object]` on Patient Login. | **FIXED & VERIFIED LIVE (`70ceec9`)** |
 | BUG-009 | Medium | `admin-inquiries.html`, `js/admin-inquiries.js`, `js/sidebar.js` | No Admin UI/API existed for `contact_inquiries` (3 real rows waiting); Plans/Coupons/Invoices/Revenue pages were missing from sidebar. | **FIXED & VERIFIED LIVE (`9fe0b8f`)** |
-| BUG-010 | High | `api/*.js`, `lib/*.js` | Hardcoded `DB_PASSWORD` and `SESSION_SECRET` (`mt_session_hmac_key_2026`) fallback literals remain in source. | **OPEN (P1)** |
+| BUG-010 | High | `api/*.js`, `lib/*.js` | Hardcoded `DB_PASSWORD` and `SESSION_SECRET` (`mt_session_hmac_key_2026`) fallback literals in source. | **FIXED** |
 | BUG-011 | Medium | `vercel.json` | No `Content-Security-Policy` header configured. | **FIXED** |
 | BUG-012 | Medium | `api/contact.js`, `api/doctor-otp.js`, `api/send-otp.js`, `api/signup.js`, `api/verify-signup-otp.js`, `lib/password-recovery.js` | Public endpoints paired `Access-Control-Allow-Origin: *` with credentials instead of `applyCorsHeaders`. | **FIXED** |
 | BUG-013 | Low | `api/*.js`, `lib/password-recovery.js` | TiDB connections use `ssl: { rejectUnauthorized: false }` instead of CA verification. | **OPEN (P2)** |
