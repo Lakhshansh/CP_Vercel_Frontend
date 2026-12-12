@@ -37,6 +37,7 @@
   async function api(url, opts = {}) {
     const res = await fetch(url, {
       credentials: "include",
+      cache: "no-store",
       headers: { "Content-Type": "application/json", ...(opts.headers || {}) },
       ...opts
     });
