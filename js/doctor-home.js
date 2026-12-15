@@ -28,6 +28,43 @@
       return;
     }
 
+    // Load Doctor Trial / Subscription Status Banner (expiry date & pre-expiry reminder)
+    (async function loadDoctorTrialBanner() {
+      try {
+        const resp = await fetch("/api/subscriptions/my-subscription", { credentials: "include", cache: "no-store" });
+        if (!resp.ok) return;
+        const data = await resp.json();
+        const sub = data && data.subscription;
+        if (!sub) return;
+        const isTrial = sub.plan_code === "doc_free" || sub.billing_cycle === "free";
+        const daysLeft = Number(sub.days_remaining || 0);
+        if (!isTrial && daysLeft > 7 && sub.status !== "expired") return;
+
+        const mainEl = document.querySelector("main") || document.body;
+        if (document.getElementById("mtDoctorTrialBanner")) return;
+        const banner = document.createElement("div");
+        banner.id = "mtDoctorTrialBanner";
+        const isExpired = sub.status === "expired" || daysLeft <= 0;
+        const isExpiringSoon = !isExpired && daysLeft <= 7;
+        banner.style.cssText = `margin:12px auto 16px;max-width:1280px;padding:12px 18px;border-radius:12px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;font-size:13.5px;border:1.5px solid ${isExpired ? "#FCA5A5" : isExpiringSoon ? "#FCD34D" : "#93C5FD"};background:${isExpired ? "#FEF2F2" : isExpiringSoon ? "#FFFBEB" : "#EFF6FF"};color:#0B2B50;`;
+
+        const info = document.createElement("div");
+        const expText = sub.end_date ? String(sub.end_date).slice(0, 10) : "—";
+        info.innerHTML = isExpired
+          ? `<strong>Trial Expired (${expText}):</strong> Your 1-Month Free Trial has ended. Subscribe to the ₹99/month plan only when you are ready.`
+          : `<strong>${isExpiringSoon ? "⚠️ Trial Expiring Soon:" : "🎁 1-Month Free Trial Active:"}</strong> ${daysLeft} day(s) remaining · Expires on <strong>${expText}</strong> (No auto-charge).`;
+
+        const cta = document.createElement("a");
+        cta.href = "./doctor-pricing.html";
+        cta.textContent = "Choose ₹99/mo Plan →";
+        cta.style.cssText = "background:#1266D5;color:#fff;padding:8px 14px;border-radius:8px;font-weight:700;text-decoration:none;white-space:nowrap;font-size:13px;";
+
+        banner.appendChild(info);
+        banner.appendChild(cta);
+        mainEl.insertBefore(banner, mainEl.firstChild);
+      } catch (_) {}
+    })();
+
     const role = (user.role || "").toLowerCase();
     if (role === "patient") {
       sessionStorage.setItem("cross_role_alert", "Access restricted to Doctor accounts. Redirected to Patient Dashboard.");
