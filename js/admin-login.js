@@ -179,7 +179,7 @@ document.addEventListener("DOMContentLoaded", () => {
           user_id: data?.user?.user_id || 1,
           username: data?.user?.username || "admin",
           name: data?.user?.name || "Multi Therapy Administrator",
-          email: data?.user?.email || "admin@multitherapy.org",
+          email: data?.user?.email || "",
           role: "admin",
           profile_photo: data?.user?.profile_photo || null
         };

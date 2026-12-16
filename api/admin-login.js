@@ -27,7 +27,8 @@ function verifyPassword(password, storedHash) {
           p: parseInt(p, 10) || 1,
           maxmem: 64 * 1024 * 1024
         });
-        return derived.toString("hex") === expectedHash;
+        const expectedBuf = Buffer.from(expectedHash, "hex");
+        return derived.length === expectedBuf.length && crypto.timingSafeEqual(derived, expectedBuf);
       }
     } else if (storedHash.startsWith("pbkdf2:sha256:")) {
       const parts = storedHash.split("$");
@@ -42,7 +43,8 @@ function verifyPassword(password, storedHash) {
           32,
           "sha256"
         );
-        return derived.toString("hex") === expectedHash;
+        const expectedBuf = Buffer.from(expectedHash, "hex");
+        return derived.length === expectedBuf.length && crypto.timingSafeEqual(derived, expectedBuf);
       }
     }
   } catch (err) {
@@ -50,6 +52,36 @@ function verifyPassword(password, storedHash) {
   }
 
   return false;
+}
+
+const adminLoginAttempts = new Map();
+const MAX_ADMIN_FAILURES = 5;
+const ADMIN_LOCK_WINDOW_MS = 15 * 60 * 1000;
+
+function getClientIp(req) {
+  const fwd = (req && req.headers && req.headers["x-forwarded-for"]) || "";
+  return String(fwd).split(",")[0].trim() || (req && req.socket && req.socket.remoteAddress) || "unknown";
+}
+
+function checkMemoryRateLimit(key) {
+  const now = Date.now();
+  const entry = adminLoginAttempts.get(key);
+  if (!entry) return false;
+  if (now - entry.firstAt > ADMIN_LOCK_WINDOW_MS) {
+    adminLoginAttempts.delete(key);
+    return false;
+  }
+  return entry.count >= MAX_ADMIN_FAILURES;
+}
+
+function recordMemoryFailure(key) {
+  const now = Date.now();
+  const entry = adminLoginAttempts.get(key);
+  if (!entry || now - entry.firstAt > ADMIN_LOCK_WINDOW_MS) {
+    adminLoginAttempts.set(key, { count: 1, firstAt: now });
+  } else {
+    entry.count += 1;
+  }
 }
 
 async function getDbConnection() {
@@ -105,37 +137,61 @@ module.exports = async function handler(req, res) {
     }
 
     const normalizedInput = usernameInput.toLowerCase();
+    const rateKey = `${getClientIp(req)}|${normalizedInput}`;
+    if (checkMemoryRateLimit(rateKey)) {
+      return res.status(429).json({
+        success: false,
+        message: "Too many failed Admin login attempts. Please wait 15 minutes or use Forgot Password."
+      });
+    }
+
     let user = null;
     let db = await getDbConnection();
 
-    if (db) {
-      try {
-        const [rows] = await db.query(
-          "SELECT user_id, username, email, password, role, doctor_name, profile_photo, COALESCE(session_version, 1) AS session_version FROM users WHERE (LOWER(username) = LOWER(?) OR LOWER(email) = LOWER(?)) AND LOWER(role) IN ('admin', 'superadmin') LIMIT 1",
+    if (!db) {
+      return res.status(503).json({
+        success: false,
+        message: "Authentication database temporarily unavailable. Please try again."
+      });
+    }
+
+    try {
+      const [rows] = await db.query(
+        "SELECT user_id, username, email, password, role, doctor_name, profile_photo, COALESCE(account_status, 'active') AS account_status, COALESCE(session_version, 1) AS session_version FROM users WHERE (LOWER(username) = LOWER(?) OR LOWER(email) = LOWER(?)) AND LOWER(role) IN ('admin', 'superadmin') LIMIT 1",
+        [usernameInput, usernameInput]
+      );
+      if (rows && rows.length > 0) {
+        user = rows[0];
+      } else {
+        // Cross-role verification: Check if user exists with another role
+        const [crossRows] = await db.query(
+          "SELECT user_id, username, email, role FROM users WHERE LOWER(username) = LOWER(?) OR LOWER(email) = LOWER(?) LIMIT 1",
           [usernameInput, usernameInput]
         );
-        if (rows && rows.length > 0) {
-          user = rows[0];
-        } else {
-          // Cross-role verification: Check if user exists with another role
-          const [crossRows] = await db.query(
-            "SELECT user_id, username, email, role FROM users WHERE LOWER(username) = LOWER(?) OR LOWER(email) = LOWER(?) LIMIT 1",
-            [usernameInput, usernameInput]
-          );
-          if (crossRows && crossRows.length > 0) {
-            const foundRole = crossRows[0].role || "User";
-            return res.status(403).json({
-              success: false,
-              error: "unauthorized_role",
-              message: "Unauthorized: Access restricted to Administrators only. Please use the correct login portal."
-            });
-          }
+        if (crossRows && crossRows.length > 0) {
+          return res.status(403).json({
+            success: false,
+            error: "unauthorized_role",
+            message: "Unauthorized: Access restricted to Administrators only. Please use the correct login portal."
+          });
         }
-      } catch (dbErr) {
-        console.error("[admin-login] Database query error:", dbErr.message);
-      } finally {
-        await db.end();
       }
+    } catch (dbErr) {
+      console.error("[admin-login] Database query error:", dbErr.message);
+      return res.status(503).json({
+        success: false,
+        message: "Authentication query failed. Please try again."
+      });
+    } finally {
+      await db.end();
+    }
+
+    if (user && !["active", ""].includes(String(user.account_status || "active").toLowerCase())) {
+      return res.status(403).json({
+        success: false,
+        error: "account_inactive",
+        message: "This Administrator account is inactive or suspended. Contact a Super Admin."
+      });
     }
 
     // Verify password against DB user hash (no hardcoded fallback credential)
@@ -145,11 +201,20 @@ module.exports = async function handler(req, res) {
     }
 
     if (!passwordValid) {
+      recordMemoryFailure(rateKey);
+      try {
+        const failDb = await getDbConnection();
+        if (failDb) {
+          await recordAuditLog(failDb, { user_id: user ? user.user_id : null, username: usernameInput, role: "admin" }, "admin_login_failed", "user", user ? user.user_id : null, { ip: getClientIp(req) }, req);
+          await failDb.end();
+        }
+      } catch (_) {}
       return res.status(401).json({
         success: false,
-        message: "Invalid administrative credentials."
+        message: "Invalid administrative credentials. Use your registered Admin email (eidbc.admin@gmail.com) or username (admin), or click Forgot Password."
       });
     }
+    adminLoginAttempts.delete(rateKey);
 
     // Record real last_login_at and admin_login audit event (non-blocking)
     try {
@@ -163,6 +228,12 @@ module.exports = async function handler(req, res) {
 
     // Authentication Success - set signed HttpOnly admin session cookie
     const sessionSecret = process.env.SESSION_SECRET || process.env.RAZORPAY_KEY_SECRET || "";
+    if (!sessionSecret) {
+      return res.status(500).json({
+        success: false,
+        message: "Server session secret is not configured."
+      });
+    }
     const resolvedAdminRole = String(user.role || "").toLowerCase() === "superadmin" ? "superadmin" : "admin";
     const sessionPayload = {
       user_id: user.user_id || 1,
