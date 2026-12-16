@@ -93,8 +93,8 @@
             <label for="couponTypeFilter" class="form-label small fw-bold text-muted mb-1">Discount Type</label>
             <select id="couponTypeFilter" class="form-select">
               <option value="all" selected>All Types</option>
-              <option value="percent">Percentage (%)</option>
-              <option value="flat">Flat (₹)</option>
+              <option value="percentage">Percentage (%)</option>
+              <option value="flat">Fixed Amount (₹)</option>
             </select>
           </div>
           <div class="col-12 col-md-2 d-flex gap-2">
@@ -143,6 +143,7 @@
         </div>
         <form id="couponForm">
           <div class="modal-body p-4">
+            <div id="couponModalError" class="alert alert-danger small d-none mb-3" role="alert"></div>
             <input type="hidden" id="couponIdInput">
             <div class="mb-3">
               <label for="couponCodeInput" class="form-label small fw-bold">Coupon Code *</label>
@@ -152,8 +153,8 @@
               <div class="col-6">
                 <label for="couponTypeInput" class="form-label small fw-bold">Discount Type *</label>
                 <select id="couponTypeInput" class="form-select">
-                  <option value="percent">Percentage (%)</option>
-                  <option value="flat">Flat Amount (₹)</option>
+                  <option value="percentage">Percentage (%)</option>
+                  <option value="flat">Fixed Amount (₹)</option>
                 </select>
               </div>
               <div class="col-6">
@@ -281,7 +282,9 @@
         document.getElementById('couponModalTitle').textContent = c ? `Edit Coupon: ${c.code}` : 'Add Promotional Coupon';
         document.getElementById('couponIdInput').value = c ? c.coupon_id : '';
         document.getElementById('couponCodeInput').value = c ? c.code : '';
-        document.getElementById('couponTypeInput').value = (c && (c.discount_type || '').includes('flat')) ? 'flat' : 'percent';
+        document.getElementById('couponTypeInput').value = (c && (c.discount_type || '').includes('flat')) ? 'flat' : 'percentage';
+        const modalErr = document.getElementById('couponModalError');
+        if (modalErr) { modalErr.classList.add('d-none'); modalErr.textContent = ''; }
         document.getElementById('couponValueInput').value = c ? c.discount_value : '';
         document.getElementById('couponAudienceInput').value = (c && c.user_type) ? c.user_type.toLowerCase() : 'all';
         document.getElementById('couponExpiryInput').value = (c && c.valid_until) ? String(c.valid_until).slice(0, 10) : '';
@@ -318,16 +321,36 @@
 
         document.getElementById('couponForm').addEventListener('submit', async (e) => {
           e.preventDefault();
+          const modalErr = document.getElementById('couponModalError');
+          if (modalErr) { modalErr.classList.add('d-none'); modalErr.textContent = ''; }
+
           const id = document.getElementById('couponIdInput').value.trim();
-          const payload = {
-            code: document.getElementById('couponCodeInput').value.trim().toUpperCase(),
-            discount_type: document.getElementById('couponTypeInput').value,
-            discount_value: Number(document.getElementById('couponValueInput').value),
-            user_type: document.getElementById('couponAudienceInput').value,
-            valid_until: document.getElementById('couponExpiryInput').value || null,
-            is_active: document.getElementById('couponActiveInput').checked ? 1 : 0
-          };
+          const code = document.getElementById('couponCodeInput').value.trim().toUpperCase();
+          const discount_type = document.getElementById('couponTypeInput').value;
+          const discount_value = Number(document.getElementById('couponValueInput').value);
+          const user_type = document.getElementById('couponAudienceInput').value;
+          const valid_until = document.getElementById('couponExpiryInput').value || null;
+          const is_active = document.getElementById('couponActiveInput').checked ? 1 : 0;
+
+          if (!code || code.length < 2) {
+            if (modalErr) { modalErr.textContent = 'Please enter a valid coupon code (at least 2 characters).'; modalErr.classList.remove('d-none'); }
+            return;
+          }
+          if (!Number.isFinite(discount_value) || discount_value <= 0) {
+            if (modalErr) { modalErr.textContent = 'Discount value must be greater than 0.'; modalErr.classList.remove('d-none'); }
+            return;
+          }
+          if (discount_type === 'percentage' && discount_value > 100) {
+            if (modalErr) { modalErr.textContent = 'Percentage discount cannot exceed 100%.'; modalErr.classList.remove('d-none'); }
+            return;
+          }
+
+          const payload = { code, discount_type, discount_value, user_type, valid_until, is_active };
           if (id) payload.coupon_id = parseInt(id, 10);
+
+          const saveBtn = document.getElementById('btnSaveCoupon');
+          const origSaveText = saveBtn ? saveBtn.textContent : 'Save Coupon';
+          if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = 'Saving...'; }
 
           try {
             await MultiTherapyAdmin.adminFetch('/api/super-admin/coupons', {
@@ -336,9 +359,15 @@
             });
             couponModal?.hide();
             MultiTherapyAdmin.showAdminToast(id ? 'Coupon updated.' : 'Coupon created.');
-            loadCoupons();
+            await loadCoupons();
           } catch (err) {
+            if (modalErr) {
+              modalErr.textContent = err.message || 'Failed to save coupon.';
+              modalErr.classList.remove('d-none');
+            }
             MultiTherapyAdmin.showAdminToast(err.message, 'error');
+          } finally {
+            if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = origSaveText; }
           }
         });
 
