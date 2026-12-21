@@ -5,6 +5,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Home | Every Individual Deserves Better Care.</title>
   <meta name="description" content="Multi Therapy - A complete platform to manage patient records, appointments, therapy sessions, and progress tracking with dedicated care and support.">
+  <link rel="canonical" href="https://www.eidbc.com/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Multi Therapy">
+  <meta property="og:title" content="Multi Therapy | Every Individual Deserves Better Care.">
+  <meta property="og:description" content="Specialized cerebral palsy therapy, verified pediatric doctors, appointments, and coordinated rehabilitation plans.">
+  <meta property="og:url" content="https://www.eidbc.com/">
+  <meta property="og:image" content="https://www.eidbc.com/images/hero-physiotherapy.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "MedicalOrganization",
+      "name": "Multi Therapy",
+      "url": "https://www.eidbc.com/",
+      "logo": "https://www.eidbc.com/images/multi_therapy_logo_100x100.png",
+      "description": "Every Individual Deserves Better Care. Healthcare management and multi-therapy tracking platform for patients, doctors, therapists, and clinics."
+    }
+  </script>
   <link rel="icon" href="./images/multi_therapy_logo_100x100.png" type="image/png">
   <link rel="preload" as="image" href="./images/hero-physiotherapy.jpg" fetchpriority="high">
 
@@ -50,6 +68,11 @@
     })();
   </script>
   <style>
+    /* Accessible keyboard focus indicators */
+    a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+      outline: 3px solid #38BDF8;
+      outline-offset: 2px;
+    }
     /* Ensure Dark Navy background (#0B2B50) and clean header navigation on Homepage */
     header.shared-header.mt-navbar,
     header.shared-header,
@@ -411,7 +434,7 @@
            ================================================================== -->
       <section class="cp-hero-right" aria-label="Patient and physiotherapist performing rehabilitation exercise">
         <div class="cp-hero-mobile-photo">
-          <img src="./images/hero-physiotherapy.jpg" alt="Patient and physiotherapist performing resistance band rehabilitation therapy" loading="eager">
+          <img src="./images/hero-physiotherapy.jpg" alt="Patient and physiotherapist performing resistance band rehabilitation therapy" width="800" height="533" fetchpriority="high" decoding="async" loading="eager">
         </div>
       </section>
 
@@ -720,7 +743,7 @@
               <p class="cp-card-desc">For fast support with appointments, therapist inquiries, and portal onboarding:</p>
               <div class="cp-card-action-row">
                 <a href="https://wa.me/919468650893" target="_blank" rel="noopener noreferrer" class="cp-contact-wa-btn" title="Chat on WhatsApp">
-                  <img src="./images/whatsapp-us.png" alt="WhatsApp Us" class="cp-wa-badge-img">
+                  <img src="./images/whatsapp-us.png" alt="WhatsApp Us" class="cp-wa-badge-img" width="120" height="36" loading="lazy" decoding="async">
                   <span>+91 9468650893</span>
                 </a>
               </div>
@@ -873,7 +896,7 @@
         <!-- Column 1: Brand -->
         <div class="mt-footer-col mt-col-divider">
           <div class="mt-footer-brand-wrap">
-            <img src="./images/multi_therapy_logo_100x100.png" alt="Multi Therapy Logo" class="mt-footer-logo" width="52" height="52">
+            <img src="./images/multi_therapy_logo_100x100.png" alt="Multi Therapy Logo" class="mt-footer-logo" width="52" height="52" loading="lazy" decoding="async">
             <div>
               <div class="mt-footer-brand-title">Multi Therapy</div>
               <div class="mt-footer-brand-tagline">Care • Support • Progress • Together</div>
@@ -1301,12 +1324,12 @@
 
   <!-- Floating WhatsApp Us Button -->
   <a href="https://wa.me/919468650893" target="_blank" rel="noopener noreferrer" class="floating-whatsapp-btn" title="Chat with us on WhatsApp" aria-label="Chat with us on WhatsApp" style="position: fixed; bottom: 24px; right: 24px; z-index: 9999; display: inline-flex; align-items: center; text-decoration: none; filter: drop-shadow(0 4px 14px rgba(0,0,0,0.22)); transition: transform 0.25s ease;">
-    <img src="./images/whatsapp-us.png" alt="WhatsApp Us" style="height: 48px; width: auto; display: block; border-radius: 9999px;">
+    <img src="./images/whatsapp-us.png" alt="WhatsApp Us" width="160" height="48" loading="lazy" decoding="async" style="height: 48px; width: auto; display: block; border-radius: 9999px;">
   </a>
 
-  <script src="./js/cdn.js"></script>
-  <script src="./js/clinical-dropdown.js"></script>
-  <script src="./js/footer.js?v=20261212b"></script>
+  <script src="./js/cdn.js" defer></script>
+  <script src="./js/clinical-dropdown.js" defer></script>
+  <script src="./js/footer.js?v=20261212b" defer></script>
   <script src="./js/header.js" defer></script>
 </body>
 </html>

@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /admin-
+Disallow: /js/
+Disallow: /css/
+
+Sitemap: https://www.eidbc.com/sitemap.xml
