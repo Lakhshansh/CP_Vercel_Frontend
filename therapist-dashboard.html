@@ -23,6 +23,15 @@
         var raw = localStorage.getItem("currentUser") || sessionStorage.getItem("currentUser");
         var u = raw ? JSON.parse(raw) : null;
         var role = (u && u.role ? String(u.role) : "").toLowerCase();
+        fetch("/api/auth/session", { credentials: "include", cache: "no-store" })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (d) {
+            if (d && d.authenticated === false && u) {
+              localStorage.removeItem("currentUser");
+              window.location.replace("./login.html?suspended=1");
+            }
+          })
+          .catch(function () {});
         if (!u || (!u.user_id && !u.username && !u.email)) { window.location.replace("./login.html?redirect=therapist-dashboard.html"); return; }
         if (role === "patient") { window.location.replace("./patient-home.html"); return; }
         if (role === "doctor" || role === "practitioner") { window.location.replace("./doctor-home.html"); return; }

@@ -200,7 +200,7 @@ async function handleSessionCheck(req, res) {
     let rows = [];
     if (targetUserId) {
       const [r] = await db.execute(
-        "SELECT user_id, username, email, role, profile_photo, COALESCE(session_version, 1) AS session_version FROM users WHERE user_id = ? LIMIT 1",
+        "SELECT user_id, username, email, role, profile_photo, COALESCE(account_status, 'active') AS account_status, COALESCE(session_version, 1) AS session_version FROM users WHERE user_id = ? LIMIT 1",
         [targetUserId]
       );
       rows = r || [];
@@ -223,6 +223,16 @@ async function handleSessionCheck(req, res) {
     }
 
     const u = rows[0];
+    if (["suspended", "inactive", "deactivated"].includes(String(u.account_status || "active").toLowerCase())) {
+      await db.end();
+      return res.status(200).json({
+        success: true,
+        authenticated: false,
+        suspended: true,
+        guest: true,
+        user: null
+      });
+    }
     if (cookiePayload && cookiePayload.sv && Number(u.session_version || 1) !== Number(cookiePayload.sv)) {
       await db.end();
       return res.status(200).json({
@@ -884,6 +894,31 @@ module.exports = async function handler(req, res) {
           message: "Unauthorized: Access restricted to Administrators only. Please use the correct login portal."
         });
       }
+    }
+
+    // Block suspended/inactive accounts and suspended therapists
+    if (["suspended", "inactive", "deactivated"].includes(String(user.account_status || "active").toLowerCase())) {
+      return res.status(403).json({
+        success: false,
+        error: "account_suspended",
+        message: "Your account has been suspended or deactivated by an Administrator."
+      });
+    }
+    if (isTherapist && db) {
+      try {
+        const checkDb = await getDbConnection();
+        if (checkDb) {
+          const [tRows] = await checkDb.query("SELECT COALESCE(account_status, 'active') AS account_status FROM therapists WHERE user_id = ? LIMIT 1", [user.user_id]);
+          await checkDb.end();
+          if (tRows && tRows.length && String(tRows[0].account_status || "active").toLowerCase() === "suspended") {
+            return res.status(403).json({
+              success: false,
+              error: "account_suspended",
+              message: "Your therapist account has been suspended by an Administrator."
+            });
+          }
+        }
+      } catch (_) {}
     }
 
     // Assign final normalized role and display attributes
