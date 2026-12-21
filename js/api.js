@@ -153,9 +153,12 @@ async function apiRequest(path, options = {}) {
            cleanText.includes("<!DOCTYPE") ||
            cleanText.includes("<html"))
         ) {
+          const isRecoveryPath = /forgot|reset|otp/i.test(String(path || ""));
           cleanText = response.status === 404
             ? "Service endpoint is currently updating. Please try again in a few moments."
-            : "The recovery service encountered a temporary error. Please try again.";
+            : isRecoveryPath
+              ? "The recovery service encountered a temporary error. Please try again."
+              : "The server encountered a temporary error. Please try again.";
         }
         data = { message: cleanText };
       }

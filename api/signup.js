@@ -12,7 +12,7 @@ try { mysql = require("mysql2/promise"); } catch (e) { mysql = null; }
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-function setCors(res) {
+function setCors(req, res) {
   applyCorsHeaders(req, res, "GET,OPTIONS,PATCH,DELETE,POST,PUT");
 }
 
@@ -134,7 +134,7 @@ async function parseBody(req) {
 // Handler
 // ---------------------------------------------------------------------------
 module.exports = async function handler(req, res) {
-  setCors(res);
+  setCors(req, res);
 
   if (req.method === "OPTIONS") return res.status(200).end();
 
