@@ -92,7 +92,7 @@ module.exports = async function handler(req, res) {
             });
           }
 
-          // Valid OTP! Mark verified in signup_otps and patients table
+          // Valid OTP! Mark verified in signup_otps, patients, doctors, and users tables
           await db.execute(
             "UPDATE signup_otps SET verified = 1 WHERE LOWER(email) = LOWER(?)",
             [email]
@@ -105,7 +105,13 @@ module.exports = async function handler(req, res) {
           } catch (_) {}
           try {
             await db.execute(
-              "UPDATE users SET otp_code = NULL, otp_expiry = NULL WHERE LOWER(email) = LOWER(?)",
+              "UPDATE doctors SET otp_verified = 1 WHERE LOWER(email) = LOWER(?)",
+              [email]
+            );
+          } catch (_) {}
+          try {
+            await db.execute(
+              "UPDATE users SET otp_code = NULL, otp_expiry = NULL, is_verified = 1 WHERE LOWER(email) = LOWER(?)",
               [email]
             );
           } catch (_) {}
@@ -133,7 +139,8 @@ module.exports = async function handler(req, res) {
             }
             try {
               await db.execute("UPDATE patients SET otp_verified = 1 WHERE LOWER(email) = LOWER(?)", [email]);
-              await db.execute("UPDATE users SET otp_code = NULL, otp_expiry = NULL WHERE user_id = ?", [uRows[0].user_id]);
+              await db.execute("UPDATE doctors SET otp_verified = 1 WHERE LOWER(email) = LOWER(?)", [email]);
+              await db.execute("UPDATE users SET otp_code = NULL, otp_expiry = NULL, is_verified = 1 WHERE user_id = ?", [uRows[0].user_id]);
             } catch (_) {}
             await db.end();
             return res.status(200).json({

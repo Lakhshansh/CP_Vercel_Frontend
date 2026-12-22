@@ -758,6 +758,7 @@ module.exports = async function handler(req, res) {
               doctor_name: d.name,
               doctor_specialization: d.specialization,
               doctor_verification_status: d.verification_status || "Pending",
+              doctor_otp_verified: d.otp_verified,
               contact: d.contact,
               profile_photo: d.profile_photo || null
             };
@@ -801,6 +802,7 @@ module.exports = async function handler(req, res) {
               user.doctor_name = user.doctor_name || docInfo[0].name;
               user.doctor_specialization = user.doctor_specialization || docInfo[0].specialization;
               user.doctor_verification_status = docInfo[0].verification_status || "Pending";
+              user.doctor_otp_verified = docInfo[0].otp_verified;
               if (docInfo[0].profile_photo && !user.profile_photo) {
                 user.profile_photo = docInfo[0].profile_photo;
               }
@@ -828,9 +830,12 @@ module.exports = async function handler(req, res) {
 
     // 5. Reject missing users (no hardcoded offline/demo backdoor accounts)
     if (!user) {
+      const portalHint = (portal === "doctor" || reqUrl.includes("doctor-login"))
+        ? "Doctor account not found. Please check your email or complete Doctor Registration first."
+        : "Invalid email or password.";
       return res.status(401).json({
         success: false,
-        message: "Invalid email or password."
+        message: portalHint
       });
     }
 
@@ -875,6 +880,17 @@ module.exports = async function handler(req, res) {
       }
       if (user.username !== "doctor1") {
         const docVer = String(user.doctor_verification_status || "Pending").trim().toLowerCase();
+        const otpVerified = user.doctor_otp_verified === undefined || user.doctor_otp_verified === null
+          ? 1
+          : Number(user.doctor_otp_verified);
+        if (otpVerified === 0 && docVer !== "verified" && docVer !== "approved") {
+          return res.status(403).json({
+            success: false,
+            error: "email_not_verified",
+            verification_status: user.doctor_verification_status || "Pending",
+            message: "Your email is not verified yet. Please verify your email OTP before logging in."
+          });
+        }
         if (docVer !== "verified" && docVer !== "approved") {
           return res.status(403).json({
             success: false,
