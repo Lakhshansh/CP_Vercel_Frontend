@@ -15,8 +15,75 @@ const doctorDocuments = {
   clinic_cert: null
 };
 
-const DOC_MAX_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB per document
+const DOC_MAX_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB raw input limit per document
+const DOC_TOTAL_MAX_BYTES = 3.8 * 1024 * 1024; // Keep total multipart payload under Vercel 4.5 MB limit
+const DOC_IMAGE_TARGET_BYTES = 750 * 1024; // Compress mobile camera photos to <= ~750 KB
 const DOC_ALLOWED_EXTS = ["pdf", "jpg", "jpeg", "png", "webp"];
+
+async function compressDoctorImageIfNeeded(file) {
+  const name = (file && file.name) || "document.jpg";
+  const ext = name.split(".").pop().toLowerCase();
+  const isImage = (file.type && file.type.startsWith("image/")) || ["jpg", "jpeg", "png", "webp"].includes(ext);
+  if (!isImage || ext === "pdf" || file.size <= DOC_IMAGE_TARGET_BYTES) {
+    return file;
+  }
+
+  return new Promise((resolve) => {
+    const img = new Image();
+    const objUrl = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(objUrl);
+      try {
+        const maxDim = 1600;
+        let width = img.naturalWidth || img.width;
+        let height = img.naturalHeight || img.height;
+        if (width > maxDim || height > maxDim) {
+          if (width >= height) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          } else {
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
+          }
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+
+        const tryEncode = (quality) => {
+          canvas.toBlob(
+            (blob) => {
+              if (!blob) return resolve(file);
+              if (blob.size > DOC_IMAGE_TARGET_BYTES && quality > 0.55) {
+                return tryEncode(0.55);
+              }
+              const baseName = name.replace(/\.[^.]+$/, "");
+              const compressed = new File([blob], `${baseName}.jpg`, {
+                type: "image/jpeg",
+                lastModified: Date.now()
+              });
+              resolve(compressed.size < file.size ? compressed : file);
+            },
+            "image/jpeg",
+            quality
+          );
+        };
+        tryEncode(0.78);
+      } catch (_) {
+        resolve(file);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objUrl);
+      resolve(file);
+    };
+    img.src = objUrl;
+  });
+}
 
 function setupDoctorDocumentUploads() {
   const docKeys = ["med_reg", "degree", "id_proof", "clinic_cert"];
@@ -60,7 +127,7 @@ function setupDoctorDocumentUploads() {
   });
 }
 
-function handleDoctorFileSelected(key, file) {
+async function handleDoctorFileSelected(key, file) {
   const card = document.getElementById(`card_${key}`);
   const dropzone = document.getElementById(`dropzone_${key}`);
   const promptEl = document.getElementById(`prompt_${key}`);
@@ -82,7 +149,7 @@ function handleDoctorFileSelected(key, file) {
 
   // Validate file format
   if (!DOC_ALLOWED_EXTS.includes(ext)) {
-    const msg = `Unsupported file format (.${ext}). Only PDF, JPG, and PNG documents are allowed.`;
+    const msg = `Unsupported file format (.${ext}). Only PDF, JPG, PNG, and WEBP documents are allowed.`;
     if (errorEl) {
       errorEl.textContent = msg;
       errorEl.style.display = "block";
@@ -92,10 +159,12 @@ function handleDoctorFileSelected(key, file) {
     return false;
   }
 
-  // Validate size (max 5 MB)
-  if (file.size > DOC_MAX_SIZE_BYTES) {
+  // Validate raw size before compression (allow up to 15 MB for images since they compress client-side, 5 MB for PDFs)
+  const rawLimit = ext === "pdf" ? DOC_MAX_SIZE_BYTES : 15 * 1024 * 1024;
+  if (file.size > rawLimit) {
     const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
-    const msg = `File "${fileName}" exceeds the 5 MB limit (${sizeMb} MB). Please upload a smaller file.`;
+    const limitMb = Math.round(rawLimit / (1024 * 1024));
+    const msg = `File "${fileName}" exceeds the ${limitMb} MB limit (${sizeMb} MB). Please upload a smaller file.`;
     if (errorEl) {
       errorEl.textContent = msg;
       errorEl.style.display = "block";
@@ -105,8 +174,24 @@ function handleDoctorFileSelected(key, file) {
     return false;
   }
 
-  // Store validated file object
-  doctorDocuments[key] = file;
+  // Automatically compress mobile camera / high-res images so combined FormData stays under Vercel's 4.5 MB limit
+  const processedFile = await compressDoctorImageIfNeeded(file);
+
+  if (processedFile.size > DOC_MAX_SIZE_BYTES) {
+    const sizeMb = (processedFile.size / (1024 * 1024)).toFixed(1);
+    const msg = `File "${processedFile.name}" exceeds the 5 MB limit (${sizeMb} MB). Please upload a smaller file.`;
+    if (errorEl) {
+      errorEl.textContent = msg;
+      errorEl.style.display = "block";
+    }
+    if (card) card.classList.add("has-error");
+    showDoctorMessage(msg);
+    return false;
+  }
+
+  // Store validated (and compressed if image) file object
+  doctorDocuments[key] = processedFile;
+  file = processedFile;
 
   let formattedSize = "";
   if (file.size < 1024 * 1024) {
@@ -400,17 +485,28 @@ document.addEventListener("DOMContentLoaded", () => {
       formData.set("username", username);
 
       // Attach verified doctor credentials & documents to FormData
+      let totalDocBytes = 0;
       if (doctorDocuments.med_reg) {
         formData.set("medical_reg_cert", doctorDocuments.med_reg);
+        totalDocBytes += doctorDocuments.med_reg.size || 0;
       }
       if (doctorDocuments.degree) {
         formData.set("degree_cert", doctorDocuments.degree);
+        totalDocBytes += doctorDocuments.degree.size || 0;
       }
       if (doctorDocuments.id_proof) {
         formData.set("id_proof", doctorDocuments.id_proof);
+        totalDocBytes += doctorDocuments.id_proof.size || 0;
       }
       if (doctorDocuments.clinic_cert) {
         formData.set("clinic_cert", doctorDocuments.clinic_cert);
+        totalDocBytes += doctorDocuments.clinic_cert.size || 0;
+      }
+
+      if (totalDocBytes > DOC_TOTAL_MAX_BYTES) {
+        const totalMb = (totalDocBytes / (1024 * 1024)).toFixed(2);
+        showDoctorMessage(`Combined document size (${totalMb} MB) exceeds the 3.8 MB submission limit. Please upload smaller PDFs or image files.`);
+        return;
       }
 
       // Metadata for admin verification audit

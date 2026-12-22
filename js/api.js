@@ -163,6 +163,14 @@ async function apiRequest(path, options = {}) {
         data = { message: cleanText };
       }
 
+      // If backend/edge rejected payload as too large (Vercel 4.5 MB limit)
+      if (response.status === 413) {
+        throw new ApiError(
+          "Uploaded files are too large (maximum 4.5 MB total per submission). Please upload smaller PDFs or compressed images.",
+          { status: 413, type: "PAYLOAD_TOO_LARGE", details: data }
+        );
+      }
+
       // If backend responded with 401 or 403 or 400 (Client Authentication Error)
       if (response.status === 401 || response.status === 403) {
         throw new ApiError(

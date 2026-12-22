@@ -223,6 +223,44 @@ module.exports = async function handler(req, res) {
           });
         }
 
+        // Ensure auxiliary tables exist before opening transaction (DDL causes implicit commit in MySQL/TiDB)
+        if (isDoctorSignup) {
+          await db.execute(`
+            CREATE TABLE IF NOT EXISTS doctor_documents (
+              doc_id INT AUTO_INCREMENT PRIMARY KEY,
+              doctor_id INT NOT NULL,
+              user_id INT NULL,
+              doc_type VARCHAR(64) NOT NULL,
+              file_name VARCHAR(255) NOT NULL,
+              mime_type VARCHAR(100) NOT NULL,
+              file_size INT NOT NULL,
+              file_data MEDIUMTEXT NOT NULL,
+              status VARCHAR(40) NOT NULL DEFAULT 'Pending Verification',
+              rejection_remarks TEXT NULL,
+              uploaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+              verified_at TIMESTAMP NULL,
+              verified_by VARCHAR(100) NULL,
+              UNIQUE KEY uniq_doc_per_doctor (doctor_id, doc_type)
+            )
+          `);
+        }
+        try {
+          await db.execute(`
+            CREATE TABLE IF NOT EXISTS signup_otps (
+              email VARCHAR(255) PRIMARY KEY,
+              user_id INT NULL,
+              otp_code VARCHAR(16) NOT NULL,
+              expires_at DATETIME NOT NULL,
+              verified TINYINT(1) DEFAULT 0,
+              created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+          `);
+        } catch (otpTblErr) {
+          console.warn("[signup] signup_otps ensure warning:", otpTblErr.message);
+        }
+
+        await db.beginTransaction();
+
         // Insert into users table
         const passwordHash = hashPassword(password);
         const [insertResult] = await db.execute(
@@ -250,26 +288,6 @@ module.exports = async function handler(req, res) {
           );
           newDoctorId = docIns.insertId;
 
-          // Ensure doctor_documents table exists and store uploaded documents securely
-          await db.execute(`
-            CREATE TABLE IF NOT EXISTS doctor_documents (
-              doc_id INT AUTO_INCREMENT PRIMARY KEY,
-              doctor_id INT NOT NULL,
-              user_id INT NULL,
-              doc_type VARCHAR(64) NOT NULL,
-              file_name VARCHAR(255) NOT NULL,
-              mime_type VARCHAR(100) NOT NULL,
-              file_size INT NOT NULL,
-              file_data MEDIUMTEXT NOT NULL,
-              status VARCHAR(40) NOT NULL DEFAULT 'Pending Verification',
-              rejection_remarks TEXT NULL,
-              uploaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-              verified_at TIMESTAMP NULL,
-              verified_by VARCHAR(100) NULL,
-              UNIQUE KEY uniq_doc_per_doctor (doctor_id, doc_type)
-            )
-          `);
-
           const uploadedFiles = body._files || {};
           for (const docType of ["degree_cert", "medical_reg_cert", "id_proof", "clinic_cert"]) {
             const f = uploadedFiles[docType];
@@ -282,16 +300,22 @@ module.exports = async function handler(req, res) {
             }
           }
 
-          await createAdminNotification(db, {
-            event_type: "new_doctor",
-            title: "New Doctor Registration",
-            message: `${fullName} (${specialization}) registered and is awaiting verification.`,
-            entity_type: "doctor",
-            entity_id: newDoctorId,
-            action_url: "./doctors.html",
-            severity: "warning",
-            metadata: { doctor_id: newDoctorId, user_id: newUserId, name: fullName, email, specialization }
-          });
+          await db.commit();
+
+          try {
+            await createAdminNotification(db, {
+              event_type: "new_doctor",
+              title: "New Doctor Registration",
+              message: `${fullName} (${specialization}) registered and is awaiting verification.`,
+              entity_type: "doctor",
+              entity_id: newDoctorId,
+              action_url: "./doctors.html",
+              severity: "warning",
+              metadata: { doctor_id: newDoctorId, user_id: newUserId, name: fullName, email, specialization }
+            });
+          } catch (notifErr) {
+            console.warn("[signup] admin notification warning:", notifErr.message);
+          }
         } else {
           // Calculate age from DOB (approximate)
           let age = null;
@@ -313,30 +337,26 @@ module.exports = async function handler(req, res) {
             console.warn("[signup] patients table insert warning:", patErr.message);
           }
 
-          await createAdminNotification(db, {
-            event_type: "new_patient",
-            title: "New Patient Registration",
-            message: `${fullName} (${email}) registered as a new patient.`,
-            entity_type: "patient",
-            entity_id: newPatientId || newUserId,
-            action_url: "./patients.html",
-            severity: "info",
-            metadata: { patient_id: newPatientId, user_id: newUserId, name: fullName, email }
-          });
+          await db.commit();
+
+          try {
+            await createAdminNotification(db, {
+              event_type: "new_patient",
+              title: "New Patient Registration",
+              message: `${fullName} (${email}) registered as a new patient.`,
+              entity_type: "patient",
+              entity_id: newPatientId || newUserId,
+              action_url: "./patients.html",
+              severity: "info",
+              metadata: { patient_id: newPatientId, user_id: newUserId, name: fullName, email }
+            });
+          } catch (notifErr) {
+            console.warn("[signup] admin notification warning:", notifErr.message);
+          }
         }
 
         // Store OTP in dedicated signup_otps table for reliable server-side verification
         try {
-          await db.execute(`
-            CREATE TABLE IF NOT EXISTS signup_otps (
-              email VARCHAR(255) PRIMARY KEY,
-              user_id INT NULL,
-              otp_code VARCHAR(16) NOT NULL,
-              expires_at DATETIME NOT NULL,
-              verified TINYINT(1) DEFAULT 0,
-              created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            )
-          `);
           await db.execute(
             `REPLACE INTO signup_otps (email, user_id, otp_code, expires_at, verified)
              VALUES (?, ?, ?, DATE_ADD(NOW(), INTERVAL 10 MINUTE), 0)`,
@@ -359,7 +379,9 @@ module.exports = async function handler(req, res) {
         return res.status(200).json({
           success: true,
           requires_otp: true,
-          message: "Patient account created. Please verify your email to complete registration.",
+          message: isDoctorSignup
+            ? "Doctor account created. Please verify your email to complete registration."
+            : "Patient account created. Please verify your email to complete registration.",
           email: email,
           name: fullName,
           otp: otp,
@@ -367,7 +389,10 @@ module.exports = async function handler(req, res) {
         });
 
       } catch (dbErr) {
-        if (db) try { await db.end(); } catch (_) {}
+        if (db) {
+          try { await db.rollback(); } catch (_) {}
+          try { await db.end(); } catch (_) {}
+        }
         console.error("[signup] DB error:", dbErr.message);
         return res.status(500).json({
           success: false,
