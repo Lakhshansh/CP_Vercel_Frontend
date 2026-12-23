@@ -4,11 +4,11 @@
    ========================================================================== */
 
 :root {
-  --doc-blue-primary: #0875F9;
-  --doc-blue-hover: #0660d1;
+  --doc-blue-primary: #1266D5;
+  --doc-blue-hover: #0e53b0;
   --doc-blue-light: #e0f2fe;
-  --doc-navy: #103463;
-  --doc-navy-dark: #0c233c;
+  --doc-navy: #0B2B50;
+  --doc-navy-dark: #071e38;
   --doc-teal: #078B69;
   --doc-teal-hover: #067256;
   --doc-teal-light: #ecfdf5;
@@ -19,14 +19,14 @@
   --doc-text-main: #1e293b;
   --doc-text-muted: #64748b;
   --doc-border: #e2e8f0;
-  --doc-bg: #f8fafc;
+  --doc-bg: #F4F8FC;
   --doc-card-bg: #ffffff;
-  --doc-radius-lg: 20px;
+  --doc-radius-lg: 18px;
   --doc-radius-md: 14px;
-  --doc-radius-sm: 8px;
-  --doc-shadow-sm: 0 2px 8px rgba(16, 52, 99, 0.04);
-  --doc-shadow-md: 0 8px 24px rgba(16, 52, 99, 0.08);
-  --doc-shadow-lg: 0 16px 40px rgba(16, 52, 99, 0.12);
+  --doc-radius-sm: 10px;
+  --doc-shadow-sm: 0 2px 10px rgba(11, 43, 80, 0.05);
+  --doc-shadow-md: 0 8px 24px rgba(11, 43, 80, 0.08);
+  --doc-shadow-lg: 0 16px 40px rgba(11, 43, 80, 0.12);
   --doc-font: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
 }
 
@@ -1254,6 +1254,267 @@ body {
   }
   .doc-user-name, .doc-user-role {
     display: none;
+  }
+}
+
+/* ==========================================================================
+   DOCTOR DASHBOARD SAAS POLISH (HEADER, SIDEBAR, CARDS, TABLES & FOOTER)
+   Scoped strictly to Doctor Dashboard (doctor-home.html)
+   ========================================================================== */
+body.doc-dashboard-page {
+  background-color: #F4F8FC;
+}
+
+/* 1. Header Alignment, Logo Size & Doctor Profile Pill */
+body.doc-dashboard-page .shared-header.mt-navbar {
+  background: #0B2B50;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 4px 18px rgba(11, 43, 80, 0.16);
+}
+
+body.doc-dashboard-page .shared-header-inner.mt-navbar-inner {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 0 24px;
+  gap: 16px;
+}
+
+body.doc-dashboard-page .shared-brand.mt-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+body.doc-dashboard-page .shared-logo.mt-logo {
+  width: 48px !important;
+  height: 48px !important;
+  flex-shrink: 0;
+  object-fit: contain;
+  border-radius: 50%;
+}
+
+body.doc-dashboard-page .shared-brand-title.mt-brand-title {
+  white-space: nowrap;
+  word-break: normal;
+  overflow-wrap: normal;
+  font-size: 19px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+body.doc-dashboard-page .shared-brand-subtitle.mt-brand-subtitle {
+  white-space: nowrap;
+  font-size: 11.5px;
+}
+
+body.doc-dashboard-page .shared-nav-right.mt-nav-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+body.doc-dashboard-page .shared-user-pill.mt-user {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 5px 12px 5px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  max-width: 240px;
+}
+
+body.doc-dashboard-page .shared-user-pill.mt-user:hover {
+  background: rgba(18, 102, 213, 0.35);
+  border-color: rgba(147, 197, 253, 0.45);
+}
+
+body.doc-dashboard-page .shared-user-name.mt-user-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 140px;
+}
+
+/* 2. Responsive Sidebar Spacing & Readability */
+body.doc-dashboard-page .mt-app-wrapper {
+  background-color: #F4F8FC;
+}
+
+body.doc-dashboard-page .mt-sidebar {
+  background: #ffffff;
+  border-right: 1px solid #e2e8f0;
+  padding: 18px 12px;
+}
+
+body.doc-dashboard-page .mt-sidebar .mt-sidebar-link,
+body.doc-dashboard-page .mt-sidebar a {
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  margin-bottom: 4px;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+body.doc-dashboard-page .mt-sidebar .mt-sidebar-link.active,
+body.doc-dashboard-page .mt-sidebar a.active {
+  background: #1266D5;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(18, 102, 213, 0.22);
+}
+
+body.doc-dashboard-page .mt-sidebar .mt-sidebar-link:hover:not(.active),
+body.doc-dashboard-page .mt-sidebar a:hover:not(.active) {
+  background: #F4F8FC;
+  color: #0B2B50;
+}
+
+/* 3. Hero, Stats Cards, Quick Actions & Clinical Panels */
+body.doc-dashboard-page .doc-hero-section {
+  background: linear-gradient(135deg, #0B2B50 0%, #1266D5 100%);
+}
+
+body.doc-dashboard-page .doc-stat-card,
+body.doc-dashboard-page .doc-action-card,
+body.doc-dashboard-page .doc-panel-card,
+body.doc-dashboard-page .doc-panel {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  box-shadow: 0 4px 16px rgba(11, 43, 80, 0.05);
+}
+
+body.doc-dashboard-page .doc-stat-card:hover,
+body.doc-dashboard-page .doc-action-card:hover {
+  border-color: #bfdbfe;
+  box-shadow: 0 10px 26px rgba(18, 102, 213, 0.1);
+}
+
+body.doc-dashboard-page .doc-btn-primary {
+  background: #1266D5;
+  border-color: #1266D5;
+}
+
+body.doc-dashboard-page .doc-btn-primary:hover {
+  background: #0e53b0;
+  border-color: #0e53b0;
+}
+
+body.doc-dashboard-page .doc-table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* 4. Footer Alignment, Brand No-Wrap, Contact & Responsive Grid */
+body.doc-dashboard-page .mt-unified-footer {
+  background: #0B2B50;
+}
+
+body.doc-dashboard-page .mt-footer-container {
+  width: 100%;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 45px 35px 28px;
+  box-sizing: border-box;
+}
+
+body.doc-dashboard-page .mt-footer-grid {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 1fr 1.3fr;
+  gap: 30px;
+  align-items: start;
+}
+
+body.doc-dashboard-page .mt-footer-col {
+  min-width: 0;
+}
+
+body.doc-dashboard-page .mt-footer-brand-wrap {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+body.doc-dashboard-page .mt-footer-logo {
+  width: 64px !important;
+  height: 64px !important;
+  flex-shrink: 0;
+  object-fit: contain;
+}
+
+body.doc-dashboard-page .mt-footer-brand-title {
+  font-size: 22px;
+  line-height: 1.3;
+  white-space: nowrap;
+  word-break: normal;
+  overflow-wrap: normal;
+}
+
+body.doc-dashboard-page .mt-footer-heading {
+  font-size: 18px;
+  line-height: 1.4;
+  margin-bottom: 18px;
+}
+
+body.doc-dashboard-page .mt-footer-links a {
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+body.doc-dashboard-page .mt-footer-contact-list,
+body.doc-dashboard-page .mt-footer-contact-item,
+body.doc-dashboard-page .mt-footer-contact-item > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+body.doc-dashboard-page .mt-footer-contact-item a[href*="wa.me"] {
+  white-space: nowrap;
+}
+
+body.doc-dashboard-page .floating-whatsapp-btn {
+  right: 20px !important;
+  bottom: 20px !important;
+  z-index: 9999 !important;
+}
+
+@media (max-width: 992px) {
+  body.doc-dashboard-page .mt-footer-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 28px;
+  }
+  body.doc-dashboard-page .shared-brand-subtitle.mt-brand-subtitle {
+    display: none;
+  }
+}
+
+@media (max-width: 576px) {
+  body.doc-dashboard-page .mt-footer-container {
+    padding: 30px 20px 24px;
+  }
+  body.doc-dashboard-page .mt-footer-grid {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+  body.doc-dashboard-page .mt-footer-brand-title {
+    font-size: 20px;
+  }
+  body.doc-dashboard-page .shared-header-inner.mt-navbar-inner {
+    padding: 0 14px;
+    gap: 8px;
+  }
+  body.doc-dashboard-page .shared-brand-title.mt-brand-title {
+    font-size: 16.5px;
+  }
+  body.doc-dashboard-page .shared-logo.mt-logo {
+    width: 42px !important;
+    height: 42px !important;
   }
 }
 

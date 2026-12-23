@@ -619,6 +619,15 @@ function setupBookingForm(user) {
       // WORKFLOW 1 & 2: PATIENT PAID APPOINTMENT BOOKING REDIRECT
       // =====================================================================
       if (isPatient) {
+        if (submitBtn.dataset.submitting === "true") return;
+        submitBtn.dataset.submitting = "true";
+        const originalBtnHtml = submitBtn.innerHTML;
+        const restoreBookingButton = () => {
+          submitBtn.dataset.submitting = "false";
+          submitBtn.disabled = false;
+          submitBtn.innerHTML = originalBtnHtml;
+        };
+
         submitBtn.disabled = true;
         submitBtn.innerHTML = `
           <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
@@ -632,7 +641,7 @@ function setupBookingForm(user) {
         }
 
         const draftRecord = {
-          patient_id: patient_id,
+          patient_id: user.patient_id || undefined,
           patient_name: patient_name,
           patient_phone: user.phone || user.mobile || '9468650893',
           patient_email: user.email || 'patient@multitherapy.org',
@@ -647,7 +656,7 @@ function setupBookingForm(user) {
           reason: reason,
           notes: reason ? `${appt_type}: ${reason}` : appt_type,
           status: 'Payment Pending',
-          user_id: user.user_id || patient_id,
+          user_id: user.user_id || undefined,
           created_at: new Date().toISOString()
         };
 
@@ -656,14 +665,21 @@ function setupBookingForm(user) {
         let apptId = '';
         let orderId = '';
         let serverFee = feeNum;
+        const controller = typeof AbortController === 'function' ? new AbortController() : null;
+        const timeoutId = controller ? setTimeout(() => controller.abort(), 20000) : null;
         try {
           const orderRes = await apiRequest('/api/appointments?action=create-order', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(draftRecord)
+            body: JSON.stringify(draftRecord),
+            ...(controller ? { signal: controller.signal } : {})
           });
-          if (!orderRes || !orderRes.success) {
-            showToast((orderRes && orderRes.message) || 'Could not initiate appointment payment order.', 'danger');
+          if (timeoutId) clearTimeout(timeoutId);
+          if (!orderRes || !orderRes.success || !orderRes.order_id) {
+            const errText = (orderRes && (orderRes.message || orderRes.error)) || 'Could not initiate appointment payment order.';
+            restoreBookingButton();
+            showFormAlert(errText, 'danger');
+            showToast(errText, 'danger');
             return;
           }
           apptId = orderRes.appointment_id || '';
@@ -674,16 +690,20 @@ function setupBookingForm(user) {
             localStorage.setItem('pending_appointment_draft', JSON.stringify(draftRecord));
           }
         } catch (apiErr) {
-          showToast(apiErr.message || 'Could not create payment order. Please try another slot.', 'danger');
+          if (timeoutId) clearTimeout(timeoutId);
+          const errText = (apiErr && apiErr.name === 'AbortError')
+            ? 'Slot reservation timed out. Please check your connection and try again.'
+            : ((apiErr && apiErr.message) || 'Could not create payment order. Please try again.');
+          restoreBookingButton();
+          showFormAlert(errText, 'danger');
+          showToast(errText, 'danger');
           return;
         }
 
         showToast(`Proceeding to consultation checkout (₹${Math.round(serverFee).toLocaleString('en-IN')})...`, 'info');
 
         const checkoutUrl = `./appointment-checkout.html?appointment_id=${encodeURIComponent(apptId)}&order_id=${encodeURIComponent(orderId)}&fee=${encodeURIComponent(serverFee)}&doctor_id=${encodeURIComponent(doctor_id || '')}&therapist_id=${encodeURIComponent(therapist_id || '')}&doctor_name=${encodeURIComponent(docName)}&date=${encodeURIComponent(appt_date)}&time=${encodeURIComponent(appt_time)}&type=${encodeURIComponent(appt_type)}&notes=${encodeURIComponent(reason)}`;
-        setTimeout(() => {
-          window.location.href = checkoutUrl;
-        }, 300);
+        window.location.href = checkoutUrl;
         return;
       }
 

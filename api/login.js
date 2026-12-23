@@ -843,6 +843,13 @@ module.exports = async function handler(req, res) {
     const passwordValid = user.password ? verifyPassword(password, user.password) : false;
 
     if (!passwordValid) {
+      if (portal === "doctor" || reqUrl.includes("doctor-login")) {
+        console.warn("[login][doctor] Password verification failed", {
+          user_id: user.user_id,
+          role: user.role || null,
+          hash_scheme: user.password ? String(user.password).split(":")[0] : "none"
+        });
+      }
       return res.status(401).json({
         success: false,
         message: "Invalid email or password."

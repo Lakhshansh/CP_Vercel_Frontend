@@ -229,14 +229,14 @@
         body: JSON.stringify(orderPayload)
       });
 
-      if (!orderRes || !orderRes.success) {
-        throw new Error(orderRes?.error || 'Unable to initialize checkout order with gateway.');
+      if (!orderRes || !orderRes.success || !orderRes.order_id) {
+        throw new Error((orderRes && (orderRes.message || orderRes.error)) || 'Unable to initialize checkout order with gateway.');
       }
 
       appointmentData.appointment_id = orderRes.appointment_id;
       appointmentData.order_id = orderRes.order_id;
-      appointmentData.razorpay_key = orderRes.key || 'rzp_test_MultiTherapy2026';
-      appointmentData.is_test = orderRes.is_test ?? true;
+      appointmentData.razorpay_key = orderRes.key_id || orderRes.key || 'rzp_test_MultiTherapy2026';
+      appointmentData.is_test = orderRes.is_test_mode ?? orderRes.is_test ?? true;
 
       // Update URL with order & appointment ID for refresh safety
       if (window.history && window.history.replaceState) {
@@ -269,7 +269,7 @@
     // If Razorpay SDK is loaded
     if (typeof window.Razorpay === 'function') {
       const options = {
-        key: orderInfo.key || 'rzp_test_MultiTherapy2026',
+        key: orderInfo.key_id || orderInfo.key || appointmentData.razorpay_key || 'rzp_test_MultiTherapy2026',
         amount: orderInfo.amount,
         currency: orderInfo.currency || 'INR',
         name: 'Multi Therapy Healthcare',

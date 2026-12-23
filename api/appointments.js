@@ -716,11 +716,13 @@ module.exports = async function handler(req, res) {
       );
 
       let appointment_id = null;
+      let existingOrderId = null;
       if (existingSlot && existingSlot.length > 0) {
         const cur = existingSlot[0];
         if (Number(cur.patient_id) === Number(validPatientId) && (cur.payment_status !== "Paid")) {
           // Reuse existing unpaid appointment (Retry Payment without duplicate row)
           appointment_id = cur.appointment_id;
+          existingOrderId = cur.razorpay_order_id || null;
         } else {
           await conn.end();
           return res.status(409).json({
@@ -760,10 +762,12 @@ module.exports = async function handler(req, res) {
       }
 
       const amountInPaise = Math.round(serverFee * 100);
-      let order_id = `order_appt_${Date.now()}_${appointment_id}`;
-      let is_test_mode = true;
+      const realRzp = isRealRazorpayConfigured();
+      const canReuseExistingOrder = existingOrderId && (!realRzp || !String(existingOrderId).startsWith("order_appt_"));
+      let order_id = canReuseExistingOrder ? existingOrderId : `order_appt_${Date.now()}_${appointment_id}`;
+      let is_test_mode = !realRzp;
 
-      if (isRealRazorpayConfigured()) {
+      if (realRzp && !canReuseExistingOrder) {
         try {
           const rzpOrder = await callRazorpayAPI("/orders", "POST", {
             amount: amountInPaise,
@@ -771,12 +775,19 @@ module.exports = async function handler(req, res) {
             receipt: `apt_${appointment_id}`,
             notes: { appointment_id: String(appointment_id), doctor_id: String(doctor_id), patient_id: String(validPatientId) }
           });
-          if (rzpOrder && rzpOrder.id) {
-            order_id = rzpOrder.id;
-            is_test_mode = false;
+          if (!rzpOrder || !rzpOrder.id) {
+            throw new Error("Razorpay returned an empty order ID.");
           }
+          order_id = rzpOrder.id;
+          is_test_mode = false;
         } catch (rzpErr) {
           console.warn("[appointments-api] Razorpay order creation error:", rzpErr.message);
+          await conn.end();
+          return res.status(502).json({
+            success: false,
+            error: "razorpay_order_failed",
+            message: `Could not create Razorpay payment order: ${rzpErr.message}`
+          });
         }
       }
 
@@ -785,15 +796,17 @@ module.exports = async function handler(req, res) {
         [order_id, serverFee, appointment_id]
       );
 
-      // Record pending payment transaction linked to patient, doctor, appointment
-      const payCode = `PAY-ORD-${Date.now()}-${appointment_id}`;
-      try {
-        await conn.query(
-          `INSERT INTO payments (payment_code, user_id, patient_id, doctor_id, appointment_id, amount, currency, payment_method, razorpay_order_id, status, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, 'INR', 'razorpay', ?, 'pending', NOW())`,
-          [payCode, validUserId || validPatientId, validPatientId, doctor_id, appointment_id, serverFee, order_id]
-        );
-      } catch (_) {}
+      // Record pending payment transaction only if not already recorded for this order_id
+      if (!canReuseExistingOrder) {
+        const payCode = `PAY-ORD-${Date.now()}-${appointment_id}`;
+        try {
+          await conn.query(
+            `INSERT INTO payments (payment_code, user_id, patient_id, doctor_id, appointment_id, amount, currency, payment_method, razorpay_order_id, status, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, 'INR', 'razorpay', ?, 'pending', NOW())`,
+            [payCode, validUserId || validPatientId, validPatientId, doctor_id, appointment_id, serverFee, order_id]
+          );
+        } catch (_) {}
+      }
 
       await conn.end();
       return res.status(200).json({
@@ -801,6 +814,7 @@ module.exports = async function handler(req, res) {
         appointment_id,
         order_id,
         key_id: RAZORPAY_KEY_ID,
+        key: RAZORPAY_KEY_ID,
         amount: amountInPaise,
         currency: "INR",
         doctor_name: docName,
@@ -810,7 +824,8 @@ module.exports = async function handler(req, res) {
         appointment_time,
         appointment_type,
         consultation_fee: serverFee,
-        is_test_mode
+        is_test_mode,
+        is_test: is_test_mode
       });
     } catch (err) {
       if (conn) try { await conn.end(); } catch (_) {}
