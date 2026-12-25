@@ -385,6 +385,29 @@ module.exports = async function handler(req, res) {
     });
   }
 
+  // Optional Date Range & Quick Search filters
+  const rawFrom = (req.query && req.query.from ? String(req.query.from) : "").trim();
+  const rawTo = (req.query && req.query.to ? String(req.query.to) : "").trim();
+  const dateRe = /^\d{4}-\d{2}-\d{2}$/;
+  const fromDate = dateRe.test(rawFrom) ? rawFrom : "";
+  const toDate = dateRe.test(rawTo) ? rawTo : "";
+  if (fromDate && toDate && fromDate > toDate) {
+    if (conn) try { await conn.end(); } catch (_) {}
+    return res.status(400).json({
+      success: false,
+      error: "invalid_date_range",
+      message: "From Date cannot be later than To Date."
+    });
+  }
+  const buildDateFilter = (col, hasWhere = false) => {
+    const clauses = [];
+    const params = [];
+    if (fromDate) { clauses.push(`${col} >= ?`); params.push(`${fromDate} 00:00:00`); }
+    if (toDate) { clauses.push(`${col} <= ?`); params.push(`${toDate} 23:59:59`); }
+    if (!clauses.length) return { sql: "", params: [] };
+    return { sql: (hasWhere ? " AND " : " WHERE ") + clauses.join(" AND "), params };
+  };
+
   try {
     // 1. KPI Counts with zero-handling
     let totalPatients = 0;
@@ -396,22 +419,26 @@ module.exports = async function handler(req, res) {
     let activeSubscriptions = 0;
 
     try {
-      const [[p]] = await conn.query("SELECT COUNT(*) AS total FROM patients");
+      const df = buildDateFilter("created_at");
+      const [[p]] = await conn.query(`SELECT COUNT(*) AS total FROM patients${df.sql}`, df.params);
       totalPatients = p && p.total != null ? Number(p.total) : 0;
     } catch (e) {
       console.warn("[admin-stats] patients count notice:", e.message);
     }
 
     try {
-      const [[d]] = await conn.query("SELECT COUNT(*) AS total FROM doctors");
+      const df = buildDateFilter("created_at");
+      const [[d]] = await conn.query(`SELECT COUNT(*) AS total FROM doctors${df.sql}`, df.params);
       totalDoctors = d && d.total != null ? Number(d.total) : 0;
     } catch (e) {
       console.warn("[admin-stats] doctors count notice:", e.message);
     }
 
     try {
+      const df = buildDateFilter("created_at", true);
       const [[pd]] = await conn.query(
-        "SELECT COUNT(*) AS total FROM doctors WHERE COALESCE(otp_verified, 0) = 0 OR LOWER(COALESCE(verification_status, 'pending')) NOT IN ('verified', 'approved')"
+        `SELECT COUNT(*) AS total FROM doctors WHERE (COALESCE(otp_verified, 0) = 0 OR LOWER(COALESCE(verification_status, 'pending')) NOT IN ('verified', 'approved'))${df.sql}`,
+        df.params
       );
       pendingDoctors = pd && pd.total != null ? Number(pd.total) : 0;
     } catch (e) {
@@ -419,28 +446,32 @@ module.exports = async function handler(req, res) {
     }
 
     try {
-      const [[t]] = await conn.query("SELECT COUNT(*) AS total FROM therapists");
+      const df = buildDateFilter("created_at");
+      const [[t]] = await conn.query(`SELECT COUNT(*) AS total FROM therapists${df.sql}`, df.params);
       totalTherapists = t && t.total != null ? Number(t.total) : 0;
     } catch (e) {
       console.warn("[admin-stats] therapists count notice:", e.message);
     }
 
     try {
-      const [[a]] = await conn.query("SELECT COUNT(*) AS total FROM appointments");
+      const df = buildDateFilter("created_at");
+      const [[a]] = await conn.query(`SELECT COUNT(*) AS total FROM appointments${df.sql}`, df.params);
       totalAppointments = a && a.total != null ? Number(a.total) : 0;
     } catch (e) {
       console.warn("[admin-stats] appointments count notice:", e.message);
     }
 
     try {
-      const [[s]] = await conn.query("SELECT COUNT(*) AS total FROM therapy_sessions");
+      const df = buildDateFilter("created_at");
+      const [[s]] = await conn.query(`SELECT COUNT(*) AS total FROM therapy_sessions${df.sql}`, df.params);
       totalSessions = s && s.total != null ? Number(s.total) : 0;
     } catch (e) {
       console.warn("[admin-stats] sessions count notice:", e.message);
     }
 
     try {
-      const [[sub]] = await conn.query("SELECT COUNT(*) AS total FROM subscriptions WHERE LOWER(status) = 'active'");
+      const df = buildDateFilter("created_at", true);
+      const [[sub]] = await conn.query(`SELECT COUNT(*) AS total FROM subscriptions WHERE LOWER(status) = 'active'${df.sql}`, df.params);
       activeSubscriptions = sub && sub.total != null ? Number(sub.total) : 0;
     } catch (e) {
       try {
@@ -452,44 +483,54 @@ module.exports = async function handler(req, res) {
     }
 
     // 2. Gender Distribution for Patients
+    const dfPat = buildDateFilter("created_at");
     const [genderRows] = await conn.query(
-      "SELECT COALESCE(gender, 'Unspecified') AS gender, COUNT(*) AS count FROM patients GROUP BY gender"
+      `SELECT COALESCE(gender, 'Unspecified') AS gender, COUNT(*) AS count FROM patients${dfPat.sql} GROUP BY gender`,
+      dfPat.params
     );
     const genderDist = {};
     genderRows.forEach(r => { genderDist[r.gender] = r.count; });
 
     // 3. Appointment Statuses
+    const dfAppt = buildDateFilter("created_at");
     const [apptStatusRows] = await conn.query(
-      "SELECT COALESCE(status, 'Scheduled') AS status, COUNT(*) AS count FROM appointments GROUP BY status"
+      `SELECT COALESCE(status, 'Scheduled') AS status, COUNT(*) AS count FROM appointments${dfAppt.sql} GROUP BY status`,
+      dfAppt.params
     );
     const apptStatusDist = {};
     apptStatusRows.forEach(r => { apptStatusDist[r.status] = r.count; });
 
     // 4. Therapy Session Statuses
+    const dfSess = buildDateFilter("created_at");
     const [sessionStatusRows] = await conn.query(
-      "SELECT COALESCE(status, 'Completed') AS status, COUNT(*) AS count FROM therapy_sessions GROUP BY status"
+      `SELECT COALESCE(status, 'Completed') AS status, COUNT(*) AS count FROM therapy_sessions${dfSess.sql} GROUP BY status`,
+      dfSess.params
     );
     const sessionStatusDist = {};
     sessionStatusRows.forEach(r => { sessionStatusDist[r.status] = r.count; });
 
     // 5. Recent Patients List
     const [recentPatients] = await conn.query(
-      "SELECT patient_id, name, age, gender, contact, email, otp_verified, created_at FROM patients ORDER BY created_at DESC LIMIT 8"
+      `SELECT patient_id, name, age, gender, contact, email, otp_verified, created_at FROM patients${dfPat.sql} ORDER BY created_at DESC LIMIT 25`,
+      dfPat.params
     );
 
     // 6. Doctor Queue (showing verification status, location, rating & reviews)
     try { await conn.query("ALTER TABLE doctors ADD COLUMN IF NOT EXISTS location_verified TINYINT(1) DEFAULT 0"); } catch (_) {}
     try { await conn.query("ALTER TABLE doctors ADD COLUMN IF NOT EXISTS verification_status VARCHAR(40) DEFAULT 'Pending Verification'"); } catch (_) {}
+    const dfDocAlias = buildDateFilter("d.created_at");
     const [doctorQueue] = await conn.query(
       "SELECT d.doctor_id, d.name, d.specialization, d.contact, d.email, d.otp_verified, d.verification_status, " +
       "d.rating, d.reviews_count, COALESCE(d.location_verified, 0) AS location_verified, " +
       "u.city, u.hospital_name, u.hospital_address, d.created_at " +
-      "FROM doctors d LEFT JOIN users u ON u.user_id = d.user_id " +
+      `FROM doctors d LEFT JOIN users u ON u.user_id = d.user_id${dfDocAlias.sql} ` +
       "ORDER BY (CASE WHEN LOWER(COALESCE(d.verification_status, '')) = 'verified' THEN 1 ELSE 0 END) ASC, " +
-      "COALESCE(d.location_verified, 0) ASC, d.created_at DESC LIMIT 15"
+      "COALESCE(d.location_verified, 0) ASC, d.created_at DESC LIMIT 25",
+      dfDocAlias.params
     );
 
     // 7. Recent Appointments
+    const dfApptAlias = buildDateFilter("a.created_at");
     const [rawRecentAppts] = await conn.query(
       "SELECT a.appointment_id, a.patient_id, a.doctor_id, " +
       "DATE_FORMAT(a.appointment_date, '%Y-%m-%d') AS appointment_date, " +
@@ -498,9 +539,31 @@ module.exports = async function handler(req, res) {
       "FROM appointments a " +
       "LEFT JOIN patients p ON a.patient_id = p.patient_id " +
       "LEFT JOIN doctors d ON a.doctor_id = d.doctor_id " +
-      "LEFT JOIN therapists t ON a.doctor_id = t.therapist_id " +
-      "ORDER BY a.created_at DESC LIMIT 8"
+      `LEFT JOIN therapists t ON a.doctor_id = t.therapist_id${dfApptAlias.sql} ` +
+      "ORDER BY a.created_at DESC LIMIT 25",
+      dfApptAlias.params
     );
+
+    // 7b. Therapists & Therapy Sessions lists for Quick Search Tables
+    let therapistsList = [];
+    try {
+      const dfTher = buildDateFilter("created_at");
+      const [tList] = await conn.query(
+        `SELECT therapist_id, name, specialization, email, COALESCE(verification_status, 'Pending') AS verification_status, COALESCE(account_status, 'active') AS account_status, created_at FROM therapists${dfTher.sql} ORDER BY created_at DESC LIMIT 25`,
+        dfTher.params
+      );
+      therapistsList = tList || [];
+    } catch (_) {}
+
+    let therapySessionsList = [];
+    try {
+      const dfSessAlias = buildDateFilter("ts.created_at");
+      const [sList] = await conn.query(
+        `SELECT ts.session_id, ts.patient_id, ts.therapist_id, DATE_FORMAT(ts.session_date, '%Y-%m-%d') AS session_date, ts.therapy_type, ts.status, ts.created_at, p.name AS patient_name, t.name AS therapist_name FROM therapy_sessions ts LEFT JOIN patients p ON ts.patient_id = p.patient_id LEFT JOIN therapists t ON ts.therapist_id = t.therapist_id${dfSessAlias.sql} ORDER BY ts.created_at DESC LIMIT 25`,
+        dfSessAlias.params
+      );
+      therapySessionsList = sList || [];
+    } catch (_) {}
 
     const recentAppts = (rawRecentAppts || []).map(a => {
       let resolvedDoctor = a.doctor_name || a.therapist_name || "";
@@ -607,14 +670,14 @@ module.exports = async function handler(req, res) {
     let totalRevenue = 0;
     let pendingPayments = 0;
 
-    try { const [[u]] = await conn.query("SELECT COUNT(*) AS total FROM users"); totalUsers = Number(u?.total || 0); } catch (_) {}
-    try { const [[h]] = await conn.query("SELECT COUNT(*) AS total FROM users WHERE LOWER(COALESCE(role,'')) IN ('hospital','clinic') OR (hospital_name IS NOT NULL AND hospital_name != '')"); totalHospitals = Number(h?.total || 0); } catch (_) {}
-    try { const [[pt]] = await conn.query("SELECT COUNT(*) AS total FROM therapists WHERE COALESCE(otp_verified,0) = 0 OR LOWER(COALESCE(verification_status,'pending')) NOT IN ('verified','approved')"); pendingTherapists = Number(pt?.total || 0); } catch (_) {}
-    try { const [[ca]] = await conn.query("SELECT COUNT(*) AS total FROM appointments WHERE LOWER(COALESCE(status,'')) LIKE '%complet%'"); completedAppointments = Number(ca?.total || 0); } catch (_) {}
-    try { const [[xa]] = await conn.query("SELECT COUNT(*) AS total FROM appointments WHERE LOWER(COALESCE(status,'')) LIKE '%cancel%' OR LOWER(COALESCE(status,'')) LIKE '%reject%'"); cancelledAppointments = Number(xa?.total || 0); } catch (_) {}
-    try { const [[es]] = await conn.query("SELECT COUNT(*) AS total FROM subscriptions WHERE LOWER(status) = 'expired'"); expiredSubscriptions = Number(es?.total || 0); } catch (_) {}
-    try { const [[rev]] = await conn.query("SELECT COALESCE(SUM(amount), 0) AS total FROM payments WHERE LOWER(status) IN ('captured','paid','completed')"); totalRevenue = Number(rev?.total || 0); } catch (_) {}
-    try { const [[pp]] = await conn.query("SELECT COUNT(*) AS total FROM payments WHERE LOWER(status) IN ('created','pending','authorized')"); pendingPayments = Number(pp?.total || 0); } catch (_) {}
+    try { const df = buildDateFilter("created_at"); const [[u]] = await conn.query(`SELECT COUNT(*) AS total FROM users${df.sql}`, df.params); totalUsers = Number(u?.total || 0); } catch (_) {}
+    try { const df = buildDateFilter("created_at", true); const [[h]] = await conn.query(`SELECT COUNT(*) AS total FROM users WHERE (LOWER(COALESCE(role,'')) IN ('hospital','clinic') OR (hospital_name IS NOT NULL AND hospital_name != ''))${df.sql}`, df.params); totalHospitals = Number(h?.total || 0); } catch (_) {}
+    try { const df = buildDateFilter("created_at", true); const [[pt]] = await conn.query(`SELECT COUNT(*) AS total FROM therapists WHERE (COALESCE(otp_verified,0) = 0 OR LOWER(COALESCE(verification_status,'pending')) NOT IN ('verified','approved'))${df.sql}`, df.params); pendingTherapists = Number(pt?.total || 0); } catch (_) {}
+    try { const df = buildDateFilter("created_at", true); const [[ca]] = await conn.query(`SELECT COUNT(*) AS total FROM appointments WHERE LOWER(COALESCE(status,'')) LIKE '%complet%'${df.sql}`, df.params); completedAppointments = Number(ca?.total || 0); } catch (_) {}
+    try { const df = buildDateFilter("created_at", true); const [[xa]] = await conn.query(`SELECT COUNT(*) AS total FROM appointments WHERE (LOWER(COALESCE(status,'')) LIKE '%cancel%' OR LOWER(COALESCE(status,'')) LIKE '%reject%')${df.sql}`, df.params); cancelledAppointments = Number(xa?.total || 0); } catch (_) {}
+    try { const df = buildDateFilter("created_at", true); const [[es]] = await conn.query(`SELECT COUNT(*) AS total FROM subscriptions WHERE LOWER(status) = 'expired'${df.sql}`, df.params); expiredSubscriptions = Number(es?.total || 0); } catch (_) {}
+    try { const df = buildDateFilter("created_at", true); const [[rev]] = await conn.query(`SELECT COALESCE(SUM(amount), 0) AS total FROM payments WHERE LOWER(status) IN ('captured','paid','completed')${df.sql}`, df.params); totalRevenue = Number(rev?.total || 0); } catch (_) {}
+    try { const df = buildDateFilter("created_at", true); const [[pp]] = await conn.query(`SELECT COUNT(*) AS total FROM payments WHERE LOWER(status) IN ('created','pending','authorized')${df.sql}`, df.params); pendingPayments = Number(pp?.total || 0); } catch (_) {}
 
     await conn.end();
 
@@ -658,6 +721,9 @@ module.exports = async function handler(req, res) {
         statuses: sessionStatusDist,
         total: totalSessions
       },
+      therapists_list: therapistsList,
+      therapy_sessions_list: therapySessionsList,
+      filters: { from: fromDate || null, to: toDate || null },
       doctor_analytics: {
         specializations: specializationDist,
         total: totalDoctors,

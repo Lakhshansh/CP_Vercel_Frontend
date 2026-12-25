@@ -292,6 +292,9 @@ function populateDashboardUI(data) {
     sysLastSync.textContent = `${timeFormatted} (${now.toLocaleDateString("en-IN", { day: "numeric", month: "short" })})`;
   }
 
+  // Cache latest payload for Quick Search Tables filtering without redundant reloads
+  window.__latestDashData = data;
+
   // Render Charts
   renderMonthlyRegistrationsChart(data.monthly_registrations || []);
   renderAppointmentStatusChart(data.appointment_analytics || {});
@@ -306,30 +309,187 @@ function populateDashboardUI(data) {
   // Render Activity
   renderActivityList(data.recent_activity || []);
 
-  // Wire Dashboard Date Filter & Quick Search once
-  if (!window.__dashFiltersWired) {
-    window.__dashFiltersWired = true;
-    const btnApply = document.getElementById("btnApplyDashFilter");
-    const btnReset = document.getElementById("btnResetDashFilter");
-    const searchEl = document.getElementById("dashQuickSearch");
-    if (btnApply) btnApply.addEventListener("click", () => fetchAdminStats(true).then(renderDashboard).catch(() => {}));
-    if (btnReset) {
-      btnReset.addEventListener("click", () => {
-        if (document.getElementById("dashFromDate")) document.getElementById("dashFromDate").value = "";
-        if (document.getElementById("dashToDate")) document.getElementById("dashToDate").value = "";
-        if (searchEl) searchEl.value = "";
-        fetchAdminStats(true).then(renderDashboard).catch(() => {});
-      });
-    }
-    if (searchEl) {
-      searchEl.addEventListener("input", () => {
-        const q = searchEl.value.trim().toLowerCase();
-        document.querySelectorAll(".admin-dashboard-main table tbody tr").forEach((tr) => {
-          tr.style.display = !q || tr.textContent.toLowerCase().includes(q) ? "" : "none";
-        });
-      });
-    }
+  // Apply active Quick Search Table / Keyword filter if set
+  applyQuickTableFilter();
+
+  // Ensure Dashboard Date Filter & Quick Search are wired
+  wireDashboardFilters();
+}
+
+function wireDashboardFilters() {
+  if (window.__dashFiltersWired) return;
+  window.__dashFiltersWired = true;
+  const btnApply = document.getElementById("btnApplyDashFilter");
+  const btnReset = document.getElementById("btnResetDashFilter");
+  const searchEl = document.getElementById("dashQuickSearch");
+  const tableEl = document.getElementById("dashQuickTable");
+
+  if (btnApply) {
+    btnApply.addEventListener("click", async () => {
+      const fromEl = document.getElementById("dashFromDate");
+      const toEl = document.getElementById("dashToDate");
+      const fromVal = fromEl ? fromEl.value.trim() : "";
+      const toVal = toEl ? toEl.value.trim() : "";
+
+      if (fromVal && toVal && fromVal > toVal) {
+        setDashFilterFeedback("From Date cannot be greater than To Date.", "danger");
+        return;
+      }
+
+      const origText = btnApply.textContent;
+      btnApply.disabled = true;
+      btnApply.textContent = "Applying...";
+      try {
+        const fresh = await fetchAdminStats(true);
+        populateDashboardUI(fresh);
+        const parts = [];
+        if (fromVal) parts.push(`From ${fromVal}`);
+        if (toVal) parts.push(`To ${toVal}`);
+        if (tableEl && tableEl.value !== "all") parts.push(`Table: ${tableEl.options[tableEl.selectedIndex].text}`);
+        if (searchEl && searchEl.value.trim()) parts.push(`Search: "${searchEl.value.trim()}"`);
+        setDashFilterFeedback(parts.length ? `Filters applied (${parts.join(" • ")}).` : "Dashboard refreshed.", "success");
+      } catch (err) {
+        setDashFilterFeedback(err.message || "Failed to apply dashboard filters.", "danger");
+      } finally {
+        btnApply.disabled = false;
+        btnApply.textContent = origText;
+      }
+    });
   }
+
+  if (btnReset) {
+    btnReset.addEventListener("click", async () => {
+      if (document.getElementById("dashFromDate")) document.getElementById("dashFromDate").value = "";
+      if (document.getElementById("dashToDate")) document.getElementById("dashToDate").value = "";
+      if (searchEl) searchEl.value = "";
+      if (tableEl) tableEl.value = "all";
+      setDashFilterFeedback("", "muted");
+
+      const origText = btnReset.textContent;
+      btnReset.disabled = true;
+      btnReset.textContent = "Resetting...";
+      try {
+        const fresh = await fetchAdminStats(true);
+        populateDashboardUI(fresh);
+      } catch (err) {
+        setDashFilterFeedback(err.message || "Failed to reset dashboard.", "danger");
+      } finally {
+        btnReset.disabled = false;
+        btnReset.textContent = origText;
+      }
+    });
+  }
+
+  if (tableEl) {
+    tableEl.addEventListener("change", () => applyQuickTableFilter());
+  }
+  if (searchEl) {
+    searchEl.addEventListener("input", () => applyQuickTableFilter());
+  }
+}
+
+function setDashFilterFeedback(msg, tone) {
+  const el = document.getElementById("dashFilterFeedback");
+  if (!el) return;
+  if (!msg) {
+    el.className = "small mt-2 d-none";
+    el.textContent = "";
+    return;
+  }
+  const colorClass = tone === "danger" ? "text-danger fw-semibold" : (tone === "success" ? "text-success fw-semibold" : "text-muted");
+  el.className = `small mt-2 ${colorClass}`;
+  el.textContent = msg;
+}
+
+function applyQuickTableFilter() {
+  const tableEl = document.getElementById("dashQuickTable");
+  const searchEl = document.getElementById("dashQuickSearch");
+  const panel = document.getElementById("dashQuickSearchResultsPanel");
+  const titleEl = document.getElementById("dashQuickSearchResultsTitle");
+  const countEl = document.getElementById("dashQuickSearchResultsCount");
+  const headEl = document.getElementById("dashQuickSearchResultsHead");
+  const bodyEl = document.getElementById("dashQuickSearchResultsBody");
+
+  const selectedTable = tableEl ? tableEl.value : "all";
+  const q = searchEl ? searchEl.value.trim().toLowerCase() : "";
+
+  // Filter standard dashboard tables when viewing All Dashboard Tables
+  document.querySelectorAll(".admin-dashboard-main table:not(#dashQuickSearchResultsPanel table) tbody tr").forEach((tr) => {
+    tr.style.display = !q || tr.textContent.toLowerCase().includes(q) ? "" : "none";
+  });
+
+  if (!panel || !headEl || !bodyEl) return;
+  if (selectedTable === "all") {
+    panel.classList.add("d-none");
+    return;
+  }
+
+  const data = window.__latestDashData || {};
+  const esc = (v) => String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  let title = "Filtered Records";
+  let headers = [];
+  let rows = [];
+
+  if (selectedTable === "patients") {
+    title = "Total Patients — Filtered Records";
+    headers = ["ID", "Patient Name", "Age / Gender", "Contact", "OTP Verified"];
+    rows = (data.recent_patients || []).map((p) => [
+      `#PT-${p.patient_id}`,
+      p.name || "Unnamed",
+      `${p.age || "-"} / ${p.gender || "-"}`,
+      p.contact || p.email || "-",
+      p.otp_verified ? "Verified" : "Pending"
+    ]);
+  } else if (selectedTable === "doctors") {
+    title = "Total Doctors — Filtered Records";
+    headers = ["ID", "Doctor Name", "Specialization", "Email", "Verification Status"];
+    rows = (data.doctor_queue || []).map((d) => [
+      `#DR-${d.doctor_id}`,
+      d.name || "Unnamed",
+      d.specialization || "General",
+      d.email || d.contact || "-",
+      d.verification_status || (d.otp_verified ? "Verified" : "Pending")
+    ]);
+  } else if (selectedTable === "therapists") {
+    title = "Total Therapists — Filtered Records";
+    headers = ["ID", "Therapist Name", "Specialization", "Email", "Status"];
+    rows = (data.therapists_list || []).map((t) => [
+      `#TH-${t.therapist_id}`,
+      t.name || "Unnamed",
+      t.specialization || "Therapy",
+      t.email || "-",
+      `${t.verification_status || "Pending"} (${t.account_status || "active"})`
+    ]);
+  } else if (selectedTable === "appointments") {
+    title = "Appointments — Filtered Records";
+    headers = ["ID", "Patient", "Specialist", "Date & Time", "Status"];
+    rows = (data.recent_appointments || []).map((a) => [
+      `#APT-${a.appointment_id}`,
+      a.patient_name || "Patient",
+      a.doctor_name || "Assigned Specialist",
+      `${a.appointment_date || "-"} ${a.appointment_time || ""}`.trim(),
+      a.status || "Scheduled"
+    ]);
+  } else if (selectedTable === "sessions") {
+    title = "Therapy Sessions — Filtered Records";
+    headers = ["ID", "Patient", "Therapist", "Therapy Type", "Date / Status"];
+    rows = (data.therapy_sessions_list || []).map((s) => [
+      `#SES-${s.session_id}`,
+      s.patient_name || `Patient #${s.patient_id || "-"}`,
+      s.therapist_name || `Therapist #${s.therapist_id || "-"}`,
+      s.therapy_type || "Session",
+      `${s.session_date || "-"} • ${s.status || "Scheduled"}`
+    ]);
+  }
+
+  const filtered = q ? rows.filter((r) => r.join(" ").toLowerCase().includes(q)) : rows;
+  if (titleEl) titleEl.textContent = title;
+  if (countEl) countEl.textContent = `${filtered.length} record${filtered.length === 1 ? "" : "s"}`;
+  headEl.innerHTML = `<tr>${headers.map((h) => `<th>${esc(h)}</th>`).join("")}</tr>`;
+  bodyEl.innerHTML = filtered.length
+    ? filtered.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")
+    : `<tr><td colspan="${headers.length}" class="text-center text-muted py-3">No matching records found for this filter.</td></tr>`;
+  panel.classList.remove("d-none");
 }
 
 // ----------------------------------------------------------------------------
@@ -831,6 +991,7 @@ function escapeHtml(str) {
 // 7. INITIALIZATION & EVENT LISTENERS
 // ----------------------------------------------------------------------------
 document.addEventListener("DOMContentLoaded", async () => {
+  wireDashboardFilters();
   // Populate Admin Name & Avatar in Header & Modal
   try {
     const rawUser = localStorage.getItem("currentUser");
