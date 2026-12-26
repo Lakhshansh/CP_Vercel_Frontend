@@ -353,7 +353,7 @@ function setupBookingForm(user) {
     }
 
     const patientName = user.full_name || user.name || user.patient_name || user.username || "Patient";
-    const patientId = user.patient_id || user.user_id || 1;
+    const patientId = user.patient_id || user.user_id || "";
 
     if (patientIdInput) patientIdInput.value = patientId;
     if (patientNameEl) patientNameEl.textContent = patientName;
@@ -361,21 +361,32 @@ function setupBookingForm(user) {
       patientAvatarEl.textContent = (patientName.charAt(0) || "P").toUpperCase();
     }
     if (patientMetaEl) {
-      patientMetaEl.textContent = `Patient ID: #PT-${patientId} • Booking for Yourself`;
+      patientMetaEl.textContent = patientId ? `Patient ID: #PT-${patientId} • Booking for Yourself` : `Booking for Yourself`;
     }
 
-    // Attempt profile sync to enrich name/details if missing
-    if (!user.name && user.user_id) {
-      apiRequest(`/api/patient/home?user_id=${encodeURIComponent(user.user_id)}`)
+    // Sync real patient_id, full name, phone & email from /api/profile
+    if (user.user_id || user.username) {
+      apiRequest(`/api/profile?user_id=${encodeURIComponent(user.user_id || "")}&username=${encodeURIComponent(user.username || "")}`)
         .then(res => {
-          if (res && res.patient && res.patient.name) {
-            if (patientNameEl) patientNameEl.textContent = res.patient.name;
-            if (patientIdInput && res.patient.patient_id) patientIdInput.value = res.patient.patient_id;
-            if (patientAvatarEl) patientAvatarEl.textContent = (res.patient.name.charAt(0) || "P").toUpperCase();
-            if (patientMetaEl) {
-              patientMetaEl.textContent = `Patient ID: #PT-${res.patient.patient_id} • Booking for Yourself`;
-            }
+          const pUser = res && res.user ? res.user : null;
+          if (!pUser) return;
+          const resolvedName = pUser.patient_name || pUser.name || pUser.full_name || "";
+          const resolvedId = pUser.patient_id || pUser.user_id || patientId;
+          const resolvedPhone = pUser.phone || pUser.mobile || pUser.contact || pUser.phone_number || "";
+          const resolvedEmail = pUser.email || "";
+
+          if (resolvedName && patientNameEl) patientNameEl.textContent = resolvedName;
+          if (resolvedId && patientIdInput) patientIdInput.value = resolvedId;
+          if (resolvedName && patientAvatarEl) patientAvatarEl.textContent = (resolvedName.charAt(0) || "P").toUpperCase();
+          if (resolvedId && patientMetaEl) {
+            patientMetaEl.textContent = `Patient ID: #PT-${resolvedId} • Booking for Yourself`;
           }
+
+          if (resolvedName) user.name = resolvedName;
+          if (pUser.patient_id) user.patient_id = pUser.patient_id;
+          if (resolvedPhone) user.phone = resolvedPhone;
+          if (resolvedEmail) user.email = resolvedEmail;
+          try { localStorage.setItem("currentUser", JSON.stringify(user)); } catch (_) {}
         })
         .catch(() => {});
     }

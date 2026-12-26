@@ -65,17 +65,50 @@
       await fetchExistingAppointment(appointmentData.appointment_id);
     }
 
-    // 4b. Fetch logged-in patient's real registered phone from profile API if still missing
-    if (!appointmentData.patient_phone && user && (user.user_id || user.username)) {
+    // 4b. Fetch logged-in patient's real registered identity, phone & email from session/profile API
+    if (!user || !user.user_id) {
       try {
-        const profRes = await apiRequest(`/api/profile?user_id=${encodeURIComponent(user.user_id || '')}&username=${encodeURIComponent(user.username || '')}`);
-        const profUser = profRes && profRes.user ? profRes.user : null;
-        const realPhone = profUser && (profUser.phone || profUser.mobile || profUser.contact || profUser.phone_number || '');
-        if (realPhone) {
-          appointmentData.patient_phone = String(realPhone).trim();
-          if (!appointmentData.patient_email && profUser.email) appointmentData.patient_email = profUser.email;
+        const sessRes = await apiRequest('/api/auth/session');
+        if (sessRes && sessRes.authenticated && sessRes.user) {
+          user = sessRes.user;
+          localStorage.setItem('currentUser', JSON.stringify(user));
         }
       } catch (_) {}
+    }
+
+    if (user && (user.user_id || user.username)) {
+      if (!appointmentData.patient_id && (user.patient_id || user.user_id)) {
+        appointmentData.patient_id = user.patient_id || user.user_id;
+      }
+      if ((!appointmentData.patient_name || appointmentData.patient_name === 'Patient') && (user.full_name || user.name || user.patient_name)) {
+        appointmentData.patient_name = user.full_name || user.name || user.patient_name;
+      }
+      if (!appointmentData.patient_email && user.email) appointmentData.patient_email = user.email;
+      if (!appointmentData.patient_phone) {
+        const uPhone = user.phone || user.mobile || user.contact || user.phone_number || '';
+        if (uPhone) appointmentData.patient_phone = String(uPhone).trim();
+      }
+
+      if (!appointmentData.patient_phone || !appointmentData.patient_email || !appointmentData.patient_id || !appointmentData.patient_name || appointmentData.patient_name === 'Patient') {
+        try {
+          const profRes = await apiRequest(`/api/profile?user_id=${encodeURIComponent(user.user_id || '')}&username=${encodeURIComponent(user.username || '')}`);
+          const profUser = profRes && profRes.user ? profRes.user : null;
+          if (profUser) {
+            if (profUser.patient_id) appointmentData.patient_id = profUser.patient_id;
+            const realName = profUser.patient_name || profUser.name || profUser.full_name || '';
+            if (realName && (!appointmentData.patient_name || appointmentData.patient_name === 'Patient')) {
+              appointmentData.patient_name = String(realName).trim();
+            }
+            const realPhone = profUser.phone || profUser.mobile || profUser.contact || profUser.phone_number || '';
+            if (realPhone && !appointmentData.patient_phone) {
+              appointmentData.patient_phone = String(realPhone).trim();
+            }
+            if (profUser.email && !appointmentData.patient_email) {
+              appointmentData.patient_email = String(profUser.email).trim();
+            }
+          }
+        } catch (_) {}
+      }
     }
 
     // 5. Populate checkout UI
@@ -176,10 +209,10 @@
     const ptPhoneInput = document.getElementById('inputPatientPhone');
     const ptEmailInput = document.getElementById('inputPatientEmail');
 
-    if (ptNameInput) ptNameInput.value = appointmentData.patient_name || 'Patient';
-    if (ptIdInput) ptIdInput.value = `#PT-${appointmentData.patient_id || '101'}`;
-    if (ptPhoneInput && appointmentData.patient_phone) ptPhoneInput.value = appointmentData.patient_phone;
-    if (ptEmailInput && appointmentData.patient_email) ptEmailInput.value = appointmentData.patient_email;
+    if (ptNameInput) ptNameInput.value = appointmentData.patient_name || '';
+    if (ptIdInput) ptIdInput.value = appointmentData.patient_id ? `#PT-${appointmentData.patient_id}` : '';
+    if (ptPhoneInput) ptPhoneInput.value = appointmentData.patient_phone || '';
+    if (ptEmailInput) ptEmailInput.value = appointmentData.patient_email || '';
 
     // Fees
     const feeFormatted = `₹${appointmentData.consultation_fee.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
