@@ -814,7 +814,11 @@ module.exports = async function handler(req, res) {
             );
             if (patInfo && patInfo.length > 0) {
               user.is_patient_profile = true;
+              user.patient_id = patInfo[0].patient_id;
               user.patient_name = user.patient_name || patInfo[0].name;
+              if (!user.phone && patInfo[0].contact) {
+                user.phone = patInfo[0].contact;
+              }
               if (patInfo[0].profile_photo && !user.profile_photo) {
                 user.profile_photo = patInfo[0].profile_photo;
               }
@@ -969,8 +973,10 @@ module.exports = async function handler(req, res) {
 
     const sessionUserPayload = {
       user_id: user.user_id,
+      patient_id: user.patient_id || null,
       username: user.username,
       email: user.email,
+      phone: user.phone || user.contact || null,
       name: displayName,
       role: normalizedRole,
       doctor_name: user.doctor_name || null,

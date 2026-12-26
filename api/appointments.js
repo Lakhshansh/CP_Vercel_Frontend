@@ -690,12 +690,23 @@ module.exports = async function handler(req, res) {
           if (targetPat) validPatientId = targetPat.patient_id;
         }
         if (!validPatientId) {
-          const [[ownPat]] = await conn.query("SELECT patient_id FROM patients WHERE user_id = ? LIMIT 1", [authUser.user_id]);
+          const [[ownPat]] = await conn.query("SELECT patient_id, contact FROM patients WHERE user_id = ? LIMIT 1", [authUser.user_id]);
           if (ownPat) validPatientId = ownPat.patient_id;
           else {
-            const [newP] = await conn.query("INSERT INTO patients (name, user_id) VALUES (?, ?)", [patient_name, authUser.user_id]);
+            const incomingPhone = (body.patient_phone || body.phone || body.mobile || "").toString().trim();
+            const [newP] = await conn.query("INSERT INTO patients (name, contact, user_id) VALUES (?, ?, ?)", [patient_name, incomingPhone || null, authUser.user_id]);
             validPatientId = newP.insertId;
           }
+        }
+        // Persist valid incoming patient phone if patient record has none yet (never overwrite valid phone with empty)
+        const incomingPhone = (body.patient_phone || body.phone || body.mobile || "").toString().trim();
+        if (validPatientId && incomingPhone && incomingPhone.replace(/\D/g, "").length >= 10) {
+          try {
+            await conn.query(
+              "UPDATE patients SET contact = ? WHERE patient_id = ? AND (contact IS NULL OR TRIM(contact) = '')",
+              [incomingPhone, validPatientId]
+            );
+          } catch (_) {}
         }
       } else {
         const [[patRow]] = await conn.query("SELECT patient_id FROM patients WHERE patient_id = ? OR user_id = ? LIMIT 1", [patient_id || 0, user_id || 0]);
@@ -1256,7 +1267,12 @@ module.exports = async function handler(req, res) {
       const sanitized = (rows || []).map((r) => {
         const contactAllowed = isPaidStatusValidForContact(r);
         let patientPhone = null;
-        if (authUser.role === "doctor" || authUser.role === "therapist" || authUser.role === "admin") {
+        if (
+          authUser.role === "doctor" ||
+          authUser.role === "therapist" ||
+          authUser.role === "admin" ||
+          authUser.role === "patient"
+        ) {
           patientPhone = r.raw_patient_phone || null;
         }
         // Only reveal doctor phone when payment is verified Paid and not cancelled/rejected/refunded

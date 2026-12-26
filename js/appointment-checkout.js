@@ -38,10 +38,10 @@
     }
 
     if (user) {
-      appointmentData.patient_id = user.patient_id || user.user_id || 1;
+      appointmentData.patient_id = user.patient_id || user.user_id || null;
       appointmentData.patient_name = user.full_name || user.name || user.patient_name || user.username || 'Patient';
-      appointmentData.patient_email = user.email || 'patient@multitherapy.org';
-      appointmentData.patient_phone = user.phone || user.mobile || '9468650893';
+      appointmentData.patient_email = user.email || '';
+      appointmentData.patient_phone = user.phone || user.mobile || user.contact || user.phone_number || '';
     }
 
     // 2. Load draft from localStorage if available
@@ -49,7 +49,9 @@
       const draftRaw = localStorage.getItem('pending_appointment_draft');
       if (draftRaw) {
         const draft = JSON.parse(draftRaw);
+        const savedPhone = appointmentData.patient_phone;
         Object.assign(appointmentData, draft);
+        if (!draft.patient_phone && savedPhone) appointmentData.patient_phone = savedPhone;
       }
     } catch (e) {
       console.warn('[Checkout] Failed to load draft:', e);
@@ -61,6 +63,19 @@
     // 4. If appointment_id is present, fetch latest from server
     if (appointmentData.appointment_id) {
       await fetchExistingAppointment(appointmentData.appointment_id);
+    }
+
+    // 4b. Fetch logged-in patient's real registered phone from profile API if still missing
+    if (!appointmentData.patient_phone && user && (user.user_id || user.username)) {
+      try {
+        const profRes = await apiRequest(`/api/profile?user_id=${encodeURIComponent(user.user_id || '')}&username=${encodeURIComponent(user.username || '')}`);
+        const profUser = profRes && profRes.user ? profRes.user : null;
+        const realPhone = profUser && (profUser.phone || profUser.mobile || profUser.contact || profUser.phone_number || '');
+        if (realPhone) {
+          appointmentData.patient_phone = String(realPhone).trim();
+          if (!appointmentData.patient_email && profUser.email) appointmentData.patient_email = profUser.email;
+        }
+      } catch (_) {}
     }
 
     // 5. Populate checkout UI
@@ -148,9 +163,10 @@
 
     if (apptTypeEl) apptTypeEl.textContent = appointmentData.appointment_type || 'Consultation';
     if (dateTimeEl) {
-      const dateStr = appointmentData.appointment_date ? formatDate(appointmentData.appointment_date) : 'Today';
-      const timeStr = appointmentData.appointment_time ? formatTime(appointmentData.appointment_time) : 'Selected Slot';
-      dateTimeEl.textContent = `${dateStr} • ${timeStr}`;
+      const dateStr = appointmentData.appointment_date ? formatDate(appointmentData.appointment_date) : '';
+      const timeStr = appointmentData.appointment_time ? formatTime(appointmentData.appointment_time) : '';
+      const parts = [dateStr, timeStr].filter(Boolean);
+      dateTimeEl.textContent = parts.length ? parts.join(' | ') : 'Date & time pending';
     }
     if (reasonEl) reasonEl.textContent = appointmentData.reason || 'Cerebral palsy clinical mobility assessment & consultation';
 
@@ -430,9 +446,10 @@
     if (apptId) apptId.textContent = `#APT-${appt.appointment_id || appointmentData.appointment_id}`;
     if (specialist) specialist.textContent = appt.doctor_name || appointmentData.doctor_name;
     if (dateTime) {
-      const d = appt.appointment_date ? formatDate(appt.appointment_date) : formatDate(appointmentData.appointment_date);
-      const t = appt.appointment_time ? formatTime(appt.appointment_time) : formatTime(appointmentData.appointment_time);
-      dateTime.textContent = `${d} • ${t}`;
+      const d = formatDate(appt.appointment_date || appointmentData.appointment_date);
+      const t = formatTime(appt.appointment_time || appointmentData.appointment_time);
+      const parts = [d, t].filter(Boolean);
+      dateTime.textContent = parts.length ? parts.join(' | ') : 'Confirmed';
     }
   }
 
@@ -452,18 +469,22 @@
   }
 
   function formatDate(dStr) {
-    if (!dStr) return '';
+    if (!dStr || dStr === 'undefined' || dStr === 'null') return '';
     try {
-      const clean = String(dStr).trim().slice(0, 10);
-      const parts = clean.split('-');
-      if (parts.length === 3) {
-        const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
-        if (!isNaN(d.getTime())) {
-          return d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
-        }
+      const raw = String(dStr).trim();
+      const isoMatch = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      let d = null;
+      if (isoMatch) {
+        d = new Date(Number(isoMatch[1]), Number(isoMatch[2]) - 1, Number(isoMatch[3]));
+      } else {
+        const parsed = new Date(raw);
+        if (!isNaN(parsed.getTime())) d = parsed;
+      }
+      if (d && !isNaN(d.getTime())) {
+        return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
       }
     } catch (e) {}
-    return dStr;
+    return '';
   }
 
   function formatTime(tStr) {

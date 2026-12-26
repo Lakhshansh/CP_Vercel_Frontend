@@ -916,16 +916,21 @@
   function formatDateString(dateStr) {
     if (!dateStr) return "-";
     try {
-      const parts = String(dateStr).split("-");
-      if (parts.length === 3) {
-        const d = new Date(parts[0], parts[1] - 1, parts[2]);
-        if (!isNaN(d.getTime())) {
-          return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" });
-        }
+      const raw = String(dateStr).trim();
+      const isoMatch = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      let d = null;
+      if (isoMatch) {
+        d = new Date(Number(isoMatch[1]), Number(isoMatch[2]) - 1, Number(isoMatch[3]));
+      } else {
+        const parsed = new Date(raw);
+        if (!isNaN(parsed.getTime())) d = parsed;
       }
-      return String(dateStr);
+      if (d && !isNaN(d.getTime())) {
+        return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+      }
+      return "-";
     } catch (_) {
-      return String(dateStr);
+      return "-";
     }
   }
 

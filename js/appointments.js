@@ -650,8 +650,8 @@ function setupBookingForm(user) {
         const draftRecord = {
           patient_id: user.patient_id || undefined,
           patient_name: patient_name,
-          patient_phone: user.phone || user.mobile || '9468650893',
-          patient_email: user.email || 'patient@multitherapy.org',
+          patient_phone: user.phone || user.mobile || user.contact || user.phone_number || '',
+          patient_email: user.email || '',
           doctor_id: doctor_id,
           therapist_id: therapist_id,
           doctor_name: docName,
@@ -2235,24 +2235,27 @@ function showToast(message, type = "success") {
  * Format Date Utility (e.g. "Sat, Nov 07, 2026")
  */
 function formatDateString(dateStr) {
-  if (!dateStr) return "-";
+  if (!dateStr || dateStr === "undefined" || dateStr === "null") return "-";
   try {
-    const clean = String(dateStr).trim().slice(0, 10);
-    const parts = clean.split("-");
-    if (parts.length === 3) {
-      const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
-      if (!isNaN(d.getTime())) {
-        return d.toLocaleDateString("en-US", {
-          weekday: "short",
-          month: "short",
-          day: "numeric",
-          year: "numeric"
-        });
-      }
+    const raw = String(dateStr).trim();
+    const isoMatch = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    let d = null;
+    if (isoMatch) {
+      d = new Date(Number(isoMatch[1]), Number(isoMatch[2]) - 1, Number(isoMatch[3]));
+    } else {
+      const parsed = new Date(raw);
+      if (!isNaN(parsed.getTime())) d = parsed;
     }
-    return String(dateStr);
+    if (d && !isNaN(d.getTime())) {
+      return d.toLocaleDateString("en-GB", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric"
+      });
+    }
+    return "-";
   } catch (e) {
-    return String(dateStr);
+    return "-";
   }
 }
 
