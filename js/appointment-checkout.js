@@ -454,10 +454,13 @@
   function formatDate(dStr) {
     if (!dStr) return '';
     try {
-      const parts = dStr.split('-');
+      const clean = String(dStr).trim().slice(0, 10);
+      const parts = clean.split('-');
       if (parts.length === 3) {
-        const d = new Date(parts[0], parts[1] - 1, parts[2]);
-        return d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+        const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+        if (!isNaN(d.getTime())) {
+          return d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+        }
       }
     } catch (e) {}
     return dStr;

@@ -392,7 +392,14 @@ function setupBookingForm(user) {
   // =========================================================================
   // REQUIREMENT 2 & 4: Date Selection with Min Date = Today
   // =========================================================================
-  const todayStr = new Date().toISOString().split("T")[0];
+  const getLocalDateStr = (dt = new Date()) => {
+    const y = dt.getFullYear();
+    const m = String(dt.getMonth() + 1).padStart(2, "0");
+    const day = String(dt.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  };
+
+  const todayStr = getLocalDateStr(new Date());
   if (dateInput) {
     dateInput.min = todayStr;
     if (!dateInput.value || dateInput.value < todayStr) {
@@ -419,7 +426,7 @@ function setupBookingForm(user) {
       const days = parseInt(chip.getAttribute("data-days") || "0", 10);
       const targetDate = new Date();
       targetDate.setDate(targetDate.getDate() + days);
-      const dateVal = targetDate.toISOString().split("T")[0];
+      const dateVal = getLocalDateStr(targetDate);
 
       if (dateInput) {
         dateInput.value = dateVal;
@@ -1936,7 +1943,13 @@ function renderAppointmentsTable() {
             <div>
               <div class="fw-bold text-dark">${escapeHtml(isDoctorOrStaff ? patientName : doctorName)}</div>
               ${isDoctorOrStaff
-                ? `<small class="text-success fw-bold d-block" style="font-size: 11px;">${a.patient_phone ? '📞 ' + escapeHtml(a.patient_phone) : '🔒 Contact locked until paid'}</small>`
+                ? (a.patient_phone
+                    ? `<div class="d-flex flex-wrap align-items-center gap-1 mt-1">
+                         <small class="text-success fw-bold" style="font-size: 11.5px;">📞 ${escapeHtml(a.patient_phone)}</small>
+                         <a href="tel:${escapeHtml(a.patient_phone)}" class="btn btn-xs btn-success py-0 px-2" style="font-size:10.5px;">Call</a>
+                         <button type="button" class="btn btn-xs btn-outline-primary py-0 px-2" style="font-size:10.5px;" onclick="navigator.clipboard?.writeText('${escapeHtml(a.patient_phone)}'); this.textContent='Copied ✓';">Copy</button>
+                       </div>`
+                    : `<small class="text-muted d-block" style="font-size: 11px;">📞 Phone not provided</small>`)
                 : (a.doctor_phone
                     ? `<div class="d-flex flex-wrap align-items-center gap-1 mt-1">
                          <small class="text-success fw-bold" style="font-size: 11.5px;">📞 ${escapeHtml(a.doctor_phone)}</small>
@@ -2224,9 +2237,10 @@ function showToast(message, type = "success") {
 function formatDateString(dateStr) {
   if (!dateStr) return "-";
   try {
-    const parts = String(dateStr).split("-");
+    const clean = String(dateStr).trim().slice(0, 10);
+    const parts = clean.split("-");
     if (parts.length === 3) {
-      const d = new Date(parts[0], parts[1] - 1, parts[2]);
+      const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
       if (!isNaN(d.getTime())) {
         return d.toLocaleDateString("en-US", {
           weekday: "short",
@@ -2395,7 +2409,7 @@ window.openDoctorPatientModal = function(patientId, appt) {
   const aptType = appt.apptType || appt.appointment_type || "Clinical Consultation";
   const reason = appt.reason || appt.notes || "Comprehensive clinical consultation and rehabilitation review.";
   const status = appt.normalizedStatus || appt.status || "Confirmed";
-  const phone = appt.patient_phone || "Protected until payment confirmed";
+  const phone = appt.patient_phone || "Not provided";
   const fee = appt.consultation_fee ? `₹${parseFloat(appt.consultation_fee).toLocaleString('en-IN')}` : "₹1,500";
 
   body.innerHTML = `

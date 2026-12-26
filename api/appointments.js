@@ -1192,20 +1192,21 @@ module.exports = async function handler(req, res) {
 
       let sql = `
         SELECT
-          a.appointment_id, a.patient_id, a.doctor_id, a.appointment_date, a.appointment_time,
+          a.appointment_id, a.patient_id, a.doctor_id, DATE_FORMAT(a.appointment_date, '%Y-%m-%d') AS appointment_date, a.appointment_time,
           a.reason, a.status, a.payment_status, a.consultation_fee, a.razorpay_order_id,
           a.razorpay_payment_id, a.refund_id, a.refund_status, a.rejection_reason,
           a.notes, a.created_at, a.user_id,
           COALESCE(p.name, 'Patient') AS patient_name,
           COALESCE(d.name, 'Doctor') AS doctor_name,
           COALESCE(d.specialization, 'Rehabilitation Care') AS doctor_specialization,
-          p.contact AS raw_patient_phone,
+          COALESCE(NULLIF(p.contact, ''), NULLIF(u_pat.phone, ''), '') AS raw_patient_phone,
           d.contact AS raw_doctor_phone,
           p.profile_photo AS patient_photo,
           d.profile_photo AS doctor_photo,
           d.user_id AS doctor_user_id
         FROM appointments a
         LEFT JOIN patients p ON a.patient_id = p.patient_id
+        LEFT JOIN users u_pat ON COALESCE(a.user_id, p.user_id) = u_pat.user_id
         LEFT JOIN doctors d ON a.doctor_id = d.doctor_id
         WHERE 1=1
       `;
@@ -1255,7 +1256,7 @@ module.exports = async function handler(req, res) {
       const sanitized = (rows || []).map((r) => {
         const contactAllowed = isPaidStatusValidForContact(r);
         let patientPhone = null;
-        if ((authUser.role === "doctor" || authUser.role === "therapist" || authUser.role === "admin") && contactAllowed) {
+        if (authUser.role === "doctor" || authUser.role === "therapist" || authUser.role === "admin") {
           patientPhone = r.raw_patient_phone || null;
         }
         // Only reveal doctor phone when payment is verified Paid and not cancelled/rejected/refunded
